@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>养虫记 · 灰盒原型 v0.3</title>
+<title>养虫记 · 灰盒原型 v0.4</title>
 <style>
   :root{
     --bg:#f2f7f0; --card:#ffffff; --ink:#2f4234; --sub:#7d9382;
@@ -161,18 +161,34 @@
   .codexCell .wx{font-size:9px;color:var(--sub);margin-top:2px}
   .codexCell .q{font-size:22px;color:#c9d4c6}
 
-  /* ---------- 集市 / 养殖 ---------- */
-  .farmRow{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line)}
-  .farmRow:last-child{border:none}
-  .farmRow .ic{font-size:24px}
-  .farmRow .info{flex:1;min-width:0}
-  .farmRow .info .nm{font-size:12px;font-weight:800}
-  .farmRow .info .ds{font-size:10px;color:var(--sub);margin-top:2px;line-height:1.5}
-  .farmRow .btn{margin:0}
-  .emptySlot{border:2px dashed var(--line);border-radius:12px;padding:10px;text-align:center;font-size:11px;color:var(--sub);flex:1}
-  .lvbar{height:6px;background:#edf2e9;border-radius:6px;overflow:hidden;margin-top:4px;max-width:110px}
-  .lvbar i{display:block;height:100%;background:var(--amber);border-radius:6px}
-  .harvestAll{position:sticky;bottom:76px;z-index:5;margin-top:10px}
+  /* ---------- 集市 / 养殖（坑位制 · 紧凑网格） ---------- */
+  .penNote{font-size:10px;color:var(--sub);margin:-2px 0 8px;line-height:1.5}
+  .penGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .pen{position:relative;border:1px solid var(--line);border-radius:12px;padding:8px 9px;background:#fff;min-height:74px}
+  .pen.empty{border:2px dashed #d5e0d0;background:#fafcf8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  .pen .penNo{position:absolute;top:5px;right:7px;font-size:9px;color:var(--sub)}
+  .pen .ptop{display:flex;align-items:center;gap:6px}
+  .pen .ic{font-size:21px;line-height:1}
+  .pen .nm{font-size:11px;font-weight:800;line-height:1.2;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pen .lv{font-size:9px;color:var(--amber-d);background:#fff4d6;border-radius:6px;padding:1px 4px;font-weight:800}
+  .pen .meta{font-size:9px;color:var(--sub);margin-top:3px;line-height:1.4}
+  .pen .cd{font-weight:700}
+  .pen .cd.ok{color:#2e9e5b}
+  .lvbar{height:4px;background:#edf2e9;border-radius:4px;overflow:hidden;margin-top:4px}
+  .lvbar i{display:block;height:100%;background:var(--amber);border-radius:4px}
+  .pen .acts{display:flex;gap:4px;margin-top:6px}
+  .pen .acts .btn{flex:1;min-width:0;padding:4px 2px;font-size:10px;border-radius:7px}
+  .pen .addBtn{font-size:11px;color:var(--amber-d);font-weight:800;padding:5px 10px;border:1px solid var(--amber);border-radius:8px;background:#fffdf5;cursor:pointer}
+  .pen .addBtn:disabled{opacity:.45;cursor:default}
+  .pickCell.sel{outline:2px solid var(--amber);background:#fff4d6}
+  .unlockRow{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .unlockRow:last-child{border:none}
+  .unlockRow .ic{font-size:20px}
+  .unlockRow .info{flex:1;min-width:0}
+  .unlockRow .info .nm{font-size:12px;font-weight:800}
+  .unlockRow .info .ds{font-size:10px;color:var(--sub);margin-top:2px}
+  .unlockRow .btn{margin:0}
+  .harvestAll{margin-top:10px}
 
   /* ---------- 社交 ---------- */
   .friend{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -347,7 +363,7 @@
           <span class="num" id="codexNum">0/36</span>
         </div>
         <div class="codexGrid" id="codexGrid"></div>
-        <div class="muted" style="margin-top:10px">💡 灰色条目来自其他地点，需要好友交换。天气图标是它偏好的出场天气。</div>
+        <div class="muted" style="margin-top:10px">💡 灰色 = 其他地点的独占虫/地域型，需好友交换（各 5 种）。大部分虫子本地就能采到。天气图标是它偏好的出场天气。</div>
       </div>
     </section>
 
@@ -355,13 +371,13 @@
     <section id="tab-market" class="hidden">
       <div class="card">
         <h2>🏡 养殖场 <span class="tag" id="slotTag"></span></h2>
-        <div class="muted">研究出新虫种后放养。等级越高，一次养的数量越多（满级 10 级 = 20 只）。</div>
-        <div id="farmList"></div>
+        <div class="penNote">养的是<b>坑位</b>：坑位有等级，虫只是住客——随时能「换虫」，等级不会丢。等级越高一次养得越多（满级 10 级 = 20 只）。</div>
+        <div class="penGrid" id="farmList"></div>
         <button class="btn amber harvestAll" id="harvestAllBtn">🌾 一键收获并卖出</button>
       </div>
       <div class="card">
-        <h2>💰 解锁与升级</h2>
-        <div class="muted" style="margin-bottom:8px">🟡 黄色 = 可升级/购买　⚪ 灰色 = 钱不够或已完成</div>
+        <h2>💰 解锁</h2>
+        <div class="penNote">🟡 黄色 = 可购买　⚪ 灰色 = 钱不够或已完成</div>
         <div id="unlockList"></div>
       </div>
     </section>
@@ -370,7 +386,7 @@
     <section id="tab-social" class="hidden">
       <div class="card">
         <h2>🤝 好友交换 <span class="tag">灰盒模拟</span></h2>
-        <div class="muted">异地虫子只能靠好友交换。点击"索要"获得对方的虫子（录入图鉴，不解锁经济价值）。</div>
+        <div class="muted">每个地点只有 2 种独占虫 + 3 种地域型，其余 21 种到处都能采到。想集齐异地那 10 种？找好友"索要"吧。</div>
         <div id="friendList"></div>
       </div>
       <div class="card">
@@ -403,8 +419,8 @@
 
 <div class="mask" id="pickMask">
   <div class="pickPanel">
-    <h3>选择要放养的虫</h3>
-    <div class="pickNote">选一种已研究的虫子放进空位（放养成本 <span id="pickCost">5</span> 🪙）</div>
+    <h3 id="pickMaskTitle">选择要放养的虫</h3>
+    <div class="pickNote">选一种已研究的虫子放进坑位（放养成本 <span id="pickCost">5</span> 🪙；换虫不额外收费）</div>
     <div class="pickGrid" id="pickGrid"></div>
     <button class="btn ghost" id="pickCancel">取消</button>
   </div>
@@ -412,7 +428,7 @@
 
 <script>
 /* =======================================================================
-   《养虫记》灰盒原型 v0.3 — 配置区
+   《养虫记》灰盒原型 v0.4 — 配置区
    ★ 加虫种/地点/采集点/天气，只改这里。
    ======================================================================= */
 const CONFIG = {
@@ -472,7 +488,8 @@ const CONFIG = {
     ]},
     { id:'adult', name:'成虫',   emoji:'🦋', actions:[] }
   ],
-  // 36 个图鉴条目：9 通用地域型 + 27 独占（每地点 9）
+  // 36 个图鉴条目：9 地域型 + 6 独占（每地点 2）+ 21 全地点共享
+  // region:'all' = 三个地点都能采到；独占虫才是好友交换的目标
   species: [
     { id:'cai_shui', name:'菜粉蝶·水乡型', region:'shui', kind:'common', shape:'butterfly', rarity:1, emoji:'🦋', leaf:'bai', weather:'sun', clue:'翅膀白净，个体中等' },
     { id:'cai_shan', name:'菜粉蝶·山野型', region:'shan', kind:'common', shape:'butterfly', rarity:1, emoji:'🦋', leaf:'bai', weather:'sun', clue:'翅略偏灰，个头小' },
@@ -483,33 +500,37 @@ const CONFIG = {
     { id:'ting_shui', name:'红蜻蜓·水乡型', region:'shui', kind:'common', shape:'dragonfly', rarity:1, emoji:'🪰', leaf:'shui', weather:'sun', clue:'体红艳，个大' },
     { id:'ting_shan', name:'红蜻蜓·山野型', region:'shan', kind:'common', shape:'dragonfly', rarity:1, emoji:'🪰', leaf:'shui', weather:'sun', clue:'暗红，个小' },
     { id:'ting_tian', name:'红蜻蜓·田野型', region:'tian', kind:'common', shape:'dragonfly', rarity:1, emoji:'🪰', leaf:'shui', weather:'sun', clue:'中等，红褐' },
-    { id:'biwei', name:'碧伟蜓', region:'shui', kind:'exclusive', shape:'dragonfly', rarity:2, emoji:'🪰', leaf:'shui', weather:'sun', clue:'大型蜻蜓，蓝绿金属光泽' },
-    { id:'dou', name:'豆娘', region:'shui', kind:'exclusive', shape:'dragonfly', rarity:2, emoji:'🪶', leaf:'shui', weather:'cloud', clue:'体细长，蓝紫色' },
-    { id:'yudai', name:'玉带凤蝶', region:'shui', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'fog', clue:'尾突长、白斑，梁祝化身' },
-    { id:'shuimin', name:'水黾', region:'shui', kind:'exclusive', shape:'bug', rarity:1, emoji:'🕷️', leaf:'shui', weather:'sun', clue:'在水面滑行的小虫' },
-    { id:'longshi', name:'龙虱', region:'shui', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shui', weather:'rain', clue:'水生甲虫，潜泳高手' },
-    { id:'fuyou', name:'蜉蝣', region:'shui', kind:'exclusive', shape:'mayfly', rarity:2, emoji:'🪶', leaf:'shui', weather:'rain', clue:'朝生暮死，雨后羽化' },
-    { id:'yinghuo', name:'萤火虫', region:'shui', kind:'rare', shape:'beetle', rarity:3, emoji:'✨', leaf:'shu', weather:'night', clue:'夏夜发光，提灯的小精灵' },
-    { id:'lachan', name:'斑衣蜡蝉', region:'shui', kind:'exclusive', shape:'bug', rarity:2, emoji:'🐞', leaf:'shu', weather:'fog', clue:'红褐斑点，爱躲树荫' },
-    { id:'lvchi', name:'绿翅蜻蜓', region:'shui', kind:'exclusive', shape:'dragonfly', rarity:1, emoji:'🪰', leaf:'shui', weather:'sun', clue:'绿色翅脉，水边习见' },
-    { id:'dujiao', name:'独角仙', region:'shan', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shu', weather:'sun', clue:'额角分叉，深褐色' },
-    { id:'qiejia', name:'锹甲', region:'shan', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shu', weather:'rain', clue:'大颚发达，深黑' },
-    { id:'hongzhu', name:'红珠绢蝶', region:'shan', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'fog', clue:'翅白红斑，高山感' },
-    { id:'jinbu', name:'金步甲', region:'shan', kind:'exclusive', shape:'beetle', rarity:1, emoji:'🪲', leaf:'shu', weather:'sun', clue:'金属绿，林地疾走' },
-    { id:'kurye', name:'枯叶蛾', region:'shan', kind:'exclusive', shape:'moth', rarity:2, emoji:'🦋', leaf:'shu', weather:'fog', clue:'拟态枯叶，藏得极好' },
-    { id:'tianniu', name:'天牛', region:'shan', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shu', weather:'sun', clue:'长触角，蛀木为生' },
-    { id:'zhujie', name:'竹节虫', region:'shan', kind:'rare', shape:'bug', rarity:3, emoji:'🌿', leaf:'shu', weather:'night', clue:'拟态竹枝，夜里活动' },
-    { id:'koutou', name:'叩头虫', region:'shan', kind:'exclusive', shape:'beetle', rarity:1, emoji:'🪲', leaf:'shu', weather:'rain', clue:'翻身弹跳逃生' },
-    { id:'huhu', name:'中华虎凤蝶', region:'shan', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'cloud', clue:'虎纹鲜明，北方珍稀' },
-    { id:'zaodou', name:'东亚豆粉蝶', region:'tian', kind:'exclusive', shape:'butterfly', rarity:2, emoji:'🦋', leaf:'bai', weather:'sun', clue:'鲜黄，贴地飞' },
-    { id:'ganju', name:'柑橘凤蝶', region:'tian', kind:'exclusive', shape:'butterfly', rarity:2, emoji:'🦋', leaf:'yun', weather:'cloud', clue:'黄绿条纹，幼虫食柑橘' },
-    { id:'meifeng', name:'美凤蝶', region:'tian', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'fog', clue:'雌雄异形，尾突' },
-    { id:'piaochong', name:'七星瓢虫', region:'tian', kind:'exclusive', shape:'beetle', rarity:1, emoji:'🐞', leaf:'bai', weather:'sun', clue:'红底黑点，农田益虫' },
-    { id:'xishuai', name:'蟋蟀', region:'tian', kind:'exclusive', shape:'cricket', rarity:2, emoji:'🦗', leaf:'shu', weather:'night', clue:'夜间鸣叫，草丛歌手' },
-    { id:'tanglang', name:'螳螂', region:'tian', kind:'exclusive', shape:'mantis', rarity:2, emoji:'🦗', leaf:'shu', weather:'sun', clue:'捕捉足，田间益虫' },
-    { id:'daohuang', name:'稻蝗', region:'tian', kind:'exclusive', shape:'grasshopper', rarity:1, emoji:'🦗', leaf:'shui', weather:'rain', clue:'后腿发达，稻田常见' },
-    { id:'caie', name:'菜蛾', region:'tian', kind:'exclusive', shape:'moth', rarity:1, emoji:'🦋', leaf:'bai', weather:'fog', clue:'小型灰褐，菜园害虫' },
-    { id:'bandou', name:'斑缘豆粉蝶', region:'tian', kind:'exclusive', shape:'butterfly', rarity:2, emoji:'🦋', leaf:'bai', weather:'cloud', clue:'黄白翅，田野访花' }
+    // —— 水乡独占 2 种 ——
+    { id:'yudai', name:'玉带凤蝶', region:'shui', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'fog', clue:'水乡独占 · 尾突长、白斑，梁祝化身' },
+    { id:'yinghuo', name:'萤火虫', region:'shui', kind:'rare', shape:'beetle', rarity:3, emoji:'✨', leaf:'shu', weather:'night', clue:'水乡独占 · 夏夜发光，提灯的小精灵' },
+    // —— 山林独占 2 种 ——
+    { id:'dujiao', name:'独角仙', region:'shan', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shu', weather:'sun', clue:'山林独占 · 额角分叉，深褐色' },
+    { id:'huhu', name:'中华虎凤蝶', region:'shan', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'cloud', clue:'山林独占 · 虎纹鲜明，北方珍稀' },
+    // —— 田野独占 2 种 ——
+    { id:'meifeng', name:'美凤蝶', region:'tian', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'fog', clue:'田野独占 · 雌雄异形，尾突' },
+    { id:'xishuai', name:'蟋蟀', region:'tian', kind:'exclusive', shape:'cricket', rarity:2, emoji:'🦗', leaf:'shu', weather:'night', clue:'田野独占 · 夜间鸣叫，草丛歌手' },
+    // —— 21 种全地点共享 ——
+    { id:'biwei', name:'碧伟蜓', region:'all', kind:'shared', shape:'dragonfly', rarity:2, emoji:'🪰', leaf:'shui', weather:'sun', clue:'大型蜻蜓，蓝绿金属光泽' },
+    { id:'dou', name:'豆娘', region:'all', kind:'shared', shape:'dragonfly', rarity:2, emoji:'🪶', leaf:'shui', weather:'cloud', clue:'体细长，蓝紫色' },
+    { id:'shuimin', name:'水黾', region:'all', kind:'shared', shape:'bug', rarity:1, emoji:'🕷️', leaf:'shui', weather:'sun', clue:'在水面滑行的小虫' },
+    { id:'longshi', name:'龙虱', region:'all', kind:'shared', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shui', weather:'rain', clue:'水生甲虫，潜泳高手' },
+    { id:'fuyou', name:'蜉蝣', region:'all', kind:'shared', shape:'mayfly', rarity:2, emoji:'🪶', leaf:'shui', weather:'rain', clue:'朝生暮死，雨后羽化' },
+    { id:'lachan', name:'斑衣蜡蝉', region:'all', kind:'shared', shape:'bug', rarity:2, emoji:'🐞', leaf:'shu', weather:'fog', clue:'红褐斑点，爱躲树荫' },
+    { id:'lvchi', name:'绿翅蜻蜓', region:'all', kind:'shared', shape:'dragonfly', rarity:1, emoji:'🪰', leaf:'shui', weather:'sun', clue:'绿色翅脉，水边习见' },
+    { id:'qiejia', name:'锹甲', region:'all', kind:'shared', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shu', weather:'rain', clue:'大颚发达，深黑' },
+    { id:'hongzhu', name:'红珠绢蝶', region:'all', kind:'shared', shape:'butterfly', rarity:3, emoji:'🦋', leaf:'yun', weather:'fog', clue:'翅白红斑，高山感' },
+    { id:'jinbu', name:'金步甲', region:'all', kind:'shared', shape:'beetle', rarity:1, emoji:'🪲', leaf:'shu', weather:'sun', clue:'金属绿，林地疾走' },
+    { id:'kurye', name:'枯叶蛾', region:'all', kind:'shared', shape:'moth', rarity:2, emoji:'🦋', leaf:'shu', weather:'fog', clue:'拟态枯叶，藏得极好' },
+    { id:'tianniu', name:'天牛', region:'all', kind:'shared', shape:'beetle', rarity:2, emoji:'🪲', leaf:'shu', weather:'sun', clue:'长触角，蛀木为生' },
+    { id:'zhujie', name:'竹节虫', region:'all', kind:'shared', shape:'bug', rarity:3, emoji:'🌿', leaf:'shu', weather:'night', clue:'拟态竹枝，夜里活动' },
+    { id:'koutou', name:'叩头虫', region:'all', kind:'shared', shape:'beetle', rarity:1, emoji:'🪲', leaf:'shu', weather:'rain', clue:'翻身弹跳逃生' },
+    { id:'zaodou', name:'东亚豆粉蝶', region:'all', kind:'shared', shape:'butterfly', rarity:2, emoji:'🦋', leaf:'bai', weather:'sun', clue:'鲜黄，贴地飞' },
+    { id:'ganju', name:'柑橘凤蝶', region:'all', kind:'shared', shape:'butterfly', rarity:2, emoji:'🦋', leaf:'yun', weather:'cloud', clue:'黄绿条纹，幼虫食柑橘' },
+    { id:'piaochong', name:'七星瓢虫', region:'all', kind:'shared', shape:'beetle', rarity:1, emoji:'🐞', leaf:'bai', weather:'sun', clue:'红底黑点，农田益虫' },
+    { id:'tanglang', name:'螳螂', region:'all', kind:'shared', shape:'mantis', rarity:2, emoji:'🦗', leaf:'shu', weather:'sun', clue:'捕捉足，田间益虫' },
+    { id:'daohuang', name:'稻蝗', region:'all', kind:'shared', shape:'grasshopper', rarity:1, emoji:'🦗', leaf:'shui', weather:'rain', clue:'后腿发达，稻田常见' },
+    { id:'caie', name:'菜蛾', region:'all', kind:'shared', shape:'moth', rarity:1, emoji:'🦋', leaf:'bai', weather:'fog', clue:'小型灰褐，菜园害虫' },
+    { id:'bandou', name:'斑缘豆粉蝶', region:'all', kind:'shared', shape:'butterfly', rarity:2, emoji:'🦋', leaf:'bai', weather:'cloud', clue:'黄白翅，田野访花' }
   ],
   economy: {
     startCoin:60, growSec:12, farmCostPerLv:5, maxLevel:10,
@@ -524,19 +545,23 @@ const CONFIG = {
     {name:'小石头', region:'田野农庄', score:260}
   ],
   friends:[
-    {name:'小满', region:'田野农庄', emoji:'🌾', give:['cai_tian','ganju','meifeng','xishuai','tanglang']},
-    {name:'阿禾', region:'南方水乡', emoji:'🌿', give:['cai_shui','biwei','yudai','yinghuo','longshi']},
-    {name:'大山', region:'北方山林', emoji:'🌲', give:['cai_shan','dujiao','hongzhu','zhujie','huhu']}
+    {name:'小满', region:'田野农庄', emoji:'🌾', give:['cai_tian','jin_tian','ting_tian','meifeng','xishuai']},
+    {name:'阿禾', region:'南方水乡', emoji:'🌿', give:['cai_shui','jin_shui','ting_shui','yudai','yinghuo']},
+    {name:'大山', region:'北方山林', emoji:'🌲', give:['cai_shan','jin_shan','ting_shan','dujiao','huhu']}
   ]
 };
 
 /* =======================================================================
    状态 & 工具
    ======================================================================= */
-const SAVE_KEY='yangchongji_save_v3';
+const SAVE_KEY='yangchongji_save_v4';
+// 坑位：{id:虫种id|null, level:坑位等级, at:本次放养起始时间}
+// 坑位是固定资产，虫是可换的住客；等级属于坑，不属于虫。
+const makePen = ()=>({id:null, level:1, at:0});
 let S = load() || fresh();
 function fresh(){
-  return { region:null, coin:CONFIG.economy.startCoin, codex:{}, farm:[], slots:2,
+  return { region:null, coin:CONFIG.economy.startCoin, codex:{},
+    farm:[makePen(), makePen()], slots:2,
     unlocked:{chitang:false, guanmu:false}, pending:null,
     timeBase:Date.now(), weather:'sun', weatherEnd:0 };
 }
@@ -548,7 +573,9 @@ const rnd = n => Math.floor(Math.random()*n);
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1900); }
 function scoreOf(sp){ return sp.rarity*20 + (sp.kind==='rare'?15:sp.kind==='exclusive'?8:0); }
-function mePool(){ return CONFIG.species.filter(s=>s.region===S.region); }
+const isLocal = s => s.region===S.region || s.region==='all';
+// 本地能采到的虫 = 本地地域型 + 本地独占 + 21 种全地点共享
+function mePool(){ return CONFIG.species.filter(s=>s.region===S.region || s.region==='all'); }
 const weatherById = id => CONFIG.weathers.find(w=>w.id===id);
 
 /* ========== 时间 / 天气 ========== */
@@ -642,6 +669,7 @@ function chooseRegion(id){
   S.region=id; save(); enterGame(); toast('你选择了「'+CONFIG.regions.find(r=>r.id===id).name+'」');
 }
 function enterGame(){
+  migrateFarm();
   $('regionScreen').classList.add('hidden');
   $('mainScreen').classList.remove('hidden');
   const r=CONFIG.regions.find(x=>x.id===S.region);
@@ -823,7 +851,7 @@ function renderCodex(){
   $('codexNum').textContent=got+'/'+total;
   $('codexBar').style.width=Math.round(got/total*100)+'%';
   $('codexGrid').innerHTML=CONFIG.species.map(s=>{
-    const own=S.codex[s.id], canOwn=s.region===S.region;
+    const own=S.codex[s.id], canOwn=isLocal(s);
     return `<div class="codexCell ${own?'got':''} ${s.kind==='rare'?'rare':''}">
       ${own?`<div class="ic">${s.emoji}</div><div class="nm">${s.name}</div>
         <div class="sc">${own.score} 分</div><div class="rk">${'★'.repeat(s.rarity)}</div><div class="wx">${weatherById(s.weather).emoji}</div>`
@@ -840,40 +868,59 @@ function upgradeCost(level){ return level*20; }
 function farmCost(level){ return level*CONFIG.economy.farmCostPerLv; }
 const canBtn=(cost,extra)=> (!extra && S.coin>=cost);
 function btnCls(cost,extra){ return canBtn(cost,extra)?'btn small amber':'btn small gray'; }
+// 旧存档兼容：v3 的 farm 是「有虫的坑」数组，v4 是固定坑位数组（含空坑）
+function migrateFarm(){
+  if(!S.farm) S.farm=[];
+  if(!S.slots) S.slots=2;
+  while(S.farm.length<S.slots) S.farm.push(makePen());
+  S.farm.forEach(f=>{ if(f.id===undefined) f.id=null; if(!f.level) f.level=1; if(!f.at) f.at=0; });
+  if(S.farm.length>S.slots) S.farm.length=S.slots;
+}
 function renderMarket(){
+  migrateFarm();
   $('coinVal').textContent=S.coin;
-  $('slotTag').textContent=S.slots+'/5 位';
+  $('slotTag').textContent=S.slots+'/5 坑';
   const known=Object.keys(S.codex).filter(id=>S.codex[id].self);
   let html='';
   S.farm.forEach((f,i)=>{
+    if(!f.id){
+      const cost=farmCost(1);
+      const can=known.length>0 && S.coin>=cost;
+      html+=`<div class="pen empty" data-row="${i}">
+        <span class="penNo">坑 ${i+1}</span>
+        <div style="font-size:20px">➕</div>
+        <div style="font-size:10px">空坑位</div>
+        ${known.length?`<button class="addBtn" data-pick="${i}" ${can?'':'disabled'}>选虫 ${cost}🪙</button>`
+          :`<div style="font-size:9px">先去养一只虫</div>`}</div>`;
+      return;
+    }
     const s=spById(f.id), cap=slotCapacity(f.level);
     const left=Math.max(0,Math.ceil((f.at+CONFIG.economy.growSec*1000-Date.now())/1000));
     const ready=left<=0;
     const upCost=upgradeCost(f.level), maxed=f.level>=CONFIG.economy.maxLevel;
-    html+=`<div class="farmRow" data-row="${i}"><div class="ic">${s.emoji}</div><div class="info">
-      <div class="nm">${s.name} <span style="color:var(--amber-d)">Lv.${f.level}</span></div>
-      <div class="ds">${cap} 只 · <span data-cd="${i}" class="cd">${ready?'✅ 可收获':'⏳ '+left+'s'}</span> · 单次卖 ${cap*CONFIG.economy.sellPrice[s.rarity]}🪙</div>
-      <div class="lvbar"><i style="width:${f.level*10}%"></i></div></div>
-      ${maxed?'<span class="btn small gray">满级</span>':`<button class="${btnCls(upCost)}" data-up="${i}" ${canBtn(upCost)?'':'disabled'}>升级 ${upCost}🪙</button>`}
-      <button class="${ready?'btn small amber':'btn small gray'}" data-har="${i}" data-ready="${ready?1:0}" ${ready?'':'disabled'}>收获</button></div>`;
+    html+=`<div class="pen" data-row="${i}"><span class="penNo">坑 ${i+1}</span>
+      <div class="ptop"><span class="ic">${s.emoji}</span><span class="nm">${s.name}</span><span class="lv">Lv.${f.level}</span></div>
+      <div class="meta">${cap} 只 · <span data-cd="${i}" class="cd ${ready?'ok':''}">${ready?'✅ 可收':'⏳ '+left+'s'}</span> · ${cap*CONFIG.economy.sellPrice[s.rarity]}🪙</div>
+      <div class="lvbar"><i style="width:${f.level*10}%"></i></div>
+      <div class="acts">
+        ${maxed?'<button class="btn small gray" disabled>满级</button>':`<button class="${btnCls(upCost)}" data-up="${i}" ${canBtn(upCost)?'':'disabled'}>升 ${upCost}</button>`}
+        <button class="btn small ghost" data-chg="${i}">换虫</button>
+        <button class="${ready?'btn small amber':'btn small gray'}" data-har="${i}" data-ready="${ready?1:0}" ${ready?'':'disabled'}>收</button>
+      </div></div>`;
   });
-  const emptyCount=S.slots-S.farm.length;
-  for(let i=0;i<emptyCount;i++){
-    if(!known.length){ html+='<div class="emptySlot">先去养成一只虫子，发现新物种后就能放养</div>'; break; }
-    const cost=farmCost(1);
-    html+=`<div class="farmRow"><div class="emptySlot">空售卖位 · 选一种虫放养</div>
-      <button class="${btnCls(cost)}" data-pick="${i}" ${canBtn(cost)?'':'disabled'}>＋ 选虫 ${cost}🪙</button></div>`;
-  }
   $('farmList').innerHTML=html;
   updateHarvestBtn();
 
-  document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>openPick(+el.dataset.pick));
+  document.querySelectorAll('[data-pick],[data-chg]').forEach(el=>{
+    const slot = el.dataset.pick!==undefined ? +el.dataset.pick : +el.dataset.chg;
+    el.onclick=()=>openPick(slot);
+  });
   document.querySelectorAll('[data-up]').forEach(el=>el.onclick=()=>{
     const i=+el.dataset.up, f=S.farm[i];
     if(f.level>=CONFIG.economy.maxLevel) return;
     const cost=upgradeCost(f.level);
     if(S.coin<cost){ toast('金币不够'); return; }
-    S.coin-=cost; f.level++; save(); renderMarket(); toast('升级到 Lv.'+f.level+'，容量 '+slotCapacity(f.level)+' 只');
+    S.coin-=cost; f.level++; save(); renderMarket(); toast('坑位升到 Lv.'+f.level+'，容量 '+slotCapacity(f.level)+' 只');
   });
   document.querySelectorAll('[data-har]').forEach(el=>el.onclick=()=>{
     if(el.dataset.ready==='1') harvestOne(+el.dataset.har);
@@ -883,20 +930,20 @@ function renderMarket(){
   let unlockHtml='';
   if(S.slots<5){
     const cost=CONFIG.economy.slots[S.slots-2];
-    unlockHtml+=`<div class="farmRow"><div class="ic">🛒</div><div class="info"><div class="nm">解锁第 ${S.slots+1} 个售卖位</div>
-      <div class="ds">可同时放养更多虫种</div></div><button class="${btnCls(cost)}" id="unlockSlot" ${canBtn(cost)?'':'disabled'}>${cost}🪙</button></div>`;
-  } else unlockHtml+='<div class="muted">✅ 5 个售卖位全部解锁</div>';
+    unlockHtml+=`<div class="unlockRow"><div class="ic">🛒</div><div class="info"><div class="nm">解锁第 ${S.slots+1} 个坑位</div>
+      <div class="ds">可同时养殖更多虫</div></div><button class="${btnCls(cost)}" id="unlockSlot" ${canBtn(cost)?'':'disabled'}>${cost}🪙</button></div>`;
+  } else unlockHtml+='<div class="muted">✅ 5 个坑位全部解锁</div>';
   const chDone=S.unlocked.chitang, gmDone=S.unlocked.guanmu;
   unlockHtml+=`
-    <div class="farmRow"><div class="ic">🪷</div><div class="info"><div class="nm">解锁池塘边</div><div class="ds">蜻蜓豆娘主场</div></div>
+    <div class="unlockRow"><div class="ic">🪷</div><div class="info"><div class="nm">解锁池塘边</div><div class="ds">蜻蜓豆娘主场</div></div>
       <button class="${chDone?'btn small gray':btnCls(100)}" id="unlockChitang" ${chDone||!canBtn(100)?'disabled':''}>${chDone?'已完成':'100🪙'}</button></div>
-    <div class="farmRow"><div class="ic">🌳</div><div class="info"><div class="nm">解锁灌木丛</div><div class="ds">甲虫与珍蝶</div></div>
+    <div class="unlockRow"><div class="ic">🌳</div><div class="info"><div class="nm">解锁灌木丛</div><div class="ds">甲虫与珍蝶</div></div>
       <button class="${gmDone?'btn small gray':btnCls(200)}" id="unlockGuanmu" ${gmDone||!canBtn(200)?'disabled':''}>${gmDone?'已完成':'200🪙'}</button></div>`;
   $('unlockList').innerHTML=unlockHtml;
   const bind=(id,fn)=>{ const el=$(id); if(el && !el.disabled) el.onclick=fn; };
   bind('unlockSlot',()=>{
     const cost=CONFIG.economy.slots[S.slots-2];
-    if(S.coin<cost) return; S.coin-=cost; S.slots++; save(); renderMarket(); toast('售卖位 +1');
+    if(S.coin<cost) return; S.coin-=cost; S.slots++; S.farm.push(makePen()); save(); renderMarket(); toast('坑位 +1');
   });
   bind('unlockChitang',()=>unlockSpot('chitang',100,'池塘边'));
   bind('unlockGuanmu',()=>unlockSpot('guanmu',200,'灌木丛'));
@@ -905,11 +952,12 @@ function renderMarket(){
 function updateMarketLive(){
   if($('tab-market').classList.contains('hidden')) return;
   S.farm.forEach((f,i)=>{
+    if(!f.id) return;
     const cd=document.querySelector(`[data-cd="${i}"]`);
     const har=document.querySelector(`[data-har="${i}"]`);
     const left=Math.max(0,Math.ceil((f.at+CONFIG.economy.growSec*1000-Date.now())/1000));
     const ready=left<=0;
-    if(cd) cd.textContent=ready?'✅ 可收获':'⏳ '+left+'s';
+    if(cd){ cd.textContent=ready?'✅ 可收':'⏳ '+left+'s'; cd.className='cd '+(ready?'ok':''); }
     if(har){
       har.dataset.ready=ready?'1':'0';
       har.disabled=!ready;
@@ -919,39 +967,52 @@ function updateMarketLive(){
   updateHarvestBtn();
 }
 function updateHarvestBtn(){
-  const ready=S.farm.filter(f=>f.at+CONFIG.economy.growSec*1000<=Date.now());
+  const ready=S.farm.filter(f=>f.id && f.at+CONFIG.economy.growSec*1000<=Date.now());
   const btn=$('harvestAllBtn');
   if(!btn) return;
   if(ready.length){
     const sum=ready.reduce((a,f)=>a+slotCapacity(f.level)*CONFIG.economy.sellPrice[spById(f.id).rarity],0);
-    btn.textContent=`🌾 一键收获 ${ready.length} 位 (+${sum}🪙)`;
+    btn.textContent=`🌾 一键收获 ${ready.length} 坑 (+${sum}🪙)`;
     btn.className='btn amber harvestAll'; btn.disabled=false;
   } else {
     btn.textContent='🌾 暂无可收获'; btn.className='btn gray harvestAll'; btn.disabled=true;
   }
 }
-// 自定义选择弹窗（替代原生 select）
-let pickSlot=-1;
+// 自定义选择弹窗：空坑放虫 / 已占用坑换虫（换虫保留坑等级）
+let pickSlot=-1, pickMode='put';
 function openPick(slot){
-  const known=Object.keys(S.codex).filter(id=>S.codex[id].self && !S.farm.some(f=>f.id===id));
-  if(!known.length){ toast('没有可放养的虫种了'); return; }
+  migrateFarm();
+  const pen=S.farm[slot];
+  if(!pen) return;
+  pickMode = pen.id ? 'chg' : 'put';
+  const known=Object.keys(S.codex).filter(id=>S.codex[id].self);
+  if(!known.length){ toast('还没有已发现的虫，先去养一只'); return; }
   pickSlot=slot;
   $('pickCost').textContent=farmCost(1);
+  $('pickMaskTitle').textContent = pickMode==='chg' ? '换一只虫住进这个坑（坑等级保留）' : '选一只虫住进坑位';
   $('pickGrid').innerHTML=known.map(id=>{
     const s=spById(id);
-    return `<div class="pickCell" data-id="${id}"><div class="ic">${s.emoji}</div>
-      <div class="nm">${s.name}</div><div class="pr">卖 ${CONFIG.economy.sellPrice[s.rarity]}🪙/只</div></div>`;
+    const cur = pen.id===id ? '<div class="pr" style="color:var(--amber-d)">当前住客</div>' : `<div class="pr">卖 ${CONFIG.economy.sellPrice[s.rarity]}🪙/只</div>`;
+    return `<div class="pickCell ${pen.id===id?'sel':''}" data-id="${id}"><div class="ic">${s.emoji}</div>
+      <div class="nm">${s.name}</div>${cur}</div>`;
   }).join('');
   document.querySelectorAll('.pickCell').forEach(el=>el.onclick=()=>doPut(el.dataset.id));
   $('pickMask').classList.add('show');
 }
 function doPut(id){
   if(pickSlot<0) return;
+  const pen=S.farm[pickSlot];
+  if(!pen) return;
+  const swapping = pickMode==='chg' && pen.id;
   const cost=farmCost(1);
-  if(S.coin<cost){ toast('金币不够'); return; }
-  S.coin-=cost; S.farm.push({id,level:1,at:Date.now()}); save();
+  if(!swapping && S.coin<cost){ toast('金币不够'); return; }
+  if(!swapping) S.coin-=cost;
+  const lv=pen.level; // 坑等级保留
+  S.farm[pickSlot]={id, level:lv, at:Date.now()};
+  save();
   $('pickMask').classList.remove('show');
-  pickSlot=-1; renderMarket(); toast('放养成功！');
+  pickSlot=-1; renderMarket();
+  toast(swapping?'换虫成功！坑位 Lv.'+lv+' 保留':'放养成功！');
 }
 function unlockSpot(key,cost,name){
   if(S.coin<cost) return;
@@ -959,6 +1020,7 @@ function unlockSpot(key,cost,name){
 }
 function harvestOne(i){
   const f=S.farm[i];
+  if(!f.id) return;
   if(f.at+CONFIG.economy.growSec*1000>Date.now()){ toast('还没长好'); return; }
   const s=spById(f.id), amount=slotCapacity(f.level)*CONFIG.economy.sellPrice[s.rarity];
   S.coin+=amount; f.at=Date.now(); save(); renderMarket(); toast('收获 '+slotCapacity(f.level)+' 只，+'+amount+'🪙');
@@ -966,13 +1028,13 @@ function harvestOne(i){
 function harvestAll(){
   let total=0, count=0;
   S.farm.forEach(f=>{
-    if(f.at+CONFIG.economy.growSec*1000<=Date.now()){
+    if(f.id && f.at+CONFIG.economy.growSec*1000<=Date.now()){
       total+=slotCapacity(f.level)*CONFIG.economy.sellPrice[spById(f.id).rarity];
       f.at=Date.now(); count++;
     }
   });
   if(!count){ toast('暂无可收获'); return; }
-  S.coin+=total; save(); renderMarket(); toast('一键收获 '+count+' 位，+'+total+'🪙');
+  S.coin+=total; save(); renderMarket(); toast('一键收获 '+count+' 坑，+'+total+'🪙');
 }
 
 /* =======================================================================
@@ -1014,7 +1076,7 @@ function switchTab(t){
   updateBubble();
 }
 function updateBubble(){
-  const ready=S.farm.filter(f=>f.at+CONFIG.economy.growSec*1000<=Date.now()).length;
+  const ready=S.farm.filter(f=>f.id && f.at+CONFIG.economy.growSec*1000<=Date.now()).length;
   const b=$('marketBubble');
   b.textContent=ready; b.classList.toggle('hidden',ready===0);
 }
