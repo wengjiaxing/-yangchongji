@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>养虫记 · 灰盒原型</title>
+<style>
+  :root{
+    --bg:#f2f7f0; --card:#ffffff; --ink:#2f4234; --sub:#7d9382;
+    --green:#5a9e6f; --green-d:#3f7a52; --lime:#e7f4e4;
+    --amber:#f5c451; --amber-d:#d99b1f; --rose:#e98b8b;
+    --line:#e3ece1; --shadow:0 6px 20px rgba(60,100,70,.10);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:76px}
+  button{font-family:inherit;cursor:pointer;border:none;outline:none}
+
+  /* ---------- 顶栏 ---------- */
+  .top{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,#6ab07d,#4d9262);
+    color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow)}
+  .top .logo{font-size:20px;font-weight:800;letter-spacing:1px}
+  .top .badge{font-size:11px;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:20px}
+  .top .spacer{flex:1}
+  .top .stat{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700}
+  .top .reset{background:rgba(255,255,255,.18);color:#fff;font-size:11px;padding:5px 9px;border-radius:8px}
+
+  .wrap{padding:14px}
+
+  /* ---------- 地点选择 ---------- */
+  #regionScreen{min-height:100vh;background:linear-gradient(180deg,#eaf5e6,#f7fbf5);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+  #regionScreen h1{font-size:30px;margin:0 0 6px;color:var(--green-d)}
+  #regionScreen .sub{color:var(--sub);font-size:14px;margin-bottom:26px;text-align:center;line-height:1.6}
+  .regionCard{width:100%;max-width:360px;background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;
+    box-shadow:var(--shadow);border:2px solid transparent;transition:.18s;text-align:left}
+  .regionCard:active{transform:scale(.98)}
+  .regionCard .head{display:flex;align-items:center;gap:12px}
+  .regionCard .emoji{font-size:36px}
+  .regionCard .name{font-size:18px;font-weight:800}
+  .regionCard .desc{font-size:12px;color:var(--sub);margin-top:3px}
+  .regionCard .bugs{font-size:12px;color:var(--green);margin-top:10px;line-height:1.7}
+  .regionCard .pick{display:inline-block;margin-top:10px;background:var(--lime);color:var(--green-d);
+    font-size:12px;font-weight:700;padding:6px 14px;border-radius:20px}
+
+  /* ---------- 通用卡片 ---------- */
+  .card{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .card h2 .tag{margin-left:auto;font-size:11px;color:var(--sub);font-weight:500}
+  .muted{color:var(--sub);font-size:12px;line-height:1.6}
+
+  /* ---------- 采集点 ---------- */
+  .spotGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .spot{background:var(--lime);border-radius:14px;padding:14px;text-align:center;transition:.15s}
+  .spot:active{transform:scale(.96)}
+  .spot.locked{background:#f0f2ef;opacity:.7}
+  .spot .ic{font-size:30px}
+  .spot .nm{font-weight:800;font-size:14px;margin-top:6px}
+  .spot .ds{font-size:11px;color:var(--sub);margin-top:3px}
+  .spot .lk{font-size:11px;color:var(--amber-d);font-weight:700;margin-top:6px}
+
+  .btn{background:var(--green);color:#fff;border-radius:12px;padding:12px 18px;font-size:15px;font-weight:800;
+    width:100%;transition:.15s}
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{background:var(--lime);color:var(--green-d)}
+  .btn.amber{background:var(--amber);color:#6b4a00}
+  .btn.small{padding:8px 12px;font-size:12px;width:auto}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  /* ---------- 养成 ---------- */
+  .stageBar{display:flex;gap:6px;margin-bottom:16px}
+  .stage{flex:1;text-align:center;font-size:11px;color:var(--sub);padding:8px 2px;border-radius:10px;background:#f5f7f3}
+  .stage .dot{width:22px;height:22px;border-radius:50%;background:#e2e9de;margin:0 auto 4px;
+    display:flex;align-items:center;justify-content:center;font-size:12px}
+  .stage.on{background:var(--lime);color:var(--green-d);font-weight:800}
+  .stage.on .dot{background:var(--green);color:#fff}
+  .stage.done .dot{background:var(--amber);color:#fff}
+
+  .bugStage{height:190px;border-radius:14px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;background:radial-gradient(circle at 50% 40%,#fbfdf8,#eef6e9);position:relative;overflow:hidden}
+  .bugStage .big{font-size:84px;line-height:1;filter:drop-shadow(0 8px 10px rgba(0,0,0,.12))}
+  .bugStage .tip{font-size:12px;color:var(--sub);margin-top:10px}
+  .bugStage .pulse{position:absolute;font-size:80px;opacity:0;pointer-events:none}
+  .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+  .act{background:var(--lime);border-radius:12px;padding:12px;text-align:center;transition:.15s}
+  .act:active{transform:scale(.95)}
+  .act .ic{font-size:26px}
+  .act .nm{font-size:13px;font-weight:800;margin-top:4px}
+  .act .cnt{font-size:11px;color:var(--sub);margin-top:2px}
+  .leafRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .leaf{background:#fff;border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700}
+  .leaf.sel{border-color:var(--green);background:var(--lime);color:var(--green-d)}
+  .progress{height:8px;background:#edf2e9;border-radius:10px;overflow:hidden;margin-top:12px}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#8fd39f);border-radius:10px;transition:width .3s}
+
+  /* ---------- 图鉴 ---------- */
+  .codexHead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .codexHead .bar{flex:1;height:10px;background:#edf2e9;border-radius:10px;overflow:hidden}
+  .codexHead .bar i{display:block;height:100%;background:var(--amber);border-radius:10px;transition:width .3s}
+  .codexHead .num{font-size:13px;font-weight:800;color:var(--amber-d)}
+  .codexGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .codexCell{background:#f7f9f5;border-radius:12px;padding:12px 6px;text-align:center;min-height:106px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid transparent}
+  .codexCell.got{background:linear-gradient(160deg,#fffbe9,#f3fae9);border-color:#f0e6b8}
+  .codexCell.rare.got{background:linear-gradient(160deg,#fff0f5,#f3e9ff);border-color:#e9c7e0}
+  .codexCell .ic{font-size:32px;filter:grayscale(1);opacity:.35}
+  .codexCell.got .ic{filter:none;opacity:1}
+  .codexCell .nm{font-size:11px;font-weight:700;margin-top:6px;color:var(--sub)}
+  .codexCell.got .nm{color:var(--ink)}
+  .codexCell .sc{font-size:10px;color:var(--amber-d);font-weight:800;margin-top:2px}
+  .codexCell .rk{font-size:9px;padding:1px 6px;border-radius:8px;margin-top:3px;background:var(--lime);color:var(--green-d)}
+  .codexCell.rare .rk{background:#f6e3f2;color:#a4428c}
+  .codexCell .q{font-size:26px;color:#c9d4c6}
+
+  /* ---------- 集市 / 养殖 ---------- */
+  .farmRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .farmRow:last-child{border:none}
+  .farmRow .ic{font-size:26px}
+  .farmRow .info{flex:1}
+  .farmRow .info .nm{font-size:13px;font-weight:800}
+  .farmRow .info .ds{font-size:11px;color:var(--sub);margin-top:2px}
+  .farmRow .btn{margin:0}
+
+  /* ---------- 社交 ---------- */
+  .friend{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .friend:last-child{border:none}
+  .friend .ic{font-size:28px}
+  .friend .info{flex:1}
+  .friend .info .nm{font-size:13px;font-weight:800}
+  .friend .info .ds{font-size:11px;color:var(--sub);margin-top:2px}
+  .rankRow{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:13px}
+  .rankRow .no{width:22px;font-weight:800;color:var(--sub);text-align:center}
+  .rankRow .no.top3{color:var(--amber-d)}
+  .rankRow .nm{flex:1}
+  .rankRow.me{background:var(--lime);border-radius:8px;padding:9px 6px;font-weight:800}
+  .rankRow .sc{font-weight:800;color:var(--green-d)}
+
+  /* ---------- 底部导航 ---------- */
+  .tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+    background:#fff;display:flex;border-top:1px solid var(--line);z-index:30;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+  .tab{flex:1;text-align:center;padding:10px 0 12px;color:var(--sub);font-size:11px;transition:.15s}
+  .tab .ic{font-size:21px;display:block;line-height:1.2}
+  .tab.on{color:var(--green-d);font-weight:800}
+  .tab .dot{position:absolute;top:6px;margin-left:20px;width:7px;height:7px;background:var(--rose);border-radius:50%}
+
+  /* ---------- 弹窗 / 提示 ---------- */
+  #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:rgba(47,66,52,.94);color:#fff;
+    padding:10px 18px;border-radius:20px;font-size:13px;z-index:60;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+  #toast.show{opacity:1;top:80px}
+  .mask{position:fixed;inset:0;background:rgba(30,50,35,.65);z-index:50;display:flex;align-items:center;
+    justify-content:center;padding:24px;opacity:0;pointer-events:none;transition:.25s}
+  .mask.show{opacity:1;pointer-events:auto}
+  .reveal{background:#fff;border-radius:22px;padding:28px 22px;text-align:center;width:100%;max-width:320px;
+    transform:scale(.8);transition:.3s;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .mask.show .reveal{transform:scale(1)}
+  .reveal .rays{font-size:74px;animation:pop .6s ease-out}
+  .reveal h3{font-size:22px;margin:10px 0 4px;color:var(--green-d)}
+  .reveal .meta{font-size:12px;color:var(--sub);line-height:1.7}
+  .reveal .new{display:inline-block;background:var(--amber);color:#6b4a00;font-size:11px;font-weight:800;
+    padding:4px 12px;border-radius:20px;margin-bottom:8px;animation:glow 1.2s infinite alternate}
+  @keyframes pop{0%{transform:scale(.3) rotate(-20deg)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+  @keyframes glow{from{box-shadow:0 0 4px #f5c451}to{box-shadow:0 0 18px #f5c451}}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<!-- ========== 地点选择 ========== -->
+<div id="regionScreen">
+  <h1>🐛 养虫记</h1>
+  <div class="sub">你生在哪个地方，就能采到什么虫子。<br>选定后不可更改——这是你和好友交换的理由。</div>
+  <div id="regionList"></div>
+</div>
+
+<!-- ========== 主界面 ========== -->
+<div id="mainScreen" class="hidden">
+  <div class="top">
+    <div class="logo">🐛 养虫记</div>
+    <div class="badge" id="regionBadge"></div>
+    <div class="spacer"></div>
+    <div class="stat">🪙 <span id="coinVal">0</span></div>
+    <button class="reset" id="resetBtn">重置</button>
+  </div>
+
+  <div class="wrap">
+    <!-- 采集 -->
+    <section id="tab-collect">
+      <div class="card">
+        <h2>🌿 去哪里采虫卵？ <span class="tag">每天可采多次</span></h2>
+        <div class="spotGrid" id="spotGrid"></div>
+      </div>
+      <div class="card">
+        <h2>📖 采集笔记</h2>
+        <div class="muted" id="collectNote"></div>
+      </div>
+    </section>
+
+    <!-- 养成 -->
+    <section id="tab-raise" class="hidden">
+      <div class="card">
+        <h2>🥚 照料你的虫子 <span class="tag" id="raiseStageTag"></span></h2>
+        <div class="stageBar" id="stageBar"></div>
+        <div class="bugStage">
+          <div class="big" id="bugBig">🥚</div>
+          <div class="tip" id="bugTip">点下面的按钮照料它</div>
+        </div>
+        <div class="progress"><i id="raiseProgress" style="width:0%"></i></div>
+        <div class="actions" id="raiseActions"></div>
+        <div id="leafBox" class="hidden">
+          <div class="muted" style="margin-top:12px">选一片叶子喂它（会影响它长成什么）：</div>
+          <div class="leafRow" id="leafRow"></div>
+        </div>
+      </div>
+      <div class="card hidden" id="revealCard">
+        <h2>✨ 破茧时刻</h2>
+        <button class="btn" id="revealBtn">看看它变成了什么 →</button>
+      </div>
+    </section>
+
+    <!-- 图鉴 -->
+    <section id="tab-codex" class="hidden">
+      <div class="card">
+        <div class="codexHead">
+          <span style="font-size:14px;font-weight:800">📚 我的图鉴</span>
+          <div class="bar"><i id="codexBar" style="width:0%"></i></div>
+          <span class="num" id="codexNum">0/18</span>
+        </div>
+        <div class="codexGrid" id="codexGrid"></div>
+        <div class="muted" style="margin-top:12px">💡 灰色条目来自其他地点，需要加好友交换才能获得。</div>
+      </div>
+    </section>
+
+    <!-- 集市 -->
+    <section id="tab-market" class="hidden">
+      <div class="card">
+        <h2>🏡 我的养殖场 <span class="tag">放置产出 · 离线也算</span></h2>
+        <div class="muted">研究出新虫种后，可以在这里放养。收获后拿去集市卖钱。</div>
+        <div id="farmList"></div>
+      </div>
+      <div class="card">
+        <h2>💰 金币用途</h2>
+        <div id="unlockList"></div>
+      </div>
+    </section>
+
+    <!-- 社交 -->
+    <section id="tab-social" class="hidden">
+      <div class="card">
+        <h2>🤝 好友交换 <span class="tag">灰盒模拟</span></h2>
+        <div class="muted">异地虫子只能靠好友交换。演示：点击"索要"即可获得对方的虫子（录入图鉴，但不解锁经济价值）。</div>
+        <div id="friendList"></div>
+      </div>
+      <div class="card">
+        <h2>🏆 排行榜 <span class="tag">按图鉴最高评分</span></h2>
+        <div id="rankList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="tab on" data-t="collect"><span class="ic">🌿</span>采集</div>
+    <div class="tab" data-t="raise"><span class="ic">🥚</span>养虫<span class="dot hidden" id="raiseDot"></span></div>
+    <div class="tab" data-t="codex"><span class="ic">📚</span>图鉴</div>
+    <div class="tab" data-t="market"><span class="ic">🏡</span>集市</div>
+    <div class="tab" data-t="social"><span class="ic">🤝</span>好友</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="mask" id="revealMask">
+  <div class="reveal">
+    <div class="rays" id="revealEmoji">🦋</div>
+    <div class="new hidden" id="revealNew">✨ 发现新物种！</div>
+    <h3 id="revealName">菜粉蝶</h3>
+    <div class="meta" id="revealMeta"></div>
+    <button class="btn amber" style="margin-top:16px" id="revealOk">收进图鉴</button>
+  </div>
+</div>
+
+<script>
+/* =======================================================================
+   《养虫记》灰盒原型 — 配置区
+   ★ 想加虫种 / 地点 / 采集点，只改这里，不用动下面的逻辑。
+   正式版会把这份配置导出成 JSON 给 Cocos Creator 用。
+   ======================================================================= */
+const CONFIG = {
+  regions: [
+    { id:'shui', name:'南方水乡', emoji:'🌿', desc:'池塘荷叶、石板桥、白墙黑瓦',
+      bugs:'红蜻蜓 · 碧伟蜓 · 豆娘 · 玉带凤蝶', scene:'水乡' },
+    { id:'shan', name:'北方山林', emoji:'🌲', desc:'树林灌木、落叶石阶、腐木土壤',
+      bugs:'独角仙 · 锹甲 · 红珠绢蝶', scene:'山林' },
+    { id:'tian', name:'田野农庄', emoji:'🌾', desc:'稻田菜园、篱笆晒谷场',
+      bugs:'菜粉蝶 · 东亚豆粉蝶 · 柑橘凤蝶 · 美凤蝶', scene:'田野' }
+  ],
+  spots: [
+    { id:'caiyuan', name:'菜园', emoji:'🥬', cost:0, favor:['butterfly'], desc:'粉蝶、凤蝶爱来' },
+    { id:'daotian', name:'稻田', emoji:'🌾', cost:0, favor:['butterfly','dragonfly'], desc:'蝶与蜻蜓混迹' },
+    { id:'laoqiang', name:'老墙根', emoji:'🧱', cost:0, favor:['beetle','butterfly'], desc:'甲虫与夜行蛾' },
+    { id:'chitang', name:'池塘边', emoji:'🪷', cost:100, favor:['dragonfly'], desc:'蜻蜓豆娘的地盘' },
+    { id:'guanmu', name:'灌木丛', emoji:'🌳', cost:200, favor:['beetle','butterfly'], desc:'甲虫与珍蝶' }
+  ],
+  leaves: [
+    { id:'bai', name:'白菜叶', emoji:'🥬' },
+    { id:'yun', name:'芸香叶', emoji:'🌿' },
+    { id:'shu', name:'树叶', emoji:'🍃' },
+    { id:'shui', name:'水草', emoji:'🌾' }
+  ],
+  stages: [
+    { id:'egg',   name:'卵期',   emoji:'🥚', actions:[
+      { key:'light', name:'灯照', emoji:'💡', need:3, tip:'保温，卵暖起来了' },
+      { key:'water', name:'滴水', emoji:'💧', need:2, tip:'保湿，卵润起来了' }
+    ]},
+    { id:'larva', name:'幼虫期', emoji:'🐛', actions:[
+      { key:'feed', name:'喂食', emoji:'🍃', need:3, tip:'幼虫长大了一点' }
+    ]},
+    { id:'pupa',  name:'蛹期',   emoji:'🫧', actions:[
+      { key:'moist', name:'保湿', emoji:'💧', need:2, tip:'蛹壳保持湿润' }
+    ]},
+    { id:'adult', name:'成虫',   emoji:'🦋', actions:[] }
+  ],
+  // 18 个图鉴条目：3 通用虫 × 3 地域型(9) + 6 本地独占 + 3 稀有独占
+  species: [
+    // —— 通用虫·菜粉蝶（3 地域型）——
+    { id:'cai_shui', name:'菜粉蝶·水乡型', region:'shui', kind:'common', shape:'butterfly', rarity:1, emoji:'🦋', color:'#f7f3e0', leaf:'bai', clue:'翅膀白净，个体中等' },
+    { id:'cai_shan', name:'菜粉蝶·山野型', region:'shan', kind:'common', shape:'butterfly', rarity:1, emoji:'🦋', color:'#ece9de', leaf:'bai', clue:'翅略偏灰，个头小' },
+    { id:'cai_tian', name:'菜粉蝶·田野型', region:'tian', kind:'common', shape:'butterfly', rarity:1, emoji:'🦋', color:'#fbf6e2', leaf:'bai', clue:'标准白，菜园最常见' },
+    // —— 通用虫·金凤蝶（3 地域型）——
+    { id:'jin_shui', name:'金凤蝶·水乡型', region:'shui', kind:'common', shape:'butterfly', rarity:2, emoji:'🦋', color:'#fff1c8', leaf:'yun', clue:'色彩鲜亮，金黄' },
+    { id:'jin_shan', name:'金凤蝶·山野型', region:'shan', kind:'common', shape:'butterfly', rarity:2, emoji:'🦋', color:'#f3e6b0', leaf:'yun', clue:'个体大，色偏暗' },
+    { id:'jin_tian', name:'金凤蝶·田野型', region:'tian', kind:'common', shape:'butterfly', rarity:2, emoji:'🦋', color:'#fff3cf', leaf:'yun', clue:'中等大小，金色' },
+    // —— 通用虫·红蜻蜓（3 地域型）——
+    { id:'ting_shui', name:'红蜻蜓·水乡型', region:'shui', kind:'common', shape:'dragonfly', rarity:1, emoji:'🪰', color:'#ffe3d8', leaf:'shui', clue:'体红艳，个大' },
+    { id:'ting_shan', name:'红蜻蜓·山野型', region:'shan', kind:'common', shape:'dragonfly', rarity:1, emoji:'🪰', color:'#f0d6cc', leaf:'shui', clue:'暗红，个小' },
+    { id:'ting_tian', name:'红蜻蜓·田野型', region:'tian', kind:'common', shape:'dragonfly', rarity:1, emoji:'🪰', color:'#ffe8dc', leaf:'shui', clue:'中等，红褐' },
+    // —— 南方水乡独占 ——
+    { id:'biwei', name:'碧伟蜓', region:'shui', kind:'exclusive', shape:'dragonfly', rarity:2, emoji:'🪰', color:'#d8f0e6', leaf:'shui', clue:'大型蜻蜓，蓝绿金属光泽' },
+    { id:'dou',   name:'豆娘',   region:'shui', kind:'exclusive', shape:'dragonfly', rarity:2, emoji:'🪶', color:'#e2e4fb', leaf:'shui', clue:'体细长，蓝紫色' },
+    { id:'yudai', name:'玉带凤蝶', region:'shui', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', color:'#f4e3f7', leaf:'yun', clue:'尾突长、白斑，梁祝化身' },
+    // —— 北方山林独占 ——
+    { id:'dujiao', name:'独角仙', region:'shan', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', color:'#e8dcc4', leaf:'shu', clue:'额角分叉，深褐色' },
+    { id:'qiejia', name:'锹甲',   region:'shan', kind:'exclusive', shape:'beetle', rarity:2, emoji:'🪲', color:'#dedbd6', leaf:'shu', clue:'大颚发达，深黑' },
+    { id:'hongzhu', name:'红珠绢蝶', region:'shan', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', color:'#fbe4e8', leaf:'yun', clue:'翅白红斑，高山感' },
+    // —— 田野农庄独占 ——
+    { id:'zaodou', name:'东亚豆粉蝶', region:'tian', kind:'exclusive', shape:'butterfly', rarity:2, emoji:'🦋', color:'#fff6c2', leaf:'bai', clue:'鲜黄，贴地飞' },
+    { id:'ganju', name:'柑橘凤蝶', region:'tian', kind:'exclusive', shape:'butterfly', rarity:2, emoji:'🦋', color:'#eaf5cf', leaf:'yun', clue:'黄绿条纹，幼虫食柑橘' },
+    { id:'meifeng', name:'美凤蝶', region:'tian', kind:'rare', shape:'butterfly', rarity:3, emoji:'🦋', color:'#f6e5f4', leaf:'yun', clue:'雌雄异形，尾突' }
+  ],
+  economy: {
+    startCoin:60, growSec:12, farmCost:5, unlockChitang:100, unlockGuanmu:200,
+    sellPrice:{1:15, 2:30, 3:60}
+  },
+  npcRanks:[
+    {name:'小满', region:'田野农庄', score:320},
+    {name:'阿禾', region:'南方水乡', score:280},
+    {name:'大山', region:'北方山林', score:245},
+    {name:'阿萤', region:'南方水乡', score:190},
+    {name:'小石头', region:'田野农庄', score:140}
+  ],
+  friends:[
+    {name:'小满', region:'田野农庄', emoji:'🌾', give:['cai_tian','ganju','meifeng']},
+    {name:'阿禾', region:'南方水乡', emoji:'🌿', give:['cai_shui','biwei','yudai']},
+    {name:'大山', region:'北方山林', emoji:'🌲', give:['cai_shan','dujiao','hongzhu']}
+  ]
+};
+
+/* =======================================================================
+   状态 & 工具
+   ======================================================================= */
+const SAVE_KEY='yangchongji_save_v1';
+let S = load() || fresh();
+function fresh(){
+  return { region:null, coin:CONFIG.economy.startCoin, codex:{}, farm:[],
+    unlocked:{chitang:false, guanmu:false}, pending:null, lastCollectDay:'' };
+}
+function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; } }
+function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+const $ = id => document.getElementById(id);
+const spById = id => CONFIG.species.find(s=>s.id===id);
+const rnd = n => Math.floor(Math.random()*n);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1700); }
+function scoreOf(sp){ return sp.rarity*20 + (sp.kind==='rare'?15:sp.kind==='exclusive'?8:0); }
+function mePool(){ return CONFIG.species.filter(s=>s.region===S.region); }
+
+/* =======================================================================
+   地点选择
+   ======================================================================= */
+function renderRegions(){
+  $('regionList').innerHTML = CONFIG.regions.map(r=>`
+    <div class="regionCard" data-r="${r.id}">
+      <div class="head"><div class="emoji">${r.emoji}</div><div>
+        <div class="name">${r.name}</div><div class="desc">${r.desc}</div></div></div>
+      <div class="bugs">代表虫种：${r.bugs}</div>
+      <div class="pick">就在这里安家 →</div>
+    </div>`).join('');
+  document.querySelectorAll('.regionCard').forEach(el=>el.onclick=()=>chooseRegion(el.dataset.r));
+}
+function chooseRegion(id){
+  S.region=id; save(); enterGame(); toast('你选择了「'+CONFIG.regions.find(r=>r.id===id).name+'」，不可更改啦');
+}
+function enterGame(){
+  $('regionScreen').classList.add('hidden');
+  $('mainScreen').classList.remove('hidden');
+  const r=CONFIG.regions.find(x=>x.id===S.region);
+  $('regionBadge').textContent=r.emoji+' '+r.name;
+  refreshAll();
+}
+
+/* =======================================================================
+   采集
+   ======================================================================= */
+function renderSpots(){
+  $('spotGrid').innerHTML=CONFIG.spots.map(sp=>{
+    const locked=(sp.cost>0 && !S.unlocked[sp.id]);
+    return `<div class="spot ${locked?'locked':''}" data-s="${sp.id}">
+      <div class="ic">${sp.emoji}</div><div class="nm">${sp.name}</div>
+      <div class="ds">${sp.desc}</div>
+      ${locked?`<div class="lk">🔒 ${sp.cost} 金币解锁</div>`:''}
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.spot').forEach(el=>el.onclick=()=>{
+    const sp=CONFIG.spots.find(x=>x.id===el.dataset.s);
+    if(sp.cost>0 && !S.unlocked[sp.id]){ toast('去集市花 '+sp.cost+' 金币解锁'); switchTab('market'); return; }
+    collect(sp);
+  });
+  $('collectNote').innerHTML = '你家的虫种池：<b style="color:var(--green)">'+mePool().map(s=>s.name.split('·')[0]).filter((v,i,a)=>a.indexOf(v)===i).join('、')+'</b><br>'+
+    '在不同采集点，出虫概率不同；喂不同的叶子也会悄悄影响结果。多试几次，慢慢摸规律。';
+}
+function collect(spot){
+  // 加权随机：稀有度越低越常见；采集点偏好 + 叶子倾向由养成阶段的喂食决定
+  const pool=mePool();
+  const weights=pool.map(s=>{
+    let w=4-s.rarity;
+    if(spot.favor.includes(s.shape)) w+=4;
+    return Math.max(1,w);
+  });
+  const total=weights.reduce((a,b)=>a+b,0);
+  let r=Math.random()*total, idx=0;
+  for(;idx<weights.length;idx++){ r-=weights[idx]; if(r<=0) break; }
+  const chosen=pool[idx];
+  S.pending={ spot:spot.id, leafVotes:{}, target:chosen.id, stage:0, acts:{} };
+  save();
+  $('raiseDot').classList.remove('hidden');
+  switchTab('raise');
+  renderRaise();
+  toast('采到一枚虫卵！去照料它吧');
+}
+
+/* =======================================================================
+   养成
+   ======================================================================= */
+function renderRaise(){
+  if(!S.pending){
+    $('bugBig').textContent='🥚';
+    $('bugTip').textContent='还没有虫卵，先去采集点采一枚吧';
+    $('raiseStageTag').textContent='空闲中';
+    $('stageBar').innerHTML=CONFIG.stages.map((s,i)=>`<div class="stage ${i===0?'on':''}">
+      <div class="dot">${s.emoji}</div>${s.name}</div>`).join('');
+    $('raiseActions').innerHTML=`<button class="btn ghost" onclick="switchTab('collect')">去采虫卵 →</button>`;
+    $('raiseProgress').style.width='0%';
+    $('leafBox').classList.add('hidden');
+    $('revealCard').classList.add('hidden');
+    return;
+  }
+  const p=S.pending, st=CONFIG.stages[p.stage];
+  $('raiseStageTag').textContent=st.name;
+  $('stageBar').innerHTML=CONFIG.stages.map((s,i)=>`<div class="stage ${i<p.stage?'done':i===p.stage?'on':''}">
+    <div class="dot">${i<p.stage?'✓':s.emoji}</div>${s.name}</div>`).join('');
+
+  const doneTotal=CONFIG.stages.slice(0,p.stage).reduce((a,s)=>a+s.actions.reduce((x,ac)=>x+ac.need,0),0);
+  const allTotal=CONFIG.stages.reduce((a,s)=>a+s.actions.reduce((x,ac)=>x+ac.need,0),0);
+  $('raiseProgress').style.width=Math.round(doneTotal/allTotal*100)+'%';
+
+  if(st.id==='adult'){
+    $('bugBig').textContent='🦋';
+    $('bugTip').textContent='它准备好破茧了！';
+    $('raiseActions').innerHTML='';
+    $('leafBox').classList.add('hidden');
+    $('revealCard').classList.remove('hidden');
+    $('raiseDot').classList.add('hidden');
+    return;
+  }
+  $('revealCard').classList.add('hidden');
+  const stageIcons={egg:'🥚',larva:'🐛',pupa:'🫧'};
+  $('bugBig').textContent=stageIcons[st.id];
+  $('bugTip').textContent=st.id==='egg'?'给它保温、保湿':st.id==='larva'?'喂它吃东西，看它长大':'保持湿润，等它破茧';
+
+  $('raiseActions').innerHTML=st.actions.map(ac=>{
+    const cur=(p.acts[ac.key]||0);
+    return `<div class="act" data-a="${ac.key}"><div class="ic">${ac.emoji}</div>
+      <div class="nm">${ac.name}</div><div class="cnt">${cur}/${ac.need}</div></div>`;
+  }).join('');
+  document.querySelectorAll('.act').forEach(el=>el.onclick=()=>doAct(el.dataset.a));
+
+  if(st.id==='larva'){
+    $('leafBox').classList.remove('hidden');
+    $('leafRow').innerHTML=CONFIG.leaves.map(l=>`<div class="leaf ${p.selectedLeaf===l.id?'sel':''}" data-l="${l.id}">${l.emoji} ${l.name}</div>`).join('');
+    document.querySelectorAll('.leaf').forEach(el=>el.onclick=()=>{
+      S.pending.selectedLeaf=el.dataset.l; save(); renderRaise();
+    });
+  } else $('leafBox').classList.add('hidden');
+}
+function doAct(key){
+  const p=S.pending, st=CONFIG.stages[p.stage];
+  const ac=st.actions.find(a=>a.key===key);
+  if(!ac) return;
+  const cur=p.acts[key]||0;
+  if(cur>=ac.need){ toast(ac.name+'已经够啦'); return; }
+  p.acts[key]=cur+1;
+  if(key==='feed' && p.selectedLeaf){
+    p.leafVotes[p.selectedLeaf]=(p.leafVotes[p.selectedLeaf]||0)+1;
+  }
+  // 即时反馈：虫子抖动一下
+  $('bugBig').animate([{transform:'scale(1)'},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:260});
+  const allDone=st.actions.every(a=>(p.acts[a.key]||0)>=a.need);
+  if(allDone){
+    p.stage++; p.acts={};
+    save();
+    if(p.stage<CONFIG.stages.length){ toast('进入'+CONFIG.stages[p.stage].name+'！'); renderRaise(); }
+  } else { save(); renderRaise(); toast(ac.tip); }
+}
+function doReveal(){
+  if(!S.pending) return;
+  const p=S.pending;
+  // 最终虫种：采集时的候选 + 喂食叶子倾向修正（有概率偏移，保留惊喜）
+  let target=spById(p.target);
+  const votes=p.leafVotes||{};
+  const pool=mePool();
+  const leafTop=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0];
+  if(leafTop && Math.random()<0.55){
+    const favored=pool.filter(s=>s.leaf===leafTop && s.rarity>target.rarity-1);
+    if(favored.length) target=favored[rnd(favored.length)];
+  }
+  const isNew=!S.codex[target.id];
+  S.codex[target.id]={ score:scoreOf(target), at:Date.now(), self:true };
+  S.pending=null; save();
+  $('raiseDot').classList.add('hidden');
+  $('revealEmoji').textContent=target.emoji;
+  $('revealNew').classList.toggle('hidden',!isNew);
+  $('revealName').textContent=target.name;
+  $('revealMeta').innerHTML=`稀有度：${'★'.repeat(target.rarity)}<br>${target.clue}<br>评分 ${scoreOf(target)} · 已录入图鉴`;
+  $('revealMask').classList.add('show');
+  refreshAll();
+}
+
+/* =======================================================================
+   图鉴
+   ======================================================================= */
+function renderCodex(){
+  const got=Object.keys(S.codex).length, total=CONFIG.species.length;
+  $('codexNum').textContent=got+'/'+total;
+  $('codexBar').style.width=Math.round(got/total*100)+'%';
+  $('codexGrid').innerHTML=CONFIG.species.map(s=>{
+    const own=S.codex[s.id], canOwn=s.region===S.region;
+    return `<div class="codexCell ${own?'got':''} ${s.kind==='rare'?'rare':''}">
+      ${own?`<div class="ic">${s.emoji}</div><div class="nm">${s.name}</div>
+        <div class="sc">${own.score} 分</div><div class="rk">${'★'.repeat(s.rarity)}</div>`
+      :`<div class="q">?</div><div class="nm">${canOwn?'未发现':'异地 · 需交换'}</div>`}
+    </div>`;
+  }).join('');
+}
+
+/* =======================================================================
+   集市 / 养殖 / 解锁
+   ======================================================================= */
+function renderMarket(){
+  $('coinVal').textContent=S.coin;
+  const known=Object.keys(S.codex).filter(id=>S.codex[id].self);
+  $('farmList').innerHTML = known.length? known.map(id=>{
+    const s=spById(id), slot=S.farm.find(f=>f.id===id);
+    let ds, btn;
+    if(!slot){ ds='未放养'; btn=`<button class="btn small ghost" data-farm="${id}">放养 ${CONFIG.economy.farmCost}🪙</button>`; }
+    else {
+      const left=Math.max(0,Math.ceil((slot.at+CONFIG.economy.growSec*1000-Date.now())/1000));
+      if(left>0){ ds='成长中 '+left+'s'; btn=`<button class="btn small" disabled>等待</button>`; }
+      else { ds='可收获！'; btn=`<button class="btn small amber" data-sell="${id}">收获卖钱</button>`; }
+    }
+    return `<div class="farmRow"><div class="ic">${s.emoji}</div><div class="info">
+      <div class="nm">${s.name}</div><div class="ds">${ds} · 售价 ${CONFIG.economy.sellPrice[s.rarity]}🪙</div></div>${btn}</div>`;
+  }).join('') : `<div class="muted" style="padding:14px 0">还没有研究出虫种。先去养成一只，发现新物种后就能放养啦。</div>`;
+
+  document.querySelectorAll('[data-farm]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.farm;
+    if(S.coin<CONFIG.economy.farmCost){ toast('金币不够'); return; }
+    S.coin-=CONFIG.economy.farmCost;
+    S.farm.push({id, at:Date.now()}); save(); renderMarket(); toast('放养成功，'+CONFIG.economy.growSec+'秒后可收获');
+  });
+  document.querySelectorAll('[data-sell]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.sell, s=spById(id);
+    S.coin+=CONFIG.economy.sellPrice[s.rarity];
+    S.farm=S.farm.filter(f=>f.id!==id); save(); renderMarket();
+    toast('卖出 +'+CONFIG.economy.sellPrice[s.rarity]+' 金币');
+  });
+
+  $('unlockList').innerHTML=`
+    <div class="farmRow"><div class="ic">🪷</div><div class="info"><div class="nm">解锁池塘边</div>
+      <div class="ds">蜻蜓豆娘的主场</div></div>
+      ${S.unlocked.chitang?`<button class="btn small ghost" disabled>已解锁</button>`:
+        `<button class="btn small amber" id="unlockChitang">${CONFIG.economy.unlockChitang}🪙</button>`}</div>
+    <div class="farmRow"><div class="ic">🌳</div><div class="info"><div class="nm">解锁灌木丛</div>
+      <div class="ds">甲虫与珍蝶</div></div>
+      ${S.unlocked.guanmu?`<button class="btn small ghost" disabled>已解锁</button>`:
+        `<button class="btn small amber" id="unlockGuanmu">${CONFIG.economy.unlockGuanmu}🪙</button>`}</div>`;
+  const bind=(id,key,cost)=>{ const el=$(id); if(el) el.onclick=()=>{
+    if(S.coin<cost){ toast('金币不够'); return; }
+    S.coin-=cost; S.unlocked[key]=true; save(); renderMarket(); renderSpots(); toast('解锁成功！');
+  };};
+  bind('unlockChitang','chitang',CONFIG.economy.unlockChitang);
+  bind('unlockGuanmu','guanmu',CONFIG.economy.unlockGuanmu);
+}
+
+/* =======================================================================
+   社交 / 排行榜
+   ======================================================================= */
+function renderSocial(){
+  $('friendList').innerHTML=CONFIG.friends.map((f,i)=>`
+    <div class="friend"><div class="ic">${f.emoji}</div><div class="info">
+      <div class="nm">${f.name} · ${f.region}</div>
+      <div class="ds">可交换：${f.give.map(id=>spById(id).name).join('、')}</div></div>
+      <button class="btn small ghost" data-give="${i}">索要</button></div>`).join('');
+  document.querySelectorAll('[data-give]').forEach(el=>el.onclick=()=>{
+    const f=CONFIG.friends[+el.dataset.give];
+    const id=f.give.find(g=>!S.codex[g]) || f.give[0];
+    const s=spById(id);
+    if(S.codex[id]){ toast('这只已经有了，换一个好友试试'); return; }
+    S.codex[id]={score:scoreOf(s),at:Date.now(),self:false}; save();
+    refreshAll(); toast('收到 '+s.name+'！已录入图鉴（不解锁经济价值）');
+  });
+
+  const myScore=Object.values(S.codex).reduce((a,c)=>a+c.score,0);
+  const list=[{name:'我',score:myScore,me:true},...CONFIG.npcRanks].sort((a,b)=>b.score-a.score);
+  $('rankList').innerHTML=list.map((p,i)=>`<div class="rankRow ${p.me?'me':''}">
+    <div class="no ${i<3?'top3':''}">${i+1}</div><div class="nm">${p.name}${p.me?'（我）':''}</div>
+    <div class="sc">${p.score}</div></div>`).join('');
+}
+
+/* =======================================================================
+   导航 & 初始化
+   ======================================================================= */
+function switchTab(t){
+  document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));
+  $('tab-'+t).classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('on',el.dataset.t===t));
+  if(t==='market') renderMarket();
+  if(t==='codex') renderCodex();
+  if(t==='social') renderSocial();
+  if(t==='collect') renderSpots();
+  if(t==='raise') renderRaise();
+}
+function refreshAll(){ $('coinVal').textContent=S.coin; renderSpots(); renderRaise(); renderCodex(); renderMarket(); renderSocial(); }
+
+document.querySelectorAll('.tab').forEach(el=>el.onclick=()=>switchTab(el.dataset.t));
+$('revealOk').onclick=()=>{ $('revealMask').classList.remove('show'); switchTab('codex'); };
+$('revealBtn').onclick=doReveal;
+$('resetBtn').onclick=()=>{
+  if(!confirm('确定重置存档？会清空地点、图鉴和金币，重新选择开局。')) return;
+  S=fresh(); save(); location.reload();
+};
+
+// 养殖倒计时刷新
+setInterval(()=>{ if(!$('tab-market').classList.contains('hidden')) renderMarket(); },1000);
+
+if(S.region) enterGame(); else renderRegions();
+</script>
+</body>
+</html>
