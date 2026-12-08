@@ -148,3 +148,50 @@
 - **只换建筑**：把 `house()` / `tree()` 换成贴图
 
 需要我先确认素材可下载（放开 raw.githubusercontent 或提供 zip），再动这一层。
+
+---
+
+## 七、v1.0 真实下载与接入记录（2026-12-08）
+
+### 7.1 下载通道实测（不是猜测）
+
+| 站点 | 状态 | 说明 |
+|---|---|---|
+| `opengameart.org` | ✅ 200 | 本轮刚通，ZIP 可直接下载 |
+| `api.github.com` | ✅ 200 | 只能拿到元数据，拿不到图片本体 |
+| `raw.githubusercontent.com` | ❌ 000 | 仍不通 |
+| `itch.io` | ❌ 000 | **LimeZu 等最细腻的素材在 itch.io，目前拿不到** |
+| `kenney.nl` | ❌ 403 | 官网被拒，改从 OpenGameArt 拿同款原包 |
+
+### 7.2 已下载并落盘
+
+| 包 | 文件 | 协议 | 用途 | 结论 |
+|---|---|---|---|---|
+| Kenney Tiny Town | `assets/vendor/kenney_tiny-town.zip`（182 KB，143 文件） | **CC0-1.0** | 12×11 图集，132 格 16px，含草地/沙地/屋顶/墙体/栅栏/树/井/桶/箱 | ✅ 已接入渲染层 |
+| isaiah658's Pixel Pack #1 | `assets/vendor/isaiah658-pixel-pack.zip`（305 KB，335 文件） | **CC0** | 星露谷灵感的 16px 包，9 栋建筑、角色、道具 | ❌ 预览是现代停车场/汽车风，与乡野村镇不符，暂不使用 |
+
+授权注意：CC0 = 可商用、可修改、无需署名。Kenney 原包内 `Visit Kenney.url` 等链接保留，未改动原图。
+
+### 7.3 接入方式（`scene2.js`）
+
+- 图集：`assets/vendor/kenney-tiny-town/Tilemap/tilemap_packed.png`（192×176，12 列 × 11 行，无间距），`kTile(c, idx, …)` 按 `(idx%12)*16, floor(idx/12)*16` 切片
+- 已换用 Kenney 图块：**地面**（草 0/1/2、土路/石板 12-15、沙 36-43）、**房屋**（屋顶 53-55/48-51/96-99，墙体 72-75/76-79/88-91，门在 74/78/90）、**水井 104、木桶 107、木箱 106、木牌 83**
+- 树/栅栏**保留原程序化绘制**：Kenney 的树是 2×2 组合图块（16/28/31 只是下半块），80/81/82 是横栅栏、59 是竖栅栏；单格贴上去会出现"树枝碎片"，实测已回退
+- 图片加载失败时 `kenReady=false`，自动回退到全套程序化绘制，不会白屏
+
+**必须承认的局限**：Kenney 是 3/4 视角、3 色阶的简洁画风，比之前纯代码方块整齐，但**达不到"细腻、有风情"**——草地是亮绿小点重复、土路是大片橙色沙块、房屋只有 2 格高。用户要的那种"宝可梦村镇的温暖细腻感"，Kenney 给不了。
+
+### 7.4 其它可用的素材作者（按风格契合度排序）
+
+| 作者 / 包 | 风格 | 授权 | 获取 | 契合度 |
+|---|---|---|---|---|
+| **LimeZu** — Serene Village / Farmer's Village / Kitchen and more | 16×16 俯视，公认最细腻温馨，自动拼接地形、动画水面、成片树丛 | 免费商用（itch.io 页面标注） | ❌ itch.io 不通 | ⭐⭐⭐⭐⭐ 最符合"细腻有风情" |
+| **0x72** — DungeonTileset II / µFantasy | 16×16 地牢奇幻，角色带行走动画 | CC0 | itch.io / OGA 镜像 | ⭐⭐⭐ 村镇不对味，角色可用 |
+| **finalbossblues** — Atlantis / Jungle / Cloud City / Ashlands | SNES 风 16×16 RPG，色彩丰富 | 免费商用 | itch.io | ⭐⭐⭐⭐ 野外/竹林可用 |
+| **IndieSquid** — Green Village Isometric | 等距村庄，夏日森林感 | CC0 / CC-BY 3.0 双授权 | ✅ OpenGameArt 可下 | ⭐⭐⭐ 投影与当前引擎不符 |
+| **Shade** — PunyWorld Overworld / Puny Characters | 16×16 顶视角，居民精灵完整 | CC0 | ✅ OpenGameArt 可下 | ⭐⭐⭐ 可做 NPC |
+| **isaiah658** — Pixel Pack #1 | 16×16 现代乡野，星露谷灵感 | CC0 | ✅ 已下载 | ⭐⭐ 偏现代，汽车/停车场 |
+| **LPC（Liberated Pixel Cup）** | 32×32 奇幻 RPG，生态最全 | CC-BY-SA 3.0 | ✅ OpenGameArt | ⭐⭐ 需署名 + 传染性，闭源商用慎用 |
+| **任天堂 / 厂商拆包图**（宝可梦、重装机兵） | 原汁原味 | ❌ 有版权 | — | ❌ 绝对不可商用，上线即下架 |
+
+**结论**：想要用户描述的那种"细腻、有风情、不冰冷"的像素村镇，LimeZu 是唯一对症的选择。要接它，需要放开 `itch.io` 下载通道（或提供该素材包的 ZIP）。

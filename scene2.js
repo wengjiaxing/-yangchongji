@@ -29,6 +29,57 @@
   sceneEl.insertBefore(cvs, anchor || null);
   var ctx = cvs.getContext('2d');
 
+  /* ================= Kenney Tiny Town 图集（CC0，来自 OpenGameArt） =================
+     12 列 x 11 行，每格 16x16，packed 版无间距。
+     图块索引按 Tilesheet.txt 的顺序（tile_0000 = 第 0 格，从左到右、从上到下）。
+     接进来后主场景与子场景共用同一套贴图，风格不会再分裂。 */
+  var KEN = new Image();
+  var kenReady = false;
+  KEN.onload = function () { kenReady = true; if (window.applyCam) window.applyCam(); };
+  KEN.onerror = function () { kenReady = false; };
+  KEN.src = 'assets/tiles/kenney-town.png';
+  function kTile(c, idx, x, y, w, h) {
+    if (!kenReady) return false;
+    c.drawImage(KEN, (idx % 12) * 16, Math.floor(idx / 12) * 16, 16, 16,
+                x, y, w === undefined ? 16 : w, h === undefined ? 16 : h);
+    return true;
+  }
+  /* 房屋：Kenney 的 3x2 格房子 = 上排屋顶 + 下排墙体（墙体自带门窗）。 */
+  function kHouse(c, x, y, wT, hT, o) {
+    o = o || {};
+    var w = wT * T, gy = y + hT * T;
+    var blue = o.roof && (o.roof === 'blue' || o.roof === '#6a86a0' || o.roof === '#5f7f9c' || o.roof === '#4a90ff');
+    var grey = o.roof && (o.roof === 'grey' || o.roof === '#9aa3a8' || o.roof === '#d8dde2');
+    var thatch = o.roof && (o.roof === '#c49a4a' || o.roof === '#d2a94e');
+    var roof = grey ? [96, 97, 99] : (blue ? [48, 49, 51] : (thatch ? [21, 22, 23] : [53, 54, 55]));
+    var wall = grey ? [88, 90, 91] : (blue ? [76, 78, 79] : [72, 74, 75]);
+    shadow(c, x + w / 2, gy - 2, w * 0.5, 5);
+    var roofY = gy - 2 * T, wallY = gy - T;
+    for (var i = 0; i < wT; i++) {
+      kTile(c, wall[Math.min(i, 3)], x + i * T, wallY);
+      kTile(c, roof[Math.min(i, 3)], x + i * T, roofY);
+    }
+    if (o.sign) kTile(c, 83, x + w / 2 - 8, roofY - 10, 16, 16);
+  }
+  /* 树：只有 4（松）/5（圆树）是完整单格树；16/28/31 是下半块，不能用 */
+  function kTree(c, x, y, kind, seed) {
+    var idx = (kind === 'pine') ? 4 : ((kind === 'fruit' || seed % 2 === 0) ? 5 : 4);
+    kTile(c, idx, x - 11, y - 22, 24, 24);
+  }
+  function kBush(c, x, y, s) { kTile(c, 18, x - 8, y - 12, 18, 18); }
+  function kFence(c, x1, y1, x2, y2) {
+    var horiz = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+    var d = ((horiz ? x2 : y2) >= (horiz ? x1 : y1)) ? 1 : -1;
+    var n = Math.max(1, Math.round((horiz ? Math.abs(x2 - x1) : Math.abs(y2 - y1)) / 16));
+    for (var i = 0; i <= n; i++) {
+      var fx = x1 + (horiz ? d * i * 16 : 0), fy = y1 + (horiz ? 0 : d * i * 16);
+      if (horiz) kTile(c, i === 0 ? 80 : (i === n ? 82 : 81), fx - 8, fy - 16);
+      else kTile(c, 59, fx - 8, fy - 16);
+    }
+  }
+  function kProp(c, idx, x, y, w, h) { kTile(c, idx, x - (w || 16) / 2, y - (h || 16), w || 16, h || 16); }
+
+
   /* ---------------- 样式 ---------------- */
   var st = document.createElement('style');
   st.textContent = [
@@ -302,6 +353,7 @@
 
   /* --- 水井 --- */
   function well(c, x, y) {
+    if (kenReady) { kProp(c, 104, x, y, 20, 20); return; }
     shadow(c, x, y, 14, 5);
     px(c, x - 11, y - 12, 22, 12, '#b3ab99');
     px(c, x - 11, y - 13, 22, 3, '#cfc7b4');
@@ -329,6 +381,7 @@
 
   /* --- 木桶 / 木箱 --- */
   function barrel(c, x, y) {
+    if (kenReady) { kProp(c, 107, x, y, 14, 14); return; }
     shadow(c, x, y, 5, 2);
     px(c, x - 5, y - 12, 10, 12, '#a3743f');
     px(c, x - 5, y - 12, 10, 2, '#bb8b52');
@@ -337,6 +390,7 @@
     px(c, x - 4, y - 12, 2, 12, 'rgba(255,255,255,.14)');
   }
   function crate(c, x, y) {
+    if (kenReady) { kProp(c, 106, x, y, 14, 14); return; }
     shadow(c, x, y, 6, 2);
     px(c, x - 6, y - 11, 12, 11, '#b98a52');
     px(c, x - 6, y - 11, 12, 2, '#d2a468');
@@ -395,6 +449,8 @@
   /* --- 房子 --- */
   function house(c, x, y, wT, hT, o) {
     o = o || {};
+    o = o || {};
+    if (kenReady) { kHouse(c, x, y, wT, hT, o); return; }
     var w = wT * T, h = hT * T, gy = y + h;
     var wallH = o.wallH || (hT > 3 ? 26 : 17);
     var roofH = Math.min(30, w * 0.30 + 9);
@@ -494,6 +550,7 @@
 
   /* --- 集市摊位 --- */
   function stall(c, x, y) {
+    if (kenReady) { kProp(c, 83, x, y, 18, 18); return; }
     shadow(c, x, y, 17, 5);
     px(c, x - 15, y - 4, 30, 4, '#b98a52');
     px(c, x - 15, y - 22, 30, 4, '#c9a06a');
@@ -792,6 +849,15 @@
   function groundTile(c, tx, ty, time) {
     var x = tx * T, y = ty * T, v = getT(tx, ty);
     var h1 = hash(tx, ty), h2 = hash(tx + 3, ty + 7);
+    if (kenReady) {
+      var ki;
+      if (v === 0 || v === 7) ki = [0, 1, 2][Math.floor(h1 * 3)];
+      else if (v === 1 || v === 8 || v === 2) ki = [12, 13, 14, 15][Math.floor(h2 * 4)];
+      else if (v === 3) ki = [12, 13, 14, 15][Math.floor(h1 * 4)];
+      else if (v === 5) ki = [36, 37, 38, 43][Math.floor(h2 * 4)];
+      else if (v === 6) ki = [45, 46, 47, 46][Math.floor(h1 * 4)];
+      if (ki !== undefined) { kTile(c, ki, x, y); return; }
+    }
     var put = function (col) { c.fillStyle = col; c.fillRect(x - 0.5, y - 0.5, T + 1.2, T + 1.2); };
 
     if (v === 0 || v === 7) {
@@ -1296,5 +1362,5 @@
   var lastNight = null;
   requestAnimationFrame(loop);
 
-  window.__scene2 = { cam: cam, render: renderWorld, WPX: WPX, HPX: HPX, getT: getT, OBJS: OBJS };
+  window.__scene2 = { cam: cam, render: renderWorld, WPX: WPX, HPX: HPX, getT: getT, OBJS: OBJS, kenReady: function(){return kenReady;} };
 })();

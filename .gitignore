@@ -21,3 +21,7 @@ desktop.ini
 
 # 截图与调试输出
 .shots/
+
+assets/vendor/kenney-tiny-town/
+assets/vendor/isaiah658/
+assets/vendor/*.png

@@ -50,6 +50,19 @@
 
 ## 三、迭代时间线
 
+### v1.0（2026-12-08）Kenney CC0 图块接入 + 素材调研
+
+**起因**：用户要求把 Kenney 图块接进来、放开下载通道，并追问「除了 Kenney 还有哪些细腻有风情的素材」。
+
+**下载通道实测**：`opengameart.org` 已通（本轮新变化），`api.github.com` 通，`raw.githubusercontent.com` / `itch.io` 仍不通，`kenney.nl` 403。
+→ 从 OpenGameArt 拿到 Kenney Tiny Town 原包（182 KB / 143 文件 / CC0）；另下载 isaiah658 Pixel Pack（CC0）但预览是现代停车场风，弃用。
+
+**接入**（`scene2.js`）：图集 192×176（12×11 格）按索引切片，地面（草/土路/沙）、房屋（屋顶+墙体+门窗）、水井/木桶/木箱/木牌换成 Kenney 图块；树与栅栏回退程序化（Kenney 树是 2×2 组合，单格会碎）。`kenReady=false` 时自动回退全套程序化绘制。
+
+**必须说明的局限**：Kenney 画风简洁、偏欧式，达不到用户要的「细腻有风情」。真正对症的是 **LimeZu 的 Serene Village / Farmer's Village**，但它在 itch.io，当前下载不通。完整授权台账与候选清单见 `ASSETS.md` 第七节。
+
+**验证**：`verify2.js`、`test-interactions.js`、`check-fx.js`、`check-tabs.js` 全部通过，0 运行期错误。
+
 ### v0.9（2026-12-08）单屏小游戏布局 + 获得表现去重
 
 **起因**：用户反馈①已获得过的虫子还在重复播获得特效 ②页面超长，目标是微信小游戏。
