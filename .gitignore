@@ -15,3 +15,6 @@ desktop.ini
 # 临时文件
 *.log
 *.tmp
+
+# 本地工作记忆（不进版本库）
+.workbuddy/
