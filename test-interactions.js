@@ -81,10 +81,12 @@ ok(pEve.sun === false && pEve.x < 5, '18 点后月亮从东侧（左）升起');
 ok(pDawn.sun === false && pDawn.x > 95, '天亮前月亮落到西侧（右）');
 ok(pNoon.y < pEve.y, '月亮弧线比太阳低（不会升到正中天）');
 
-// 9) 场景：建筑数量、雨滴
-const polys = d.querySelectorAll('#buildings polygon,#buildings rect,#buildings circle,#buildings path').length;
-ok(polys > 40, '场景建筑由多个图元组成（当前 ' + polys + ' 个图元）');
-ok(d.querySelectorAll('#buildings *').length > 0 && d.getElementById('deco').children.length > 0, '建筑层与装饰层都有内容');
+// 9) 场景：大地图图元数量、雨滴
+const groundCount = d.querySelectorAll('#ground *').length;
+const objCount = d.querySelectorAll('#objects *').length;
+ok(groundCount > 80, '地面层有地形/道路/水面（' + groundCount + ' 个图元）');
+ok(objCount > 300, '物件层有建筑/植被/道具（' + objCount + ' 个图元）');
+ok(d.getElementById('isoScene').getAttribute('viewBox') !== null, '大地图使用 viewBox 镜头（可拖拽）');
 ok(d.querySelectorAll('#rainFx i').length >= 60, '雨滴是一颗颗元素（' + d.querySelectorAll('#rainFx i').length + ' 颗）');
 
 // 10) 集市升级结算：成熟的一批自动卖掉 + 重新计时

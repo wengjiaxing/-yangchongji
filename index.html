@@ -61,23 +61,31 @@
   .btn:disabled{opacity:1;cursor:not-allowed}
 
   /* ---------- 2.5D 场景 ---------- */
-  .scene{height:380px;border-radius:16px;position:relative;overflow:hidden;margin-bottom:10px;
-    box-shadow:var(--shadow);background:#8fd0f5}
+  .scene{height:min(66vh,540px);min-height:390px;border-radius:16px;position:relative;overflow:hidden;margin-bottom:10px;
+    box-shadow:var(--shadow);background:#8fd0f5;cursor:grab;touch-action:none;
+    -webkit-user-select:none;user-select:none}
+  .scene.grabbing{cursor:grabbing}
+  .scene::after{content://;position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:16px;/n    box-shadow:inset 0 -46px 60px -34px rgba(10,26,16,.35),inset 0 0 0 1px rgba(255,255,255,.12)}
   /* 场景内采集点热点 */
-  .spotHot{cursor:pointer;transition:.15s}
-  .spotHot:hover{filter:brightness(1.08)}
-  .spotHot:active{transform:scale(.94)}
+  .spotHot{cursor:pointer}
+  /* 注意：这里绝对不能用 transform —— 会覆盖 <g> 上的 transform="translate(x,y)"，
+     按下瞬间热点会跳到(0,0)，mouseup 落在别处，click 事件根本不会触发。
+     这就是"点了没反应"的真正原因。 */
+  .spotHot:active .ring{fill:#fff0c4}
   .spotHot .hit{fill:transparent}
-  .spotHot .ring{fill:rgba(255,255,255,.74);stroke:var(--amber);stroke-width:2.5;
-    filter:drop-shadow(0 2px 5px rgba(0,0,0,.28))}
-  .spotHot .ringPulse{fill:none;stroke:var(--amber);stroke-width:2;opacity:.7;
-    transform-origin:center;animation:hotPulse 2.1s ease-out infinite}
-  @keyframes hotPulse{0%{r:20;opacity:.8}100%{r:34;opacity:0}}
-  .spotHot text{font-size:19px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-  .spotHot .cap{font-size:10px;font-weight:800;fill:#6b4a00;text-anchor:middle;pointer-events:none}
-  .spotHot .capBG{fill:rgba(255,255,255,.9);stroke:rgba(0,0,0,.06);stroke-width:1}
-  .spotHot.locked .capBG{fill:rgba(255,255,255,.82)}
-  .spotHot.locked .ring{fill:#e6e9e3;stroke:#aab5a6}
+  .spotHot .halo{fill:rgba(255,255,255,.14)}
+  .spotHot .ring{fill:rgba(255,255,255,.95);stroke:rgba(255,255,255,.9);stroke-width:2.5;
+    filter:drop-shadow(0 4px 8px rgba(15,35,20,.38))}
+  .spotHot:hover .ring{fill:#fffbe9;stroke:var(--amber)}
+  .spotHot .ringPulse{fill:none;stroke:var(--amber);stroke-width:2.5;opacity:.75;
+    transform-origin:center;animation:hotPulse 2.2s ease-out infinite}
+  @keyframes hotPulse{0%{r:24;opacity:.8}100%{r:42;opacity:0}}
+  .spotHot .ico{font-size:26px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .spotHot .capWrap rect{fill:rgba(42,58,42,.62)}
+  .spotHot .capWrap text{font-size:12px;font-weight:800;fill:#fff;text-anchor:middle;
+    dominant-baseline:central;pointer-events:none}
+  .spotHot.locked .ring{fill:rgba(233,237,231,.92);stroke:rgba(150,162,148,.9)}
+  .spotHot.locked .capWrap rect{fill:rgba(96,106,96,.55)}
   /* 快捷跳转条（缩小版） */
   .spotJump{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
   .spotJump .sj{background:var(--lime);border-radius:20px;padding:5px 10px;font-size:11px;font-weight:800;
@@ -85,24 +93,42 @@
   .spotJump .sj:active{transform:scale(.95)}
   .spotJump .sj.locked{background:#f0f2ef;color:var(--sub)}
   .spotJump .sj.here{background:#fff4d6;border-color:var(--amber);color:var(--amber-d)}
-  /* 采集点特写场景（覆盖层） */
-  .spotView{position:absolute;inset:0;z-index:12;display:none;flex-direction:column;
-    background:linear-gradient(180deg,#cfe9ff,#eaf6d8);overflow:hidden}
-  .spotView.show{display:flex;animation:fxIn .3s ease-out}
-  .spotView .svSky{position:absolute;inset:0;opacity:.35}
-  .spotView .svDeco{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:flex-end;
-    justify-content:space-around;padding:20px 10px 62px;font-size:30px;opacity:.9;line-height:1.9;pointer-events:none}
-  .spotView .svTop{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 12px}
-  .spotView .svBack{background:rgba(255,255,255,.92);border-radius:20px;padding:5px 11px;font-size:11px;
-    font-weight:800;color:var(--green-d);cursor:pointer;box-shadow:var(--shadow)}
-  .spotView .svTitle{background:rgba(255,255,255,.92);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:900}
-  .spotView .svBody{position:relative;z-index:2;margin:auto 0 0;text-align:center;padding:0 16px 16px}
-  .spotView .svWeather{font-size:11px;font-weight:800;color:var(--ink);background:rgba(255,255,255,.9);
-    display:inline-block;border-radius:16px;padding:4px 12px;margin-bottom:9px}
-  .spotView .svGo{font-size:15px;font-weight:900;padding:12px 28px;border-radius:26px;
-    background:var(--amber);color:#5a3d00;box-shadow:0 4px 0 #c88f22;cursor:pointer;animation:nbounce 1.6s ease-in-out infinite}
-  .spotView .svGo:active{transform:translateY(2px);box-shadow:0 2px 0 #c88f22}
-  .spotView .svNote{font-size:10px;color:#4a5a3a;margin-top:9px;text-shadow:0 1px 2px rgba(255,255,255,.8)}
+  /* 采集点特写场景（覆盖层，用生成好的场景图做背景） */
+  .spotView{position:absolute;inset:0;z-index:12;display:none;flex-direction:column;overflow:hidden;
+    background:#7ba05f}
+  .spotView.show{display:flex;animation:fxIn .32s ease-out}
+  .spotView .svArt{position:absolute;inset:0;background-size:cover;background-position:center 40%;
+    transform:scale(1.04);animation:artDrift 18s ease-in-out infinite alternate}
+  @keyframes artDrift{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.10) translate(-8px,-6px)}}
+  .spotView .svArtShade{position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(12,26,16,.42),rgba(12,26,16,.05) 32%,rgba(12,26,16,.05) 55%,rgba(10,22,14,.72))}
+  .spotView .svBugs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .spotView .svBugs .bg{position:absolute;font-size:22px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25));
+    animation:flyPath linear infinite}
+  @keyframes flyPath{
+    0%{transform:translate(0,0) rotate(-6deg)}
+    25%{transform:translate(18px,-14px) rotate(6deg)}
+    50%{transform:translate(-10px,-26px) rotate(-4deg)}
+    75%{transform:translate(-20px,-10px) rotate(5deg)}
+    100%{transform:translate(0,0) rotate(-6deg)}
+  }
+  .spotView .svTop{position:relative;z-index:3;display:flex;align-items:center;gap:7px;padding:10px 10px}
+  .spotView .svBack{background:rgba(255,255,255,.94);border-radius:20px;padding:6px 12px;font-size:12px;
+    font-weight:800;color:var(--green-d);cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+  .spotView .svTitle{background:rgba(255,255,255,.94);border-radius:20px;padding:6px 13px;font-size:13px;
+    font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+  .spotView .svWeather{margin-left:auto;font-size:11px;font-weight:800;color:#20301f;
+    background:rgba(255,255,255,.9);border-radius:16px;padding:5px 11px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+  .spotView .svBody{position:relative;z-index:3;margin:auto 0 0;text-align:center;padding:0 16px 20px}
+  .spotView .svGo{display:inline-block;font-size:16px;font-weight:900;padding:13px 34px;border-radius:28px;
+    background:linear-gradient(180deg,#ffd977,var(--amber));color:#5a3d00;
+    box-shadow:0 5px 0 #c88f22,0 12px 24px rgba(0,0,0,.28);cursor:pointer;
+    animation:nbounce 1.6s ease-in-out infinite}
+  .spotView .svGo:active{transform:translateY(3px);box-shadow:0 2px 0 #c88f22}
+  .spotView .svNote{display:inline-block;font-size:11px;font-weight:700;color:#fff;
+    background:rgba(20,36,22,.55);backdrop-filter:blur(4px);border-radius:14px;padding:5px 12px;margin-bottom:12px}
+  .spotView .svEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:13px;font-weight:800;letter-spacing:1px;opacity:.85;z-index:2}
   .scene .sky{position:absolute;inset:0}
   .scene .iso{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:100%;height:100%}
   .scene .nightMask{position:absolute;inset:0;background:#0a1030;opacity:0;pointer-events:none;transition:opacity 1s}
@@ -342,6 +368,19 @@
   .pickCell .nm{font-size:10px;font-weight:700;margin-top:4px;line-height:1.3}
   .pickCell .pr{font-size:9px;color:var(--amber-d);font-weight:800;margin-top:2px}
   .pickNote{font-size:11px;color:var(--sub);line-height:1.6}
+
+  /* 区域快捷跳转 / 缩放 / 夜间发光 */
+  .scene .areaNav{position:absolute;left:8px;bottom:26px;z-index:9;display:flex;flex-direction:column;gap:5px}
+  .scene .areaChip{background:rgba(255,255,255,.88);border-radius:14px;padding:4px 10px;font-size:10.5px;
+    font-weight:800;color:#3c4a3a;box-shadow:0 3px 10px rgba(0,0,0,.18);cursor:pointer}
+  .scene .areaChip:active{transform:scale(.95);background:#fff8e0}
+  .scene .zoomBox{position:absolute;right:8px;bottom:26px;z-index:9;display:flex;flex-direction:column;gap:5px}
+  .scene .zoomBox button{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.9);
+    color:#3c4a3a;font-size:16px;font-weight:900;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+  .scene .zoomBox button:active{transform:scale(.92)}
+  .scene.isNight .win{fill:#ffd48a}
+  .scene .lampHalo{opacity:0;transition:opacity .9s}
+  .scene.isNight .lampHalo{opacity:1}
 </style>
 </head>
 <body>
@@ -368,30 +407,31 @@
     <section id="tab-collect">
       <div class="scene" id="scene">
         <div class="sky" id="sky"></div>
-        <svg class="iso" id="isoScene" viewBox="0 0 440 380" preserveAspectRatio="xMidYMax meet">
-          <!-- 地块（带土坡厚度） -->
-          <polygon points="220,80 438,198 220,358 2,198" fill="#5b8b46"/>
-          <polygon points="220,70 430,190 220,350 10,190" fill="#7eb85c"/>
-          <!-- 田垄（菜园） -->
-          <g fill="#96c76a" stroke="#84b45a" stroke-width="1.5">
-            <polygon points="56,216 82,203 108,216 82,229"/>
-            <polygon points="82,229 108,216 134,229 108,242"/>
-            <polygon points="108,242 134,229 160,242 134,255"/>
-          </g>
-          <!-- 水塘 -->
-          <polygon points="300,224 336,204 372,224 336,244" fill="#6fc3e0" stroke="#59b2d4" stroke-width="2"/>
-          <ellipse cx="324" cy="219" rx="8" ry="4" fill="#a8e0f0" opacity=".8"/>
-          <ellipse cx="350" cy="227" rx="6" ry="3" fill="#a8e0f0" opacity=".6"/>
-          <!-- 小路 -->
-          <polygon points="232,176 250,176 268,306 214,306" fill="#dccba6" opacity=".9"/>
-          <polygon points="237,176 245,176 259,306 223,306" fill="#e9ddc2" opacity=".7"/>
-          <!-- 背景装饰（树/篱笆/旧墙） -->
-          <g id="deco"></g>
-          <!-- 建筑（JS 生成，可自由加减） -->
-          <g id="buildings"></g>
-          <!-- 前景装饰 -->
-          <g id="frontDeco"></g>
-          <!-- 场景内采集点热点（JS 动态注入） -->
+        <svg class="iso" id="isoScene" viewBox="0 0 470 420" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="gradGrass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#93cb6b"/><stop offset=".5" stop-color="#79b857"/><stop offset="1" stop-color="#5f9c4a"/>
+            </linearGradient>
+            <linearGradient id="gradSea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#5390b2"/><stop offset="1" stop-color="#2d6a8b"/>
+            </linearGradient>
+            <radialGradient id="gradWater" cx=".38" cy=".32" r=".85">
+              <stop offset="0" stop-color="#9adcee"/><stop offset=".55" stop-color="#58b0cc"/><stop offset="1" stop-color="#3d90b2"/>
+            </radialGradient>
+            <linearGradient id="gradPaddy" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#b7e0d2"/><stop offset="1" stop-color="#7cbcaa"/>
+            </linearGradient>
+            <pattern id="paver" width="30" height="15" patternUnits="userSpaceOnUse">
+              <rect width="30" height="15" fill="#ded7c6"/>
+              <path d="M15,0 L30,7.5 L15,15 L0,7.5 Z" fill="#d5cdba" stroke="rgba(150,140,118,.5)" stroke-width="1"/>
+              <path d="M0,0 L15,7.5 L0,15" fill="none" stroke="rgba(150,140,118,.35)" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <!-- 地面（山、水、路、田） -->
+          <g id="ground"></g>
+          <!-- 建筑与植被（按纵深排序） -->
+          <g id="objects"></g>
+          <!-- 采集点热点 -->
           <g id="spotHotspots"></g>
         </svg>
         <div class="nightMask" id="nightMask"></div>
@@ -408,19 +448,32 @@
         </div>
         <div class="rain hidden" id="rainFx"></div>
         <div class="fog hidden" id="fogFx"></div>
-        <div class="hint" id="sceneHint">同一个时辰、同一种天气，能采到不同的虫卵</div>
+        <!-- 区域快捷跳转 -->
+        <div class="areaNav">
+          <div class="areaChip" data-area="village">🏡 村子</div>
+          <div class="areaChip" data-area="town">🏘️ 镇上</div>
+          <div class="areaChip" data-area="wild">🌿 野外</div>
+          <div class="areaChip" data-area="bamboo">🎋 竹林</div>
+        </div>
+        <!-- 缩放 -->
+        <div class="zoomBox">
+          <button id="zoomIn" aria-label="放大">＋</button>
+          <button id="zoomOut" aria-label="缩小">－</button>
+        </div>
+        <div class="hint" id="sceneHint">🖐 按住拖动地图 · 点圆圈进采集点</div>
         <!-- 采集点特写场景 -->
         <div class="spotView" id="spotView">
-          <div class="svSky" id="svSky"></div>
-          <div class="svDeco" id="svDeco"></div>
+          <div class="svArt" id="svArt"></div>
+          <div class="svArtShade"></div>
+          <div class="svBugs" id="svBugs"></div>
           <div class="svTop">
-            <div class="svBack" id="svBack">← 回村</div>
+            <div class="svBack" id="svBack">‹ 回村</div>
             <div class="svTitle" id="svTitle">🥬 菜园</div>
+            <div class="svWeather" id="svWeather">☀️ 晴天</div>
           </div>
           <div class="svBody">
-            <div class="svWeather" id="svWeather">☀️ 晴天出品</div><br>
-            <div class="svGo" id="svGo">🔍 翻找虫卵</div>
             <div class="svNote" id="svNote">粉蝶、蛾类爱来</div>
+            <div class="svGo" id="svGo">🔍 翻找虫卵</div>
           </div>
         </div>
       </div>
@@ -567,15 +620,15 @@ const CONFIG = {
   ],
   spots: [
     { id:'caiyuan', name:'菜园', emoji:'🥬', cost:0, favor:['butterfly','moth'], desc:'粉蝶、蛾类爱来',
-      pos:{x:96,y:228}, deco:'🥬 🥕 🌱 🥬 🍅 🌿 🥬 🥒', bg:'linear-gradient(180deg,#d7f0c2,#8fc46a)' },
+      pos:{x:398,y:812}, area:'village', art:'assets/spots/caiyuan.jpg' },
     { id:'daotian', name:'稻田', emoji:'🌾', cost:0, favor:['butterfly','dragonfly','grasshopper'], desc:'蝶与蜻蜓混迹',
-      pos:{x:170,y:236}, deco:'🌾 🌾 🌾 🍃 🌾 🌾 🌾 🌾', bg:'linear-gradient(180deg,#f3e6a8,#d6bf62)' },
+      pos:{x:648,y:700}, area:'village', art:'assets/spots/daotian.jpg' },
     { id:'laoqiang', name:'老墙根', emoji:'🧱', cost:0, favor:['beetle','bug'], desc:'甲虫与蜡蝉',
-      pos:{x:232,y:290}, deco:'🧱 🧱 🪨 🧱 🌿 🧱 🐞 🧱', bg:'linear-gradient(180deg,#e4ded2,#b9a98d)' },
-    { id:'chitang', name:'池塘边', emoji:'🪷', cost:100, favor:['dragonfly','mayfly','beetle'], desc:'蜻蜓豆娘主场',
-      pos:{x:312,y:252}, deco:'🪷 💧 🪷 🐸 💧 🪷 🌿 💧', bg:'linear-gradient(180deg,#c8ecfa,#79c9e2)' },
+      pos:{x:800,y:612}, area:'village', art:'assets/spots/laoqiang.jpg' },
+    { id:'chitang', name:'池塘边', emoji:'🌸', cost:100, favor:['dragonfly','mayfly','beetle'], desc:'蜻蜓豆娘主场',
+      pos:{x:356,y:436}, area:'wild', art:'assets/spots/chitang.jpg' },
     { id:'guanmu', name:'灌木丛', emoji:'🌳', cost:200, favor:['beetle','butterfly','mantis'], desc:'甲虫与珍蝶',
-      pos:{x:356,y:210}, deco:'🌳 🍃 🪲 🌳 🍃 🦋 🌳 🍃', bg:'linear-gradient(180deg,#cfe8c0,#6fa35f)' }
+      pos:{x:648,y:262}, area:'wild', art:'assets/spots/guanmu.jpg' }
   ],
   leaves: [
     { id:'bai', name:'白菜叶', emoji:'🥬' },
@@ -799,9 +852,8 @@ function initNPCs(){
   n1.style.boxShadow=pixelShadow(HERO_HERO,palKid);
   n2.style.boxShadow=pixelShadow(HERO_GRAND,palGrand);
   n3.style.boxShadow=pixelShadow(HERO_DOG,palDog);
-  n1.style.left='32%'; n1.style.top='196px'; n1.style.animation='pw1 13s linear infinite';
-  n2.style.left='58%'; n2.style.top='212px'; n2.style.animation='pw2 18s linear infinite';
-  n3.style.left='46%'; n3.style.top='240px'; n3.style.animation='pw3 9s linear infinite';
+  // 位置由 updateNPCPositions() 按世界坐标换算（地图可拖拽，不能用百分比）
+  [n1,n2,n3].forEach(el=>{ el.style.animation='none'; });
 }
 function setNPCPet(isNightTime){
   const palDog={D:'#d9a441',E:'#222'};
@@ -834,66 +886,183 @@ function enterGame(){
   initNPCs();
   initTimeline();
   buildAll();
+  initCamera();
+  initNPCPositions();
+  fitCam();
+  panTo(AREAS.village.x, AREAS.village.y, false);
   initRain();
   refreshAll();
+  if(!window.__npcTimer) window.__npcTimer=setInterval(stepNPCs, 700);
 }
 
 /* =======================================================================
    场景（2.5D + 昼夜 + 天气 + 像素小人）
    ======================================================================= */
-/* ---------- 等距建筑/装饰（纯 SVG 积木，想加就加） ---------- */
+/* ---------- 等距世界（可拖拽的大地图） ---------- */
 const svgNum=n=>Math.round(n*10)/10;
-const svgPts=arr=>arr.map(p=>svgNum(p[0])+','+svgNum(p[1])).join(' ');
+const svgPts=a=>a.map(p=>svgNum(p[0])+','+svgNum(p[1])).join(' ');
 const lerpP=(p,q,t)=>[p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t];
+const WORLD={w:1520,h:1010};
+const OBJ=[];                    // 立体物件，按 y 排序后绘制（近的盖远的）
+function addObj(y,s){ OBJ.push({y:y,s:s}); }
+// 固定种子随机，保证每次打开草地纹理一样（不会闪）
+function makeRnd(seed){
+  let t=seed>>>0;
+  return function(){ t+=0x6D2B79F5; let r=Math.imul(t^t>>>15,1|t); r^=r+Math.imul(r^r>>>7,61|r);
+    return ((r^r>>>14)>>>0)/4294967296; };
+}
+const wrnd=makeRnd(20261208);
+const rr=(a,b)=>a+wrnd()*(b-a);
+
 // 沿墙面 A→B 取一条带状四边形（t=沿边比例，v=相对墙顶的垂直偏移）
 function wallBand(A,B,t1,t2,v1,v2){
   const a1=lerpP(A,B,t1), a2=lerpP(A,B,t2);
   return svgPts([[a1[0],a1[1]+v1],[a2[0],a2[1]+v1],[a2[0],a2[1]+v2],[a1[0],a1[1]+v2]]);
 }
-// 一栋等距小楼：x,y=顶面菱形中心；a=半宽；b=半深；h=墙高
+// 平滑折线（二次贝塞尔串），画路用
+function smoothPath(pts){
+  if(pts.length<2) return '';
+  let d=`M${svgNum(pts[0][0])},${svgNum(pts[0][1])}`;
+  for(let i=1;i<pts.length-1;i++){
+    const mx=(pts[i][0]+pts[i+1][0])/2, my=(pts[i][1]+pts[i+1][1])/2;
+    d+=` Q${svgNum(pts[i][0])},${svgNum(pts[i][1])} ${svgNum(mx)},${svgNum(my)}`;
+  }
+  const n=pts.length-1;
+  d+=` L${svgNum(pts[n][0])},${svgNum(pts[n][1])}`;
+  return d;
+}
+// 屋面瓦纹
+function roofTex(A,P,Q,n){
+  let s='';
+  for(let i=1;i<n;i++){
+    const t=i/n, p1=lerpP(A,P,t), p2=lerpP(A,Q,t);
+    s+=`<line x1="${svgNum(p1[0])}" y1="${svgNum(p1[1])}" x2="${svgNum(p2[0])}" y2="${svgNum(p2[1])}"
+      stroke="rgba(0,0,0,.10)" stroke-width="1"/>`;
+  }
+  return s;
+}
+/* ---------- 建筑 ---------- */
 function isoBuilding(o){
   const {x,y,a,b,h}=o;
   const L=[x-a,y], B=[x,y+b], R=[x+a,y], T=[x,y-b];
   const wallL=o.wallL||'#e6c79c', wallR=o.wallR||'#f3ddba';
   const roofL=o.roofL||'#a4553c', roofR=o.roofR||'#c9704f';
-  let s=`<ellipse cx="${x}" cy="${y+b+h}" rx="${svgNum(a*1.12)}" ry="${svgNum(b*.62)}" fill="rgba(20,40,10,.14)"/>`;
+  let s='';
+  s+=`<ellipse cx="${x}" cy="${y+b*0.9}" rx="${svgNum(a*1.35)}" ry="${svgNum(b*0.8)}" fill="rgba(28,58,24,.18)"/>`;
+  // 石砌墙基
+  s+=`<polygon points="${svgPts([[L[0],L[1]+h-4],[B[0],B[1]+h-4],[R[0],R[1]+h-4],[R[0],R[1]+h],[B[0],B[1]+h],[L[0],L[1]+h]])}" fill="rgba(60,50,35,.28)"/>`;
+  // 左墙（偏暗）
   s+=`<polygon points="${svgPts([L,B,[B[0],B[1]+h],[L[0],L[1]+h]])}" fill="${wallL}"/>`;
+  // 右墙（受光）
   s+=`<polygon points="${svgPts([B,R,[R[0],R[1]+h],[B[0],B[1]+h]])}" fill="${wallR}"/>`;
+  // 墙角竖线
+  s+=`<line x1="${B[0]}" y1="${B[1]}" x2="${B[0]}" y2="${B[1]+h}" stroke="rgba(0,0,0,.10)" stroke-width="1"/>`;
+  // 屋顶
   if(o.flat){
-    s+=`<polygon points="${svgPts([T,R,B,L])}" fill="${roofR}" stroke="${roofL}" stroke-width="2"/>`;
+    s+=`<polygon points="${svgPts([T,R,B,L])}" fill="${roofR}" stroke="${roofL}" stroke-width="2.5"/>`;
+    s+=`<polygon points="${svgPts([[T[0],T[1]+3],[R[0],R[1]+3],[B[0],B[1]+3],[L[0],L[1]+3]])}" fill="none" stroke="rgba(0,0,0,.08)" stroke-width="1"/>`;
   } else {
-    const A=[x,y-(o.roofH||a*.9)];
+    const A=[x, y-(o.roofH||a*0.92)];
     s+=`<polygon points="${svgPts([T,R,B,L])}" fill="${roofR}"/>`;
     s+=`<polygon points="${svgPts([L,B,A])}" fill="${roofL}"/>`;
     s+=`<polygon points="${svgPts([B,R,A])}" fill="${roofR}"/>`;
-    s+=`<polyline points="${svgPts([L,A,R])}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>`;
+    s+=roofTex(A,L,B,5)+roofTex(A,B,R,5);
+    s+=`<polyline points="${svgPts([L,A,R])}" fill="none" stroke="rgba(255,255,255,.30)" stroke-width="2"/>`;
+    s+=`<polyline points="${svgPts([L,B,R])}" fill="none" stroke="rgba(0,0,0,.14)" stroke-width="2"/>`;
+    // 屋脊装饰
+    if(o.finial) s+=`<circle cx="${A[0]}" cy="${A[1]-3}" r="3.2" fill="${roofL}" stroke="#8a6b4a" stroke-width="1"/>`;
   }
-  if(o.door!==false) s+=`<polygon points="${wallBand(B,R,.30,.60,h*.40,h*.99)}" fill="${o.doorCol||'#7a5238'}"/>`;
+  // 门（右墙正面）
+  if(o.door!==false){
+    s+=`<polygon points="${wallBand(B,R,.30,.62,h*.42,h*.99)}" fill="${o.doorCol||'#7a5238'}"/>`;
+    s+=`<polygon points="${wallBand(B,R,.315,.605,h*.44,h*.97)}" fill="${o.doorCol||'#8c6244'}" opacity=".55"/>`;
+    s+=`<polygon points="${wallBand(B,R,.30,.62,h*.42,h*.46)}" fill="rgba(0,0,0,.18)"/>`;
+  }
+  // 窗
   if(o.win!==false){
-    s+=`<polygon points="${wallBand(B,R,.68,.88,h*.36,h*.64)}" fill="#8fd0f5" stroke="#fff" stroke-width="1"/>`;
-    s+=`<polygon points="${wallBand(L,B,.30,.52,h*.36,h*.64)}" fill="#7bc0e8"/>`;
+    s+=`<polygon class="win" points="${wallBand(B,R,.72,.90,h*.34,h*.62)}" fill="#9ad7f2" stroke="#fff8e6" stroke-width="1.4"/>`;
+    s+=`<polygon class="win" points="${wallBand(L,B,.34,.52,h*.34,h*.62)}" fill="#7fc3e4" stroke="rgba(255,248,230,.8)" stroke-width="1.2"/>`;
+    s+=`<line x1="${svgNum(x+a*.02)}" y1="${svgNum(y+b+h*.34)}" x2="${svgNum(x+a*.02)}" y2="${svgNum(y+b+h*.62)}" stroke="rgba(255,248,230,.9)" stroke-width="1"/>`;
+  }
+  // 烟囱（底部扎进屋面，不能悬空）
+  if(o.chimney){
+    const rh=o.roofH||a*.9;
+    const cx=x+a*.34, baseY=y-rh*0.50;   // 这个位置的屋面高度约 y-rh*0.66
+    s+=`<rect x="${svgNum(cx-4)}" y="${svgNum(baseY-26)}" width="8" height="32" fill="#a2735a" stroke="#8a5b46" stroke-width="1"/>`;
+    s+=`<rect x="${svgNum(cx-5)}" y="${svgNum(baseY-28)}" width="10" height="4.5" fill="#8a5b46"/>`;
+    s+=`<g class="smoke" opacity=".45">`+
+       `<circle cx="${svgNum(cx)}" cy="${svgNum(baseY-36)}" r="4" fill="#fff"/>`+
+       `<circle cx="${svgNum(cx+5)}" cy="${svgNum(baseY-50)}" r="6" fill="#fff" opacity=".65"/>`+
+       `<animateTransform attributeName="transform" type="translate" values="0 0; 5 -14; 0 0" dur="6s" repeatCount="indefinite"/>`+
+       `</g>`;
+  }
+  // 遮阳棚（小卖部）
+  if(o.awning){
+    for(let i=0;i<7;i++){
+      const t1=.06+i*.128, t2=t1+.064;
+      s+=`<polygon points="${wallBand(B,R,t1,t2,h*.28,h*.46)}" fill="${i%2?o.awning:'#fff6e2'}"/>`;
+    }
+    s+=`<polygon points="${wallBand(B,R,.04,.96,h*.46,h*.50)}" fill="rgba(0,0,0,.16)"/>`;
+  }
+  // 招牌（贴着正面墙，带木框与三个小灯）
+  if(o.sign){
+    const c=o.signCol||'#7a4a2c';
+    const v1=h*.05, v2=h*.19;
+    const q1=lerpP(B,R,.30), q2=lerpP(B,R,.72);
+    s+=`<polygon points="${svgPts([[q1[0],q1[1]+v1],[q2[0],q2[1]+v1],[q2[0],q2[1]+v2],[q1[0],q1[1]+v2]])}"
+      fill="${c}" stroke="#4a2c18" stroke-width="1.2" stroke-linejoin="round"/>`;
+    [.38,.50,.62].forEach(t=>{
+      const p=lerpP(B,R,t);
+      s+=`<circle cx="${svgNum(p[0])}" cy="${svgNum(p[1]+(v1+v2)/2)}" r="1.9" fill="#ffe9a8"/>`;
+    });
   }
   return s;
 }
-// 风车磨坊（叶片会转）
+// 谷仓：大木门 + 横板
+function barn(x,y,a,b,h){
+  let s=isoBuilding({x,y,a,b,h,wallL:'#c07a4e',wallR:'#d99462',roofL:'#6f4632',roofR:'#8d5b40',
+    roofH:a*.5,win:false,door:false,finial:true});
+  const B=[x,y+b], R=[x+a,y];
+  s+=`<polygon points="${wallBand(B,R,.26,.74,h*.30,h*.99)}" fill="#8a5a3a" stroke="#6f4632" stroke-width="1.4"/>`;
+  s+=`<line x1="${svgNum(B[0]+a*.26)}" y1="${svgNum(B[1]+h*.30)}" x2="${svgNum(B[0]+a*.74)}" y2="${svgNum(B[1]+h*.99)}" stroke="#6f4632" stroke-width="1.2"/>`;
+  s+=`<line x1="${svgNum(B[0]+a*.74)}" y1="${svgNum(B[1]+h*.30)}" x2="${svgNum(B[0]+a*.26)}" y2="${svgNum(B[1]+h*.99)}" stroke="#6f4632" stroke-width="1.2"/>`;
+  s+=`<polygon points="${wallBand(B,R,.34,.66,h*.18,h*.26)}" fill="#8a5a3a"/>`;
+  return s;
+}
+// 小卖部（带棚子与招牌）
+function shop(x,y,a,b,h,wall,roof,awn){
+  return isoBuilding({x,y,a,b,h,wallL:wall[0],wallR:wall[1],roofL:roof[0],roofR:roof[1],
+    roofH:a*.55,awning:awn,sign:true,chimney:false});
+}
+// 钟楼
+function tower(x,y){
+  const a=22,b=11,h=78;
+  let s=isoBuilding({x,y,a,b,h,wallL:'#d8c6a4',wallR:'#efdfc1',roofL:'#6f4b64',roofR:'#8d5f7d',
+    roofH:a*1.5,win:false,door:true,finial:true});
+  // 钟面
+  s+=`<circle cx="${x}" cy="${svgNum(y+b+h*.60)}" r="8" fill="#fff8e6" stroke="#8a6b4a" stroke-width="2"/>`;
+  s+=`<line x1="${x}" y1="${svgNum(y+b+h*.60)}" x2="${x}" y2="${svgNum(y+b+h*.60-5)}" stroke="#5a4030" stroke-width="1.6"/>`;
+  s+=`<line x1="${x}" y1="${svgNum(y+b+h*.60)}" x2="${svgNum(x+4)}" y2="${svgNum(y+b+h*.60+1)}" stroke="#5a4030" stroke-width="1.6"/>`;
+  return s;
+}
+// 风车磨坊
 function mill(x,y,a,b,h){
-  let s=isoBuilding({x,y,a,b,h,wallL:'#e3d3ae',wallR:'#f0e2c2',
-    roofL:'#8c6b4f',roofR:'#a5835f',roofH:Math.round(a*1.0),door:true,win:true});
+  let s=isoBuilding({x,y,a,b,h,wallL:'#e3d3ae',wallR:'#f0e2c2',roofL:'#8c6b4f',roofR:'#a5835f',roofH:a,door:true,win:true});
   const hx=x, hy=y-Math.round(h*.18);
-  s+=`<g><animateTransform attributeName="transform" type="rotate" from="0 ${hx} ${hy}" to="360 ${hx} ${hy}" dur="20s" repeatCount="indefinite"/>`;
+  s+=`<g><animateTransform attributeName="transform" type="rotate" from="0 ${hx} ${hy}" to="360 ${hx} ${hy}" dur="22s" repeatCount="indefinite"/>`;
   s+=`<circle cx="${hx}" cy="${hy}" r="2.5" fill="#6b5238"/>`;
-  [0,90,180,270].forEach(deg=>{
+  [0,72,144,216,288].forEach(deg=>{
     s+=`<g transform="rotate(${deg} ${hx} ${hy})">`+
-      `<rect x="${hx-1.5}" y="${hy-26}" width="3" height="26" fill="#8a6b4a"/>`+
-      `<polygon points="${hx+1.5},${hy-26} ${hx+10},${hy-21} ${hx+10},${hy-10} ${hx+1.5},${hy-15}" fill="#f2ead4" stroke="#cbbf9e" stroke-width=".8"/>`+
+      `<rect x="${hx-1.5}" y="${hy-28}" width="3" height="28" fill="#8a6b4a"/>`+
+      `<polygon points="${hx+1.5},${hy-28} ${hx+10},${hy-23} ${hx+10},${hy-12} ${hx+1.5},${hy-17}" fill="#f6efdb" stroke="#cbbf9e" stroke-width=".8"/>`+
       `</g>`;
   });
   return s+'</g>';
 }
 // 水井
 function well(x,y){
-  return `<ellipse cx="${x}" cy="${y+16}" rx="18" ry="7" fill="rgba(20,40,10,.14)"/>`+
-    `<polygon points="${svgPts([[x-14,y],[x,y+7],[x,y+21],[x-14,y+14]])}" fill="#b9ae96"/>`+
+  return `<ellipse cx="${x}" cy="${y+16}" rx="18" ry="7" fill="rgba(28,58,24,.18)"/>`+
+    `<polygon points="${svgPts([[x-14,y],[x,y+7],[x,y+21],[x-14,y+14]])}" fill="#b0a68d"/>`+
     `<polygon points="${svgPts([[x,y+7],[x+14,y],[x+14,y+14],[x,y+21]])}" fill="#d3c9b0"/>`+
     `<ellipse cx="${x}" cy="${y+1}" rx="13" ry="6" fill="#8e8577"/>`+
     `<ellipse cx="${x}" cy="${y+2}" rx="9" ry="4" fill="#5f8fb8"/>`+
@@ -901,109 +1070,707 @@ function well(x,y){
     `<rect x="${x-11}" y="${y-24}" width="2.5" height="26" fill="#8a6b4a"/>`+
     `<rect x="${x+9}" y="${y-24}" width="2.5" height="26" fill="#8a6b4a"/>`+
     `<polygon points="${svgPts([[x-18,y-23],[x,y-33],[x+18,y-23]])}" fill="#a4553c"/>`+
+    `<polygon points="${svgPts([[x-18,y-23],[x,y-33],[x-18,y-25]])}" fill="#8d4832"/>`+
     `<rect x="${x-1}" y="${y-18}" width="2" height="11" fill="#6b5238"/>`+
     `<rect x="${x-9}" y="${y-12}" width="8" height="6" rx="1" fill="#9c8465"/>`;
 }
-// 草垛
 function haystack(x,y){
-  return `<ellipse cx="${x}" cy="${y+10}" rx="21" ry="7" fill="rgba(20,40,10,.14)"/>`+
-    `<path d="M${x-19},${y+9} Q${x-15},${y-14} ${x},${y-24} Q${x+15},${y-14} ${x+19},${y+9} Z" fill="#e2b951"/>`+
+  return `<ellipse cx="${x}" cy="${y+10}" rx="21" ry="7" fill="rgba(28,58,24,.18)"/>`+
+    `<path d="M${x-19},${y+9} Q${x-15},${y-14} ${x},${y-24} Q${x+15},${y-14} ${x+19},${y+9} Z" fill="#e8c25c"/>`+
+    `<path d="M${x-19},${y+9} Q${x-15},${y-14} ${x},${y-24}" stroke="#cfa740" stroke-width="2" fill="none"/>`+
     `<path d="M${x-11},${y+7} Q${x-7},${y-10} ${x},${y-17}" stroke="#c99f3a" stroke-width="2" fill="none"/>`+
     `<path d="M${x+6},${y+7} Q${x+9},${y-8} ${x+2},${y-15}" stroke="#c99f3a" stroke-width="2" fill="none"/>`;
 }
-function tree(x,y,r){
-  return `<rect x="${x-3}" y="${y-6}" width="6" height="20" fill="#8a6038"/>`+
-    `<circle cx="${x}" cy="${svgNum(y-r*.6-4)}" r="${r}" fill="#4f9e5c"/>`+
-    `<circle cx="${svgNum(x-r*.5)}" cy="${svgNum(y-r*.2-4)}" r="${svgNum(r*.66)}" fill="#59ab66"/>`+
-    `<circle cx="${svgNum(x+r*.48)}" cy="${svgNum(y-r*.32-4)}" r="${svgNum(r*.6)}" fill="#459054"/>`;
+/* ---------- 植被 ---------- */
+function tree(x,y,r,shade){
+  const c1=shade||'#4f9e5c', c2=shade?'#63b06f':'#5fb26a', c3=shade?'#3f8a4e':'#448a52';
+  return `<ellipse cx="${x}" cy="${y+2}" rx="${svgNum(r*1.15)}" ry="${svgNum(r*.42)}" fill="rgba(28,58,24,.16)"/>`+
+    `<rect x="${svgNum(x-3.5)}" y="${svgNum(y-8)}" width="7" height="22" fill="#8a6038"/>`+
+    `<circle cx="${svgNum(x-r*.62)}" cy="${svgNum(y-r*.55)}" r="${svgNum(r*.66)}" fill="${c3}"/>`+
+    `<circle cx="${svgNum(x+r*.58)}" cy="${svgNum(y-r*.5)}" r="${svgNum(r*.62)}" fill="${c3}"/>`+
+    `<circle cx="${x}" cy="${svgNum(y-r*.85)}" r="${svgNum(r*.86)}" fill="${c2}"/>`+
+    `<circle cx="${svgNum(x-r*.2)}" cy="${svgNum(y-r*.95)}" r="${svgNum(r*.5)}" fill="${c1}" opacity=".85"/>`;
+}
+function pine(x,y,r){
+  return `<ellipse cx="${x}" cy="${y+2}" rx="${svgNum(r*.9)}" ry="${svgNum(r*.32)}" fill="rgba(28,58,24,.16)"/>`+
+    `<rect x="${svgNum(x-2.5)}" y="${svgNum(y-6)}" width="5" height="16" fill="#7a5636"/>`+
+    `<polygon points="${svgNum(x)},${svgNum(y-r*2.1)} ${svgNum(x-r*.8)},${svgNum(y-r*.55)} ${svgNum(x+r*.8)},${svgNum(y-r*.55)}" fill="#357a4a"/>`+
+    `<polygon points="${svgNum(x)},${svgNum(y-r*1.7)} ${svgNum(x-r)},${svgNum(y-r*.25)} ${svgNum(x+r)},${svgNum(y-r*.25)}" fill="#3f8d55"/>`+
+    `<polygon points="${svgNum(x)},${svgNum(y-r*1.3)} ${svgNum(x-r*1.1)},${svgNum(y+2)} ${svgNum(x+r*1.1)},${svgNum(y+2)}" fill="#4a9c60"/>`;
+}
+function bamboo(x,y,h){
+  let s=`<ellipse cx="${x}" cy="${y+2}" rx="${h*.22}" ry="${h*.08}" fill="rgba(28,58,24,.14)"/>`;
+  for(let i=-1;i<=1;i++){
+    const bx=x+i*h*.16, hh=h*(i===0?1:.78);
+    s+=`<path d="M${bx},${y} Q${svgNum(bx+i*3)},${svgNum(y-hh*.6)} ${svgNum(bx+i*5)},${svgNum(y-hh)}" stroke="#7aa84f" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    for(let k=1;k<=3;k++){
+      const ly=y-hh*(k/4), lx=bx+i*4*(k/4);
+      s+=`<ellipse cx="${svgNum(lx+i*9)}" cy="${svgNum(ly)}" rx="9" ry="2.6" fill="#5fa04c" transform="rotate(${i*18} ${svgNum(lx+i*9)} ${svgNum(ly)})"/>`;
+      s+=`<ellipse cx="${svgNum(lx-i*9)}" cy="${svgNum(ly-4)}" rx="8" ry="2.2" fill="#6cb157" transform="rotate(${-i*18} ${svgNum(lx-i*9)} ${svgNum(ly-4)})"/>`;
+    }
+  }
+  return s;
 }
 function bush(x,y,r){
-  return `<ellipse cx="${x}" cy="${y+2}" rx="${svgNum(r*1.2)}" ry="${svgNum(r*.4)}" fill="rgba(20,40,10,.12)"/>`+
-    `<circle cx="${svgNum(x-r*.6)}" cy="${svgNum(y-r*.3)}" r="${svgNum(r*.7)}" fill="#4f9e5c"/>`+
-    `<circle cx="${x}" cy="${svgNum(y-r*.6)}" r="${svgNum(r*.85)}" fill="#5aa96a"/>`+
-    `<circle cx="${svgNum(x+r*.65)}" cy="${svgNum(y-r*.25)}" r="${svgNum(r*.65)}" fill="#468e55"/>`;
+  return `<ellipse cx="${x}" cy="${y+2}" rx="${svgNum(r*1.3)}" ry="${svgNum(r*.45)}" fill="rgba(28,58,24,.16)"/>`+
+    `<circle cx="${svgNum(x-r*.62)}" cy="${svgNum(y-r*.35)}" r="${svgNum(r*.72)}" fill="#4a9a58"/>`+
+    `<circle cx="${x}" cy="${svgNum(y-r*.7)}" r="${svgNum(r*.88)}" fill="#59ad68"/>`+
+    `<circle cx="${svgNum(x+r*.68)}" cy="${svgNum(y-r*.3)}" r="${svgNum(r*.66)}" fill="#428c51"/>`+
+    `<circle cx="${svgNum(x+r*.2)}" cy="${svgNum(y-r*.75)}" r="2" fill="#e0554f"/>`+
+    `<circle cx="${svgNum(x-r*.34)}" cy="${svgNum(y-r*.5)}" r="2" fill="#e0554f"/>`;
+}
+function rock(x,y,r){
+  return `<ellipse cx="${x}" cy="${y+2}" rx="${svgNum(r*1.1)}" ry="${svgNum(r*.4)}" fill="rgba(28,58,24,.16)"/>`+
+    `<path d="M${svgNum(x-r)},${y} q${svgNum(r*.2)},${svgNum(-r*.95)} ${svgNum(r*.9)},${svgNum(-r*.8)}
+      q${svgNum(r*.7)},${svgNum(-r*.2)} ${svgNum(r*.5)},${svgNum(r*.8)} z" fill="#b8b6ab"/>`+
+    `<path d="M${svgNum(x-r*.1)},${svgNum(y-r*.75)} q${svgNum(r*.4)},${svgNum(-r*.16)} ${svgNum(r*.7)},${svgNum(r*.1)}" stroke="rgba(255,255,255,.5)" stroke-width="1.4" fill="none"/>`;
+}
+function stump(x,y){
+  return `<ellipse cx="${x}" cy="${y+2}" rx="9" ry="3" fill="rgba(28,58,24,.16)"/>`+
+    `<rect x="${x-7}" y="${y-15}" width="14" height="16" rx="2" fill="#8a6038"/>`+
+    `<ellipse cx="${x}" cy="${y-15}" rx="7" ry="3" fill="#c09a6a"/>`+
+    `<ellipse cx="${x}" cy="${y-15}" rx="4" ry="1.6" fill="#a07f52"/>`;
+}
+function log(x,y){
+  return `<ellipse cx="${x}" cy="${y+3}" rx="15" ry="5" fill="rgba(28,58,24,.14)"/>`+
+    `<rect x="${x-14}" y="${y-9}" width="28" height="11" rx="5" fill="#8a6038"/>`+
+    `<ellipse cx="${x-14}" cy="${y-3.5}" rx="3.6" ry="5.5" fill="#c09a6a"/>`+
+    `<path d="M${x-6},${y-9} q3,5 0,10" stroke="#6e4a2c" stroke-width="1.4" fill="none"/>`;
+}
+function mushroom(x,y){
+  return `<rect x="${x-1.4}" y="${y-6}" width="3" height="7" fill="#fff2df"/>`+
+    `<path d="M${x-6},${y-5} q6,-8 12,0 z" fill="#e05c4e"/>`+
+    `<circle cx="${x-2}" cy="${y-7.4}" r="1.2" fill="#fff"/><circle cx="${x+2.4}" cy="${y-6.6}" r="1" fill="#fff"/>`;
+}
+function reeds(x,y){
+  let s='';
+  for(let i=0;i<5;i++){
+    const dx=-8+i*4;
+    s+=`<path d="M${x+dx},${y} q${i-2},-10 ${i-2},-18" stroke="#6aa64d" stroke-width="1.6" fill="none"/>`;
+    if(i%2===0) s+=`<ellipse cx="${x+dx+(i-2)}" cy="${y-19}" rx="2" ry="4" fill="#a5713f"/>`;
+  }
+  return s;
 }
 function fence(x,y,n,step,dir){
   let s='', tops=[];
   for(let i=0;i<n;i++) tops.push([x+dir*step*i, y+step*.45*i]);
-  s+=`<polyline points="${svgPts(tops.map(p=>[p[0],p[1]-7]))}" stroke="#cf9f63" stroke-width="2" fill="none"/>`;
-  s+=`<polyline points="${svgPts(tops.map(p=>[p[0],p[1]-3]))}" stroke="#c1924f" stroke-width="2" fill="none"/>`;
-  tops.forEach(p=>{ s+=`<rect x="${svgNum(p[0]-1.5)}" y="${svgNum(p[1]-10)}" width="3" height="12" fill="#a87c46"/>`; });
+  s+=`<polyline points="${svgPts(tops.map(p=>[p[0],p[1]-8]))}" stroke="#d6a86c" stroke-width="2.2" fill="none"/>`;
+  s+=`<polyline points="${svgPts(tops.map(p=>[p[0],p[1]-3]))}" stroke="#c1924f" stroke-width="2.2" fill="none"/>`;
+  tops.forEach(p=>{ s+=`<rect x="${svgNum(p[0]-1.8)}" y="${svgNum(p[1]-11)}" width="3.6" height="13" rx="1" fill="#a87c46"/>`; });
   return s;
 }
-function lamp(x,y){
-  return `<rect x="${x-1.5}" y="${y-30}" width="3" height="30" fill="#6b5238"/>`+
-    `<circle class="lampHalo" cx="${x}" cy="${y-34}" r="13" fill="rgba(255,214,110,.4)"/>`+
-    `<circle cx="${x}" cy="${y-34}" r="4" fill="#ffd97a" stroke="#c9922f" stroke-width="1"/>`;
-}
-function stoneWall(x,y,n){
+function stoneWall(x,y,n,dir){
+  const d=dir||1;
   let s='';
   for(let i=0;i<n;i++){
-    const px=x+i*17, py=y+i*8;
-    s+=`<rect x="${px-9}" y="${py-13}" width="18" height="13" rx="2" fill="${i%2?'#c9c0ae':'#bdb3a0'}" stroke="#a89d88" stroke-width=".8"/>`;
-    if(i%3===1) s+=`<rect x="${px-4}" y="${py-25}" width="13" height="12" rx="2" fill="#cfc6b4" stroke="#a89d88" stroke-width=".8"/>`;
+    const px=x+d*i*18, py=y+i*9*d;
+    s+=`<rect x="${px-10}" y="${py-15}" width="20" height="15" rx="2.5" fill="${i%2?'#cdc4b1':'#c0b6a2'}" stroke="#a89d88" stroke-width=".9"/>`;
+    if(i%2===0) s+=`<rect x="${px-6}" y="${py-28}" width="14" height="13" rx="2.5" fill="#d2c9b6" stroke="#a89d88" stroke-width=".9"/>`;
+    if(i%3===1) s+=`<path d="M${px-7},${py-16} q4,-3 8,0" stroke="#6b8a4a" stroke-width="2" fill="none"/>`;
   }
   return s;
 }
-function tuft(x,y){
-  return `<path d="M${x},${y} q-2,-5 -4,-6 M${x},${y} q1,-6 1,-8 M${x},${y} q3,-4 4,-6"
-    stroke="#6aa64d" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+function lanternPost(x,y){
+  return `<ellipse cx="${x}" cy="${y+2}" rx="7" ry="2.6" fill="rgba(28,58,24,.16)"/>`+
+    `<rect x="${x-1.6}" y="${y-34}" width="3.2" height="35" fill="#6b5238"/>`+
+    `<path d="M${x},${y-34} q10,0 12,-4" stroke="#6b5238" stroke-width="2" fill="none"/>`+
+    `<circle class="lampHalo" cx="${x+13}" cy="${y-30}" r="24" fill="rgba(255,214,110,.45)"/>`+
+    `<ellipse cx="${x+13}" cy="${y-30}" rx="5" ry="6.5" fill="#ff6a5a" stroke="#c9483a" stroke-width="1"/>`+
+    `<rect x="${x+11}" y="${y-38}" width="4" height="2.4" fill="#c9483a"/>`;
 }
-function flower(x,y){
-  return `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff6a8"/>`+
-    `<circle cx="${x-3}" cy="${y+2}" r="1.5" fill="#fff"/>`+
-    `<circle cx="${x+3}" cy="${y+2}" r="1.5" fill="#ffd0e0"/>`;
+function lamp(x,y){
+  return `<rect x="${x-1.6}" y="${y-32}" width="3.2" height="32" fill="#6b5238"/>`+
+    `<circle class="lampHalo" cx="${x}" cy="${y-36}" r="26" fill="rgba(255,214,110,.5)"/>`+
+    `<circle cx="${x}" cy="${y-36}" r="4.4" fill="#ffd97a" stroke="#c9922f" stroke-width="1"/>`+
+    `<path d="M${x-6},${y-40} h12" stroke="#6b5238" stroke-width="2"/>`;
 }
-// 木箱
 function crate(x,y){
-  return `<ellipse cx="${x}" cy="${y+13}" rx="9" ry="3" fill="rgba(20,40,10,.12)"/>`+
+  return `<ellipse cx="${x}" cy="${y+13}" rx="9" ry="3" fill="rgba(28,58,24,.16)"/>`+
     `<polygon points="${svgPts([[x-8,y],[x,y+5],[x+8,y],[x,y-5]])}" fill="#cf9f63" stroke="#a87c46" stroke-width=".8"/>`+
     `<polygon points="${svgPts([[x-8,y],[x,y+5],[x,y+13],[x-8,y+8]])}" fill="#a87c46"/>`+
     `<polygon points="${svgPts([[x,y+5],[x+8,y],[x+8,y+8],[x,y+13]])}" fill="#bd8f52"/>`;
 }
-// 水缸
 function jar(x,y){
-  return `<ellipse cx="${x}" cy="${y+7}" rx="7" ry="3" fill="rgba(20,40,10,.12)"/>`+
+  return `<ellipse cx="${x}" cy="${y+7}" rx="7" ry="3" fill="rgba(28,58,24,.16)"/>`+
     `<path d="M${x-6},${y+6} q0,-9 2,-11 h8 q2,2 2,11 z" fill="#9b7b56"/>`+
     `<ellipse cx="${x}" cy="${y-5}" rx="6" ry="2.5" fill="#6b5238"/>`+
     `<ellipse cx="${x}" cy="${y-5}" rx="4.5" ry="1.6" fill="#3f5a78"/>`;
 }
-// 稻草人
 function scarecrow(x,y){
-  return `<ellipse cx="${x}" cy="${y+2}" rx="10" ry="3" fill="rgba(20,40,10,.12)"/>`+
+  return `<ellipse cx="${x}" cy="${y+2}" rx="10" ry="3" fill="rgba(28,58,24,.16)"/>`+
     `<rect x="${x-1.5}" y="${y-32}" width="3" height="34" fill="#8a6b4a"/>`+
-    `<rect x="${x-12}" y="${y-24}" width="24" height="2.6" rx="1" fill="#8a6b4a"/>`+
+    `<rect x="${x-13}" y="${y-24}" width="26" height="2.6" rx="1" fill="#8a6b4a"/>`+
     `<path d="M${x-8},${y-26} l8,-3 l8,3 l-2,15 l-12,0 z" fill="#e6b552"/>`+
     `<path d="M${x-8},${y-26} l8,2 l8,-2" stroke="#c99a3e" stroke-width="1" fill="none"/>`+
     `<circle cx="${x}" cy="${y-31}" r="5" fill="#f2dfb4"/>`+
+    `<circle cx="${x-2}" cy="${y-31.6}" r=".9" fill="#5a4030"/><circle cx="${x+2}" cy="${y-31.6}" r=".9" fill="#5a4030"/>`+
     `<ellipse cx="${x}" cy="${y-36}" rx="10" ry="2.8" fill="#c99a5e"/>`+
     `<ellipse cx="${x}" cy="${y-38}" rx="5" ry="3.2" fill="#c99a5e"/>`;
 }
-// 一次性铺好整个村子（想加建筑就往这里加一行）
+function stall(x,y){
+  let s=`<ellipse cx="${x}" cy="${y+8}" rx="30" ry="11" fill="rgba(28,58,24,.16)"/>`;
+  s+=`<rect x="${x-19}" y="${y-10}" width="38" height="12" rx="2" fill="#a87c46"/>`;
+  s+=`<rect x="${x-19}" y="${y-12}" width="38" height="4" rx="2" fill="#cf9f63"/>`;
+  [[-17,-2],[17,-2]].forEach(p=>{ s+=`<rect x="${x+p[0]}" y="${y-34}" width="2.6" height="30" fill="#8a6b4a"/>`; });
+  for(let i=0;i<6;i++){
+    s+=`<polygon points="${x-22+i*7.4},${y-34} ${x-15+i*7.4},${y-34} ${x-11+i*7.4},${y-22} ${x-18+i*7.4},${y-22}"
+      fill="${i%2?'#e2705c':'#fff3dc'}"/>`;
+  }
+  s+=`<circle cx="${x-8}" cy="${y-14}" r="3.4" fill="#e8a33e"/><circle cx="${x+1}" cy="${y-13.5}" r="3" fill="#7fb84e"/><circle cx="${x+9}" cy="${y-14}" r="3.2" fill="#d95f4e"/>`;
+  return s;
+}
+function cart(x,y){
+  return `<ellipse cx="${x}" cy="${y+6}" rx="20" ry="6" fill="rgba(28,58,24,.16)"/>`+
+    `<rect x="${x-16}" y="${y-14}" width="30" height="10" rx="2" fill="#b98a56" stroke="#8a6034" stroke-width="1"/>`+
+    `<circle cx="${x-9}" cy="${y+1}" r="6" fill="none" stroke="#6b4a2c" stroke-width="2.4"/>`+
+    `<circle cx="${x+9}" cy="${y+1}" r="6" fill="none" stroke="#6b4a2c" stroke-width="2.4"/>`+
+    `<path d="M${x+14},${y-10} l10,3" stroke="#8a6034" stroke-width="2"/>`;
+}
+function signpost(x,y){
+  return `<rect x="${x-1.8}" y="${y-30}" width="3.6" height="31" fill="#8a6b4a"/>`+
+    `<rect x="${x+2}" y="${y-28}" width="26" height="9" rx="2" fill="#cf9f63" stroke="#a87c46" stroke-width="1" transform="rotate(-6 ${x+2} ${y-28})"/>`+
+    `<rect x="${x-26}" y="${y-16}" width="22" height="8" rx="2" fill="#cf9f63" stroke="#a87c46" stroke-width="1" transform="rotate(6 ${x-26} ${y-16})"/>`;
+}
+function bridge(x,y,w){
+  let s='';
+  for(let i=0;i<7;i++){
+    s+=`<rect x="${x-w/2+i*(w/7)}" y="${svgNum(y-4-i*.6)}" width="${w/7-1}" height="10" rx="1.5" fill="${i%2?'#c79a62':'#b98a56'}"/>`;
+  }
+  s+=`<line x1="${x-w/2}" y1="${y-10}" x2="${x+w/2}" y2="${y-14}" stroke="#8a6b4a" stroke-width="2"/>`;
+  s+=`<line x1="${x-w/2}" y1="${y+1}" x2="${x+w/2}" y2="${y-3}" stroke="#8a6b4a" stroke-width="2"/>`;
+  return s;
+}
+/* ---------- 地面 ---------- */
+const LAND='M64,520 C64,300 190,158 386,142 C566,128 700,86 902,106 C1124,128 1302,150 1424,292 '+
+  'C1500,392 1482,636 1380,756 C1276,924 998,1000 774,992 C556,982 340,944 200,822 C88,700 64,620 64,520 Z';
+function groundSVG(){
+  let s='';
+  // 海面
+  s+=`<rect x="0" y="0" width="${WORLD.w}" height="${WORLD.h}" fill="url(#gradSea)"/>`;
+  // 远海波纹
+  for(let i=0;i<26;i++){
+    const x=rr(0,1520), y=rr(0,980);
+    s+=`<path d="M${svgNum(x)},${svgNum(y)} q10,-4 20,0 q10,4 20,0" stroke="rgba(255,255,255,.10)" stroke-width="2" fill="none"/>`;
+  }
+  // 陆地：土层 → 暗边 → 草面
+  s+=`<path d="${LAND}" fill="#2f5640" transform="translate(0,20)"/>`;
+  s+=`<path d="${LAND}" fill="#4b7a45" transform="translate(0,10)"/>`;
+  s+=`<path d="${LAND}" fill="url(#gradGrass)"/>`;
+  // 浪花
+  s+=`<path d="${LAND}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="9" stroke-dasharray="26 34"/>`;
+  s+=`<path d="${LAND}" fill="none" stroke="rgba(232,246,255,.55)" stroke-width="3"/>`;
+  // 村落/镇子常走的裸土，让地面有层次
+  [[470,706,158,76],[1090,540,176,84],[392,570,120,58],[700,690,90,44]].forEach(p=>{
+    s+=`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[3]}" fill="rgba(170,140,94,.22)"/>`;
+    s+=`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${svgNum(p[2]*.74)}" ry="${svgNum(p[3]*.66)}" fill="rgba(182,152,104,.18)"/>`;
+  });
+  // 草地色斑
+  for(let i=0;i<90;i++){
+    const x=rr(110,1410), y=rr(170,890);
+    s+=`<ellipse cx="${svgNum(x)}" cy="${svgNum(y)}" rx="${svgNum(rr(20,64))}" ry="${svgNum(rr(8,24))}"
+      fill="${wrnd()>.5?'rgba(255,255,255,.055)':'rgba(28,68,24,.06)'}"/>`;
+  }
+
+  /* ---- 池塘（不规则形状 + 沙岸 + 荷叶） ---- */
+  const POND='M246,344 C252,306 300,286 352,290 C406,294 440,320 438,352 '+
+    'C436,388 398,410 344,410 C290,410 240,386 246,344 Z';
+  s+=`<path d="${POND}" fill="#e8dcb6" transform="translate(0,4) scale(1.03) translate(-10,-12)"/>`;
+  s+=`<path d="${POND}" fill="url(#gradWater)"/>`;
+  s+=`<path d="${POND}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.5"/>`;
+  s+=`<ellipse cx="322" cy="330" rx="46" ry="13" fill="#c8ecf6" opacity=".38"/>`;
+  s+=`<g stroke="rgba(255,255,255,.6)" fill="none" stroke-width="1.6">
+      <ellipse cx="342" cy="352" rx="52" ry="16" opacity=".45">
+        <animate attributeName="rx" values="34;96;34" dur="8s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".45;0;.45" dur="8s" repeatCount="indefinite"/></ellipse>
+      <ellipse cx="342" cy="352" rx="80" ry="26" opacity=".25">
+        <animate attributeName="rx" values="60;140;60" dur="11s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".3;0;.3" dur="11s" repeatCount="indefinite"/></ellipse>
+    </g>`;
+  // 荷叶与荷花
+  [[292,336,12],[400,338,10],[352,300,9],[318,384,10],[386,380,8]].forEach(p=>{
+    s+=`<circle cx="${p[0]}" cy="${p[1]}" r="${p[2]}" fill="#5fae5c"/>`+
+       `<path d="M${p[0]},${p[1]} l${p[2]},-${Math.round(p[2]*.3)}" stroke="#4a9a58" stroke-width="3"/>`;
+  });
+  s+=`<circle cx="352" cy="316" r="6" fill="#f2a1c0"/><circle cx="352" cy="316" r="2.4" fill="#ffe08a"/>`;
+  s+=`<circle cx="410" cy="366" r="5" fill="#f7b8d0"/><circle cx="410" cy="366" r="2" fill="#ffe08a"/>`;
+  // 池边石头与芦苇
+  [[252,318],[434,332],[300,404],[404,404]].forEach(p=>{
+    s+=`<ellipse cx="${p[0]}" cy="${p[1]}" rx="13" ry="6" fill="#b9b6a8"/><ellipse cx="${p[0]}" cy="${p[1]-2}" rx="11" ry="5" fill="#cdc9ba"/>`;
+  });
+
+  /* ---- 小溪（接池塘，向南流出） ---- */
+  const STREAM='M268,400 C246,440 236,486 226,532 C216,584 200,624 176,662';
+  s+=`<path d="${STREAM}" stroke="#d9cba6" stroke-width="26" fill="none" stroke-linecap="round"/>`;
+  s+=`<path d="${STREAM}" stroke="#4aa3c4" stroke-width="18" fill="none" stroke-linecap="round"/>`;
+  s+=`<path d="${STREAM}" stroke="#8ed2e6" stroke-width="7" fill="none" stroke-linecap="round" opacity=".75"/>`;
+  // 溪中石头
+  [[236,470],[214,556],[192,626]].forEach(p=>{
+    s+=`<ellipse cx="${p[0]}" cy="${p[1]}" rx="8" ry="5" fill="#a9b0a6"/><ellipse cx="${p[0]}" cy="${p[1]-1.5}" rx="6" ry="3.6" fill="#c3c9be"/>`;
+  });
+
+  /* ---- 稻田（等距田块） ---- */
+  s+=`<polygon points="${svgPts([[586,700],[684,650],[748,680],[650,732]])}" fill="#c9bf9a"/>`;
+  s+=`<polygon points="${svgPts([[592,700],[684,654],[742,682],[650,728]])}" fill="url(#gradPaddy)"/>`;
+  for(let r=0;r<5;r++){
+    for(let c=0;c<7;c++){
+      const bx=612+c*17+r*2.4, by=706-r*8.6+c*3;
+      s+=`<path d="M${svgNum(bx)},${svgNum(by)} l0,-8" stroke="#79c257" stroke-width="2.2" stroke-linecap="round"/>`;
+      s+=`<path d="M${svgNum(bx-2.6)},${svgNum(by-5.5)} l-1.4,-4.6 M${svgNum(bx+2.6)},${svgNum(by-5.5)} l1.4,-4.6"
+        stroke="#93d66c" stroke-width="1.4" stroke-linecap="round"/>`;
+    }
+  }
+
+  /* ---- 镇子广场（等距石板 + 砖纹） ---- */
+  const plz=[[1105,490],[1201,538],[1105,586],[1009,538]];
+  s+=`<polygon points="${svgPts(plz)}" fill="rgba(90,80,60,.18)" transform="translate(0,7)"/>`;
+  s+=`<polygon points="${svgPts(plz)}" fill="url(#paver)"/>`;
+  s+=`<polygon points="${svgPts(plz)}" fill="none" stroke="rgba(120,108,88,.35)" stroke-width="2"/>`;
+
+  /* ---- 道路（细一些，自然弯曲） ---- */
+  function road(pts,w){
+    const d=smoothPath(pts);
+    return `<path d="${d}" stroke="rgba(120,100,70,.22)" stroke-width="${w+4}" fill="none" stroke-linecap="round"/>`+
+      `<path d="${d}" stroke="#cdb489" stroke-width="${w}" fill="none" stroke-linecap="round"/>`+
+      `<path d="${d}" stroke="#e6d3a8" stroke-width="${w*.62}" fill="none" stroke-linecap="round"/>`;
+  }
+  // 村子 → 老墙 → 镇上（主路）
+  s+=road([[500,706],[600,660],[700,618],[790,578],[880,552],[960,540],[1006,538]],11);
+  // 村子 → 池塘
+  s+=road([[486,700],[470,620],[452,540],[432,468],[410,430],[392,412]],9);
+  // 村子 → 灌木丛
+  s+=road([[640,712],[654,640],[650,560],[636,470],[626,392],[628,320]],8.5);
+  // 镇上 → 竹林
+  s+=road([[1104,586],[1160,540],[1220,470],[1268,410]],7.5);
+  // 路面碎石
+  for(let i=0;i<40;i++){
+    const x=rr(200,1300), y=rr(300,780);
+    s+=`<ellipse cx="${svgNum(x)}" cy="${svgNum(y)}" rx="${svgNum(rr(2,4))}" ry="${svgNum(rr(1,2))}" fill="rgba(150,132,100,.28)"/>`;
+  }
+  // 小草丛/野花（更密）
+  for(let i=0;i<60;i++){
+    const x=rr(110,1420), y=rr(170,890);
+    s+=`<path d="M${svgNum(x)},${svgNum(y)} q-3,-8 -6,-10 M${svgNum(x)},${svgNum(y)} q1,-9 1,-12 M${svgNum(x)},${svgNum(y)} q4,-7 6,-9"
+      stroke="${wrnd()>.5?'#6aa64d':'#7fb85c'}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+    if(wrnd()>.72){
+      const fx=x+rr(-12,12), fy=y+rr(-5,5);
+      s+=`<circle cx="${svgNum(fx)}" cy="${svgNum(fy)}" r="2" fill="${wrnd()>.5?'#fff6a8':'#ffd0e0'}"/>`+
+         `<circle cx="${svgNum(fx)}" cy="${svgNum(fy)}" r=".9" fill="#f7b955"/>`;
+    }
+  }
+  return s;
+}
+
+/* ---------- 世界布置 ---------- */
+function addProps(){
+  /* ================= 村庄（西南） ================= */
+  // 主屋 + 后院
+  addObj(646, isoBuilding({x:470,y:646,a:54,b:27,h:52,wallL:'#e8cda3',wallR:'#f6e2c0',
+    roofL:'#a4553c',roofR:'#c9704f',roofH:50,chimney:true,finial:true}));
+  addObj(690, barn(356,690,42,21,46));
+  addObj(672, isoBuilding({x:596,y:672,a:34,b:17,h:38,wallL:'#d3b489',wallR:'#e8cba6',
+    roofL:'#7d5a44',roofR:'#966f54',roofH:32,win:true}));
+  // 后排两栋邻居
+  addObj(566, isoBuilding({x:392,y:566,a:38,b:19,h:36,wallL:'#dfc6a4',wallR:'#efdcc0',
+    roofL:'#7b5a70',roofR:'#96738c',roofH:34,win:true}));
+  addObj(548, isoBuilding({x:556,y:548,a:32,b:16,h:32,wallL:'#cdb695',wallR:'#e2cbaa',
+    roofL:'#8a5f3f',roofR:'#a3744e',roofH:30}));
+  // 小棚 / 水井 / 草垛 / 稻草人
+  addObj(742, isoBuilding({x:520,y:742,a:24,b:12,h:20,wallL:'#d9c39a',wallR:'#e8d5b0',flat:true,
+    roofL:'#8a6b4a',roofR:'#9c7b56',win:false}));
+  addObj(750, well(430,750));
+  addObj(726, haystack(330,726));
+  addObj(762, haystack(304,762));
+  addObj(688, scarecrow(676,688));
+  addObj(716, crate(408,716));
+  addObj(724, crate(392,724));
+  addObj(748, jar(560,748));
+  addObj(770, cart(474,770));
+  addObj(700, lamp(500,700));
+  // 拴着的木桶、柴堆、狗窝、晾衣杆
+  addObj(704, barrelDummy(452,704));
+  addObj(736, `<g transform="translate(378,736)">
+      <ellipse cx="0" cy="4" rx="20" ry="7" fill="rgba(28,58,24,.16)"/>
+      <rect x="-18" y="-10" width="36" height="12" rx="3" fill="#b98a56"/>
+      <circle cx="-18" cy="-4" r="4.5" fill="#d9b184"/><circle cx="-10" cy="-2" r="4" fill="#c99f6a"/>
+      <circle cx="0" cy="-4" r="4.5" fill="#d9b184"/><circle cx="10" cy="-2" r="4" fill="#c99f6a"/>
+      <circle cx="18" cy="-4" r="4.5" fill="#d9b184"/></g>`);
+  addObj(768, `<g transform="translate(620,768)">
+      <ellipse cx="0" cy="4" rx="15" ry="5" fill="rgba(28,58,24,.16)"/>
+      <polygon points="-14,2 -10,-14 10,-14 14,2" fill="#c98c5e"/>
+      <polygon points="-16,-12 -6,-24 6,-24 16,-12" fill="#8d5a3a"/>
+      <ellipse cx="0" cy="-3" rx="6" ry="7" fill="#5a3d2a"/></g>`);
+  addObj(660, `<g transform="translate(712,660)">
+      <rect x="-1.5" y="-34" width="3" height="35" fill="#8a6b4a"/>
+      <rect x="-18" y="-30" width="36" height="2.6" rx="1" fill="#8a6b4a"/>
+      <path d="M-15,-29 q4,14 -2,20 q10,-4 12,4 q3,-10 13,-8 q-6,-8 -3,-16 z" fill="#f2e6d0" opacity=".95"/>
+      <path d="M-4,-29 q3,12 -1,16" stroke="rgba(0,0,0,.08)" stroke-width="1"/></g>`);
+  // 菜园（三畦菜地 + 竹架）
+  for(let r=0;r<3;r++){
+    const ox=316+r*9, oy=798-r*27;
+    addObj(oy+18, `<polygon points="${svgPts([[ox,oy],[ox+22,oy-11],[ox+100,oy+28],[ox+78,oy+39]])}" fill="#96703f"/>`);
+    addObj(oy+18, `<polygon points="${svgPts([[ox+4,oy+3],[ox+20,oy-5],[ox+92,oy+31],[ox+76,oy+39]])}" fill="#a87f4c"/>`);
+    for(let c=0;c<5;c++){
+      const px=ox+20+c*16, py=oy-2+c*7;
+      addObj(py+3, `<circle cx="${px}" cy="${py}" r="5.6" fill="#71c25d"/>`+
+        `<circle cx="${px-2.2}" cy="${py-1.9}" r="3.3" fill="#8ad475"/>`);
+    }
+  }
+  addObj(796, `<g transform="translate(432,796)">
+      <rect x="-2" y="-38" width="3" height="40" fill="#c9a36a"/>
+      <rect x="-46" y="-38" width="3" height="40" fill="#c9a36a"/>
+      <rect x="-46" y="-34" width="48" height="2.4" fill="#c9a36a"/>
+      <rect x="-46" y="-24" width="48" height="2.4" fill="#c9a36a"/>
+      <path d="M-44,-34 q10,10 20,2 q10,-8 20,4" stroke="#5fa04c" stroke-width="2" fill="none"/></g>`);
+  // 篱笆与院门
+  addObj(806, fence(300,806,6,17,1));
+  addObj(690, fence(276,690,5,16,1));
+  addObj(790, fence(626,790,4,16,-1));
+  addObj(742, stoneWall(300,742,3,1));
+  // 果树（村后小果园）
+  addObj(530, tree(288,530,20,'#4a9a58'));
+  addObj(508, tree(334,508,18,'#4a9a58'));
+  addObj(560, tree(262,560,17,'#529f60'));
+
+  /* ================= 村外农田（村子与镇子之间） ================= */
+  addObj(726, mill(884,726,30,15,64));
+  addObj(776, haystack(946,776));
+  addObj(800, fence(812,800,6,17,1));
+  addObj(742, cart(860,742));
+  // 麦田（三条垄）
+  for(let r=0;r<3;r++){
+    const ox=744+r*10, oy=676-r*26;
+    addObj(oy+14, `<polygon points="${svgPts([[ox,oy],[ox+20,oy-10],[ox+96,oy+28],[ox+76,oy+38]])}" fill="#b99a52"/>`);
+    for(let c=0;c<7;c++){
+      const px=ox+12+c*11, py=oy-4+c*5.4;
+      addObj(py+6, `<path d="M${px},${py} l0,-9" stroke="#d9b45c" stroke-width="2"/>`+
+        `<ellipse cx="${px}" cy="${py-11}" rx="2.2" ry="4" fill="#e8ca74"/>`);
+    }
+  }
+
+  /* ================= 老墙根（中） ================= */
+  addObj(620, stoneWall(796,620,9,1));
+  addObj(604, stoneWall(756,604,4,-1));
+  addObj(638, bush(742,638,10));
+  addObj(588, bush(852,588,9));
+  addObj(646, stump(872,646));
+  addObj(600, tuftDummy(902,600));
+  addObj(632, mushroom(768,632));
+  addObj(596, mushroom(790,596));
+
+  /* ================= 镇子（东） ================= */
+  addObj(430, tower(962,430));
+  addObj(500, shop(1046,500,40,20,46,['#e9cfa6','#f7e4c4'],['#a4553c','#c9704f'],'#e2705c'));
+  addObj(520, shop(1160,520,38,19,42,['#d9c0a0','#eed6b8'],['#6f5a80','#8a7398'],'#5f9ec4'));
+  // 客栈（更大、双面招牌）
+  addObj(470, isoBuilding({x:1112,y:470,a:44,b:22,h:50,wallL:'#e2cba6',wallR:'#f2ddbd',
+    roofL:'#8d5a3a',roofR:'#ad7448',roofH:42,awning:'#e2705c',sign:true,chimney:true}));
+  // 杂货铺
+  addObj(548, isoBuilding({x:1002,y:548,a:30,b:15,h:34,wallL:'#cdd6b8',wallR:'#e2e8cc',
+    roofL:'#5f7a4a',roofR:'#7d9660',roofH:28,sign:true,awning:'#8fb85c'}));
+  // 摊位 / 货箱 / 酒桶
+  addObj(586, stall(1104,586));
+  addObj(566, stall(1032,566));
+  addObj(556, barrelDummy(1006,556));
+  addObj(570, barrelDummy(1186,570));
+  addObj(606, crate(1150,606));
+  addObj(612, crate(1164,612));
+  addObj(596, jar(1120,596));
+  // 灯笼与指示牌
+  addObj(470, lanternPost(1000,470));
+  addObj(560, lanternPost(1198,560));
+  addObj(520, signpost(1090,520));
+  addObj(500, lamp(1060,500));
+  // 广场长椅 + 花箱
+  addObj(590, `<g transform="translate(1170,590)">
+      <rect x="-16" y="-10" width="32" height="4" rx="2" fill="#b98a56"/>
+      <rect x="-16" y="-16" width="32" height="4" rx="2" fill="#cf9f63"/>
+      <rect x="-13" y="-6" width="3" height="9" fill="#8a6b4a"/><rect x="10" y="-6" width="3" height="9" fill="#8a6b4a"/></g>`);
+  addObj(508, `<g transform="translate(978,508)">
+      <rect x="-13" y="-9" width="26" height="12" rx="2" fill="#b98a56"/>
+      <circle cx="-6" cy="-11" r="4" fill="#e2705c"/><circle cx="2" cy="-12" r="4.4" fill="#f2a1c0"/>
+      <circle cx="9" cy="-11" r="3.6" fill="#f7c548"/></g>`);
+  // 镇口大树与灌木
+  addObj(474, tree(948,474,24,'#4f9e5c'));
+  addObj(628, tree(1232,628,20,'#529f60'));
+  addObj(452, bush(986,452,9));
+
+  /* ================= 竹林小庙（东北） ================= */
+  addObj(330, isoBuilding({x:1290,y:330,a:28,b:14,h:38,wallL:'#cfa9a0',wallR:'#e6c4b8',
+    roofL:'#7d4a58',roofR:'#9b5f6d',roofH:30,win:false,finial:true}));
+  addObj(348, bamboo(1216,348,56));
+  addObj(360, bamboo(1352,360,50));
+  addObj(300, bamboo(1310,300,46));
+  addObj(384, bamboo(1246,384,42));
+  addObj(392, stoneWall(1240,392,4,-1));
+  addObj(318, rock(1180,318,10));
+  addObj(372, `<g transform="translate(1330,372)">
+      <ellipse cx="0" cy="4" rx="10" ry="4" fill="rgba(28,58,24,.16)"/>
+      <rect x="-7" y="-16" width="14" height="20" rx="2" fill="#cdc9ba"/>
+      <polygon points="-11,-16 0,-24 11,-16" fill="#b5b1a2"/>
+      <circle cx="0" cy="-8" r="3.4" fill="#ffe08a"/></g>`);
+
+  /* ================= 野外（西北） ================= */
+  addObj(238, pine(196,238,23));
+  addObj(196, pine(262,196,19));
+  addObj(170, pine(344,170,21));
+  addObj(214, tree(452,214,26));
+  addObj(180, pine(524,180,18));
+  addObj(162, pine(590,162,20));
+  addObj(152, tree(668,152,24,'#468e55'));
+  addObj(206, pine(760,206,17));
+  addObj(224, tree(824,224,20,'#4f9e5c'));
+  addObj(604, rock(300,604,10));
+  addObj(470, rock(250,470,8));
+  addObj(300, reeds(262,300));
+  addObj(430, reeds(468,430));
+  addObj(296, reeds(430,296));
+  // 溪上木桥
+  addObj(524, `<g transform="rotate(-22 232 524)">
+      ${bridge(232,524,52)}
+      <rect x="204" y="518" width="56" height="2" fill="rgba(0,0,0,.12)"/></g>`);
+  addObj(316, stump(410,316));
+  addObj(336, log(468,336));
+  addObj(288, mushroom(560,288));
+  addObj(276, mushroom(574,276));
+  // 灌木丛（密集，逐步过渡到森林）
+  addObj(276, bush(590,276,12));
+  addObj(258, bush(646,258,14));
+  addObj(268, bush(700,268,11));
+  addObj(296, tree(742,296,22));
+  addObj(250, bush(660,250,9));
+  addObj(300, bush(600,300,10));
+  addObj(312, bush(690,312,9));
+  // 林间营地
+  addObj(400, `<g transform="translate(524,400)">
+      <ellipse cx="0" cy="6" rx="30" ry="9" fill="rgba(28,58,24,.16)"/>
+      <polygon points="-26,4 0,-30 26,4" fill="#d9a441"/>
+      <polygon points="0,-30 26,4 -2,4" fill="#c08f34"/>
+      <polygon points="-4,4 0,-16 5,4" fill="#8a6b4a"/></g>`);
+  addObj(424, `<g transform="translate(566,424)">
+      <ellipse cx="0" cy="2" rx="11" ry="4" fill="rgba(28,58,24,.14)"/>
+      <circle cx="-4" cy="-2" r="4" fill="#8a8f86"/><circle cx="4" cy="-3" r="3.4" fill="#a3a89e"/>
+      <path d="M-6,-6 l2,-5 M5,-7 l1,-5" stroke="#7a7f76" stroke-width="1.4"/></g>`);
+  addObj(700, scarecrow(742,700));
+  addObj(760, bush(700,760,9));
+  /* ================= 北面森林带（把地图边缘填满） ================= */
+  [[180,200,22],[236,168,18],[300,196,20],[362,160,19],[420,188,21],[482,152,18],
+   [542,184,22],[604,150,19],[662,186,20],[722,156,18],[788,190,22],[850,158,19],
+   [902,200,21],[150,246,17]].forEach(t=>addObj(t[1], pine(t[0],t[1],t[2])));
+  [[252,244,22],[520,232,24],[724,244,20],[812,262,18]].forEach(t=>addObj(t[1], tree(t[0],t[1],t[2])));
+
+  /* ================= 西侧林缘 ================= */
+  [[148,326,18],[142,414,17],[156,506,19],[146,600,17]].forEach(t=>addObj(t[1], pine(t[0],t[1],t[2])));
+  [[206,470,20],[192,566,18],[236,392,16]].forEach(t=>addObj(t[1], tree(t[0],t[1],t[2])));
+
+  /* ================= 村子补充 ================= */
+  addObj(636, isoBuilding({x:302,y:636,a:30,b:15,h:34,wallL:'#ddc3a0',wallR:'#f0dcba',
+    roofL:'#7f5c74',roofR:'#9a7590',roofH:30}));
+  addObj(596, isoBuilding({x:668,y:596,a:34,b:17,h:36,wallL:'#e4cba8',wallR:'#f4e0c2',
+    roofL:'#8d5a3a',roofR:'#a9744c',roofH:32,win:true}));
+  addObj(646, isoBuilding({x:672,y:646,a:30,b:15,h:30,wallL:'#cfb894',wallR:'#e6d0ae',
+    roofL:'#7a6248',roofR:'#97794f',roofH:28,win:false}));
+  addObj(600, lanternPost(646,600));
+  addObj(724, fence(640,724,5,16,-1));
+  addObj(788, barrelDummy(624,788));
+  addObj(812, flowerBed(520,812));
+  addObj(806, flowerBed(462,806));
+
+  /* ================= 镇子补充 ================= */
+  addObj(470, isoBuilding({x:1236,y:470,a:32,b:16,h:38,wallL:'#e0c8a4',wallR:'#f2dfbe',
+    roofL:'#8a4a44',roofR:'#a86058',roofH:32,awning:'#e2b45c',sign:true}));
+  addObj(634, isoBuilding({x:1042,y:634,a:36,b:18,h:34,wallL:'#d6c2a0',wallR:'#ecd8b8',
+    roofL:'#6f5a80',roofR:'#8a7398',roofH:30,win:true}));
+  addObj(648, isoBuilding({x:1200,y:648,a:34,b:17,h:32,wallL:'#e2cba6',wallR:'#f2ddbd',
+    roofL:'#8d5a3a',roofR:'#ad7448',roofH:28,win:true}));
+  addObj(622, barrelDummy(1230,622));
+  addObj(614, crate(1214,614));
+  addObj(470, flowerBed(1004,470));
+  addObj(600, tree(1226,600,18,'#529f60'));
+  addObj(508, lamp(994,508));
+  addObj(556, `<g transform="translate(1052,556)">
+      <rect x="-14" y="-8" width="28" height="3.4" rx="1.6" fill="#cf9f63"/>
+      <rect x="-14" y="-12" width="28" height="3.4" rx="1.6" fill="#e0b878"/>
+      <rect x="-11" y="-5" width="2.6" height="8" fill="#8a6b4a"/><rect x="8" y="-5" width="2.6" height="8" fill="#8a6b4a"/></g>`);
+
+  /* ================= 树篱 / 花丛 / 田埂 ================= */
+  [[760,640],[784,646],[808,652],[832,658]].forEach(p=>addObj(p[1], bush(p[0],p[1],9)));
+  [[712,742],[736,748]].forEach(p=>addObj(p[1], bush(p[0],p[1],8)));
+  [[900,688],[922,694],[944,700]].forEach(p=>addObj(p[1], bush(p[0],p[1],9)));
+  [[566,344],[590,336],[612,332]].forEach(p=>addObj(p[1], bush(p[0],p[1],10)));
+  addObj(702, fence(876,702,5,16,-1));
+  addObj(756, fence(690,756,5,16,1));
+  addObj(380, reeds(520,380));
+  addObj(360, rock(586,360,9));
+
+  /* ================= 村外散落小景 ================= */
+  addObj(660, signpost(598,660));
+  addObj(690, `<g transform="translate(724,690)">
+      <ellipse cx="0" cy="3" rx="16" ry="5" fill="rgba(28,58,24,.14)"/>
+      <path d="M-14,2 q2,-10 14,-10 q12,0 14,10 z" fill="#e8c25c"/>
+      <path d="M-8,1 q3,-7 8,-7" stroke="#cfa740" stroke-width="1.6" fill="none"/></g>`);
+}
+// 小花坛
+function flowerBed(x,y){
+  return `<ellipse cx="${x}" cy="${y+3}" rx="16" ry="6" fill="rgba(28,58,24,.14)"/>`+
+    `<path d="M${x-14},${y+2} q0,-9 3,-11 h22 q3,2 3,11 z" fill="#b98a56"/>`+
+    `<ellipse cx="${x}" cy="${y-9}" rx="14" ry="5.5" fill="#6f8f4a"/>`+
+    `<circle cx="${x-7}" cy="${y-12}" r="3.6" fill="#e2705c"/><circle cx="${x}" cy="${y-14}" r="4" fill="#f2a1c0"/>`+
+    `<circle cx="${x+7}" cy="${y-11}" r="3.4" fill="#f7c548"/><circle cx="${x+2}" cy="${y-9}" r="3" fill="#fff6a8"/>`;
+}
+// 小草簇道具
+function tuftDummy(x,y){
+  return `<path d="M${x},${y} q-4,-9 -7,-11 M${x},${y} q1,-10 1,-13 M${x},${y} q5,-8 8,-10"
+    stroke="#6aa64d" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+}
+
+// 木桶（镇上的小道具）
+function barrelDummy(x,y){
+  return `<ellipse cx="${x}" cy="${y+7}" rx="8" ry="3" fill="rgba(28,58,24,.16)"/>`+
+    `<ellipse cx="${x}" cy="${y-8}" rx="7" ry="3" fill="#8a5f3a"/>`+
+    `<path d="M${x-7},${y-8} v14 a7,3 0 0 0 14,0 v-14" fill="#a87c46"/>`+
+    `<ellipse cx="${x}" cy="${y-8}" rx="7" ry="3" fill="#c79a62"/>`+
+    `<path d="M${x-7.4},${y-2} h14.8 M${x-7.4},${y+3} h14.8" stroke="#7a5433" stroke-width="1.2"/>`;
+}
 function buildAll(){
-  const b=$('buildings'), d=$('deco'), fd=$('frontDeco');
-  if(!b) return;
-  b.innerHTML =
-    // 谷仓（左后）
-    isoBuilding({x:112,y:134,a:36,b:18,h:40,wallL:'#c98c5e',wallR:'#dda474',roofL:'#8d5a3a',roofR:'#a86f4b',roofH:26,win:false})+
-    // 主屋（中后，最高）
-    isoBuilding({x:210,y:114,a:46,b:23,h:44,wallL:'#e6c79c',wallR:'#f3ddba',roofL:'#a4553c',roofR:'#c9704f',roofH:30})+
-    // 邻居小木屋（右后）
-    isoBuilding({x:302,y:128,a:32,b:16,h:34,wallL:'#cba980',wallR:'#e0c39c',roofL:'#7d5a44',roofR:'#966f54',roofH:24,win:true})+
-    // 磨坊（右上角，叶片会转）
-    mill(382,134,20,10,46)+
-    // 小棚（主屋前右侧，平顶）
-    isoBuilding({x:312,y:184,a:22,b:11,h:20,wallL:'#d9c39a',wallR:'#e8d5b0',flat:true,roofL:'#8a6b4a',roofR:'#9c7b56',door:true,win:false})+
-    // 水井（左前）
-    well(48,190)+
-    // 草垛（谷仓前，别挡路）
-    haystack(150,182);
-  if(d) d.innerHTML = tree(28,158,18)+tree(414,180,15)+tree(70,286,17)+
-    fence(26,262,5,16,1)+fence(282,290,4,15,-1)+stoneWall(202,266,5)+
-    crate(92,168)+jar(176,180)+scarecrow(60,252)+
-    tuft(140,214)+tuft(210,232)+tuft(264,214)+tuft(330,268)+tuft(120,268)+tuft(252,254)+
-    flower(168,214)+flower(240,206)+flower(300,272)+flower(86,246);
-  if(fd) fd.innerHTML = bush(392,286,11)+lamp(150,302)+bush(96,300,9)+bush(340,196,9);
+  const g=$('ground'), ob=$('objects');
+  if(!g || !ob) return;
+  try{
+    g.innerHTML=groundSVG();
+    OBJ.length=0;
+    addProps();
+    OBJ.sort((a,b)=>a.y-b.y);
+    ob.innerHTML=OBJ.map(o=>o.s).join('');
+  }catch(err){ console.error('buildAll',err); }
+}
+/* ---------- 镜头：拖拽平移 / 缩放 / 定位 ---------- */
+const cam={x:250, y:470, w:400, h:420, minW:300, maxW:760};
+let camAnim=null, dragMoved=0;
+function sceneRect(){ return $('scene').getBoundingClientRect(); }
+function applyCam(){
+  const svg=$('isoScene'); if(!svg) return;
+  svg.setAttribute('viewBox', `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
+  // 视野外的采集点直接隐藏，避免只露出半个标签
+  CONFIG.spots.forEach(sp=>{
+    const el=svg.querySelector(`.spotHot[data-s="${sp.id}"]`); if(!el) return;
+    const inside = sp.pos.x>cam.x-30 && sp.pos.x<cam.x+cam.w+30
+      && sp.pos.y>cam.y+30 && sp.pos.y<cam.y+cam.h-6;
+    el.style.display = inside?'':'none';
+  });
+  updateNPCPositions();
+}
+function clampCam(){
+  cam.x=Math.max(0, Math.min(WORLD.w-cam.w, cam.x));
+  cam.y=Math.max(0, Math.min(WORLD.h-cam.h, cam.y));
+}
+function fitCam(){
+  const r=sceneRect();
+  if(!r.width) return;
+  cam.h=cam.w*r.height/r.width;
+  if(cam.h>WORLD.h) cam.h=WORLD.h;
+  clampCam(); applyCam();
+}
+function panTo(wx,wy,animate){
+  const tx=Math.max(0,Math.min(WORLD.w-cam.w, wx-cam.w/2));
+  const ty=Math.max(0,Math.min(WORLD.h-cam.h, wy-cam.h/2));
+  if(camAnim) cancelAnimationFrame(camAnim);
+  if(!animate){ cam.x=tx; cam.y=ty; applyCam(); return; }
+  const sx=cam.x, sy=cam.y, t0=performance.now(), dur=520;
+  const step=(now)=>{
+    const k=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-k,3);
+    cam.x=sx+(tx-sx)*e; cam.y=sy+(ty-sy)*e;
+    clampCam(); applyCam();
+    if(k<1) camAnim=requestAnimationFrame(step); else camAnim=null;
+  };
+  camAnim=requestAnimationFrame(step);
+}
+function zoomBy(f){
+  const cx=cam.x+cam.w/2, cy=cam.y+cam.h/2;
+  const nw=Math.max(cam.minW, Math.min(cam.maxW, cam.w*f));
+  cam.w=nw; fitCam();
+  cam.x=cx-cam.w/2; cam.y=cy-cam.h/2; clampCam(); applyCam();
+}
+function initCamera(){
+  const sc=$('scene'); if(!sc || sc.dataset.cam) return;
+  sc.dataset.cam='1';
+  let drag=null;
+  sc.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.spotHot') || e.target.closest('.svTop') || e.target.closest('.svBody')) return;
+    drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId};
+    dragMoved=0; sc.classList.add('grabbing');
+    try{ sc.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  sc.addEventListener('pointermove', e=>{
+    if(!drag || e.pointerId!==drag.id) return;
+    const r=sceneRect(); const k=cam.w/r.width;
+    const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
+    dragMoved=Math.max(dragMoved, Math.abs(dx)+Math.abs(dy));
+    cam.x=drag.cx-dx*k; cam.y=drag.cy-dy*k;
+    clampCam(); applyCam();
+    if(dragMoved>6) e.preventDefault();
+  });
+  const end=e=>{
+    if(!drag) return;
+    drag=null; sc.classList.remove('grabbing');
+    // 拖拽后短时间内忽略热点点击
+    if(dragMoved>8){ window.__skipClick=Date.now()+220; }
+  };
+  sc.addEventListener('pointerup', end);
+  sc.addEventListener('pointercancel', end);
+  sc.addEventListener('wheel', e=>{
+    if(!e.ctrlKey) return;
+    e.preventDefault(); zoomBy(e.deltaY>0?1.08:0.93);
+  }, {passive:false});
+  window.addEventListener('resize', ()=>{ fitCam(); });
+  $('zoomIn').onclick=()=>zoomBy(0.86);
+  $('zoomOut').onclick=()=>zoomBy(1.16);
+  document.querySelectorAll('[data-area]').forEach(el=>{
+    el.onclick=()=>{
+      const a=AREAS[el.dataset.area];
+      if(a){ panTo(a.x,a.y,true); toast('前往「'+a.name+'」'); }
+    };
+  });
+}
+const AREAS={
+  village:{x:470,y:772,name:'村子'},
+  town:{x:1090,y:530,name:'镇上'},
+  wild:{x:380,y:330,name:'野外'},
+  bamboo:{x:1290,y:330,name:'竹林'}
+};
+/* ---------- 村民（世界坐标 → 屏幕坐标） ---------- */
+const NPCS=[];
+function initNPCPositions(){
+  if(NPCS.length) return;
+  const seeds=[[470,760,'kid'],[560,720,'grand'],[520,820,'dog']];
+  seeds.forEach((s,i)=>{
+    NPCS.push({x:s[0], y:s[1], tx:s[0]+40, ty:s[1]-30, t:0, kind:s[2]});
+  });
+}
+function updateNPCPositions(){
+  const r=sceneRect(); if(!r.width) return;
+  const k=r.width/cam.w;
+  ['npc1','npc2','npc3'].forEach((id,i)=>{
+    const el=$(id), n=NPCS[i]; if(!el) return;
+    if(!n){ el.style.display='none'; return; }
+    const sx=(n.x-cam.x)*k, sy=(n.y-cam.y)*k;
+    const vis = sx>-40 && sx<r.width+40 && sy>-40 && sy<r.height+40;
+    el.style.display=vis?'block':'none';
+    el.style.left=sx+'px'; el.style.top=sy+'px';
+    el.style.transformOrigin='left top';
+    el.style.transform='scale('+(k/0.86).toFixed(3)+')';
+  });
+}
+function stepNPCs(){
+  initNPCPositions();
+  NPCS.forEach(n=>{
+    n.t-=1;
+    if(n.t<=0){
+      n.tx=Math.max(150,Math.min(1380,n.x+rr(-80,80)));
+      n.ty=Math.max(200,Math.min(860,n.y+rr(-60,60)));
+      n.t=60+Math.round(rr(0,90));
+    }
+    n.x+=(n.tx-n.x)*0.02; n.y+=(n.ty-n.y)*0.02;
+  });
+  updateNPCPositions();
 }
 /* ---------- 日月轨迹：白天一条弧、夜晚一条弧，各自东升西落 ---------- */
 const SUN_PREV={x:null}, TL_PREV={x:null};
@@ -1048,10 +1815,10 @@ function renderScene(){
   $('sky').style.background=`linear-gradient(180deg,${col.sky},${col.sky2})`;
   // 夜晚压暗场景
   let dark=0;
-  if(hour<5||hour>=21) dark=.5;
-  else if(hour<6.5) dark=.5-(hour-5)/1.5*.5;
+  if(hour<5||hour>=21) dark=.62;
+  else if(hour<6.5) dark=.62-(hour-5)/1.5*.62;
   else if(hour<8) dark=.28-(hour-6.5)/1.5*.28;
-  else if(hour>=18.5&&hour<21) dark=(hour-18.5)/2.5*.5;
+  else if(hour>=18.5&&hour<21) dark=(hour-18.5)/2.5*.62;
   $('nightMask').style.opacity=dark;
 
   // 太阳/月亮沿弧线：东升西落
@@ -1092,18 +1859,22 @@ function renderHotspots(){
     g.innerHTML=CONFIG.spots.map(sp=>{
       const lk=spotLocked(sp);
       return `<g class="spotHot ${lk?'locked':''}" data-s="${sp.id}" transform="translate(${sp.pos.x},${sp.pos.y})">
-        <circle class="hit" r="46"/>
-        <circle class="ringPulse" r="20"/>
-        <circle class="ring" r="18"/>
-        <text y="1">${lk?'🔒':sp.emoji}</text>
-        <rect class="capBG" x="-30" y="21" width="60" height="17" rx="8.5"/>
-        <text class="cap" y="31">${sp.name}</text>
+        <circle class="hit" r="44"/>
+        <circle class="ringPulse" r="24"/>
+        <circle class="halo" r="31"/>
+        <circle class="ring" r="21"/>
+        <text class="ico" y="1">${lk?'🔒':sp.emoji}</text>
+        <g class="capWrap" transform="translate(0,35)">
+          <rect x="-34" y="-10.5" width="68" height="21" rx="10.5"/>
+          <text y="0">${sp.name}</text>
+        </g>
       </g>`;
     }).join('');
   }catch(err){ console.error('renderHotspots',err); }
 }
 // 全局事件委托（捕获阶段）：热点被重绘、或有元素抢事件时，点击依然能命中
 document.addEventListener('click', e=>{
+  if(window.__skipClick && Date.now()<window.__skipClick) return; // 拖拽地图后不误触
   const t=e.target;
   if(!t || typeof t.closest!=='function') return;
   const node=t.closest('.spotHot');
@@ -1111,16 +1882,32 @@ document.addEventListener('click', e=>{
 }, true);
 // 采集点特写场景
 let currentSpot=null;
+const SPOT_BUGS={
+  caiyuan:['🦋','🐝','🐞','🦋'],
+  daotian:['🦋','🦗','🐝','🦋'],
+  laoqiang:['🐞','🐛','🐌','🦗'],
+  chitang:['🦗','🐟','💧','🦋'],
+  guanmu:['🦋','🐞','🐛','✨']
+};
 function openSpot(id){
   const sp=CONFIG.spots.find(x=>x.id===id); if(!sp) return;
   if(spotLocked(sp)){ toast('去集市花 '+sp.cost+' 金币解锁'); switchTab('market'); return; }
   currentSpot=sp;
-  $('spotView').style.background=sp.bg;
-  $('svSky').style.background=sp.bg;
-  $('svDeco').textContent=sp.deco;
+  const art=$('svArt');
+  art.style.backgroundImage=`url('${sp.art}')`;
+  art.style.backgroundPosition = (sp.id==='chitang'?'center 58%':'center 42%');
   $('svTitle').textContent=sp.emoji+' '+sp.name;
-  $('svWeather').textContent=weatherById(S.weather).emoji+' '+weatherById(S.weather).name+' 出品';
+  $('svWeather').textContent=weatherById(S.weather).emoji+' '+weatherById(S.weather).name;
   $('svNote').textContent=sp.desc+' · '+spotBoost();
+  // 场景里飞的小虫，让画面活起来
+  const pool=SPOT_BUGS[sp.id]||['🦋'];
+  let bh='';
+  for(let i=0;i<7;i++){
+    bh+=`<span class="bg" style="left:${8+rnd(78)}%;top:${18+rnd(52)}%;
+      font-size:${16+rnd(14)}px;animation-duration:${7+rnd(7)}s;animation-delay:-${rnd(60)/10}s">
+      ${pool[rnd(pool.length)]||'🦋'}</span>`;
+  }
+  $('svBugs').innerHTML=bh;
   $('spotView').classList.add('show');
 }
 function closeSpot(){ $('spotView').classList.remove('show'); currentSpot=null; }

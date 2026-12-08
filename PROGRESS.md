@@ -88,7 +88,17 @@
 - 路灯夜里亮起（`.scene.isNight .lampHalo`）
 - 测试：`test-interactions.js` 扩到 30 项断言全过
 - 开发小工具：`tools/make-shots.js`（生成带指定时间/天气的临时页，配 `msedge --headless --screenshot` 做视觉回归）
-- **Bug 修复**：特写关闭时 `currentSpot` 被清空导致采集报错
+### v0.7（2026-12-08）开放世界大地图 + 子场景 AI 美术
+- **热点点击真根因**：`.spotHot:active{transform:scale(.94)}` 会覆盖 `<g>` 上的 `transform="translate(x,y)"`，按下瞬间热点跳回 (0,0)，mouseup 落在别处 → click 根本不触发。删掉该行即修复。**教训：SVG 元素上不要用 CSS transform 覆盖定位属性**
+- **大地图**：世界 1520×1010，镜头 `cam{w,h,x,y}` + `viewBox` 平移，指针拖拽（Pointer Events + 边界钳制 + 拖拽后 220ms 内屏蔽点击），滚轮/按钮缩放，区域快捷跳转（村子/镇上/野外/竹林）
+- **地图分区**：西南村子（8 栋房＋谷仓＋水井＋菜畦＋狗窝＋晾衣杆）、北面森林带、西侧林缘、东面镇子（客栈/商铺/钟楼/摊位/灯笼/广场砖纹）、东北竹林小庙、中部麦田＋风车磨坊＋稻田、西北池塘＋小溪＋木桥＋营地
+- **建筑系统**：`isoBuilding()` 支持瓦纹、墙基、门框、窗棂、烟囱（底部扎进屋面，不再悬空）、遮阳棚、墙面招牌、屋脊装饰；新增 `shop/barn/tower/mill/stall/cart/signpost/bamboo/pine/reeds/flowerBed` 等 20+ 积木函数
+- **子场景美术**：AI 生成 5 张场景插画（`assets/spots/*.jpg`，已裁掉水印并压到 ~200KB），特写场景改为图片背景 + 缓慢推镜 + 飞虫氛围层
+- **纵深排序**：所有立体物件带 `y`，`OBJ.sort((a,b)=>a.y-b.y)` 后统一绘制，避免穿模
+- **夜间**：压暗到 0.62，窗户透暖光，灯笼光晕放大
+- **性能/观感**：视野外的采集点自动隐藏（不再露出半个标签）
+- 开发小工具：`tools/shots.js`（多区域+子场景+夜景截图）、`tools/overview.js`（全图俯瞰）、`tools/realclick-test.js`（puppeteer 真实鼠标点击+拖拽）、`tools/process-spots.js`（批量裁水印压缩）
+- 测试：jsdom 31 项断言全过；puppeteer 真实鼠标 5 个热点全开、拖拽生效且不误触
 
 ---
 
@@ -96,12 +106,12 @@
 
 | 项 | 状态 |
 |---|---|
-| 原型文件 | `index.html`（约 76KB，单文件自包含） |
+| 原型文件 | `index.html`（约 120KB，单文件；子场景图在 `assets/spots/`） |
 | 存档 key | `yangchongji_save_v4`（改存档结构时需升级，用户需点"重置"） |
 | 图鉴条目 | 36 个（9 地域型 + 6 独占 + 21 共享） |
-| 测试 | 每轮 jsdom 全链路验证，零 JS 错误 |
-| Git | 本地 6 个提交（v0.1~v0.5 + 1 次清理），**待推送到 GitHub** |
-| GitHub 仓库 | `wengjiaxing/yangchongji`（private，待用户手动创建） |
+| 测试 | jsdom 全链路（31 项断言）+ puppeteer 真实鼠标点击/拖拽，零 JS 错误 |
+| Git | 已推送 GitHub（分支 master），每轮收工自动 commit + push |
+| GitHub 仓库 | `wengjiaxing/-yangchongji`（private，注意仓库名前面有一个横杠） |
 | 预览方式 | 双击 index.html，或本地 `python -m http.server 8770` |
 
 ### 待办（用户侧，与开发并行）
