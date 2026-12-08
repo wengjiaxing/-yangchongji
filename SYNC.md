@@ -17,17 +17,15 @@
 
 ---
 
-## 二、首次设置（只需做一次，约 1 分钟）
+## 二、仓库信息（已设置完成 ✅ 2026-12-08）
 
-目前 GitHub 账号 `wengjiaxing` 是空的，需要一个仓库来装项目。**AI 的 GitHub 连接器没有"建仓库"权限，所以这一步需要你手动做**：
+- **账号**：`wengjiaxing`
+- **仓库名**：`-yangchongji` —— 注意**前面有一个横杠 `-`**，不是 `yangchongji`
+- **地址**：https://github.com/wengjiaxing/-yangchongji
+- **可见性**：Private（私人仓库，只有自己能看；游戏创意阶段不公开）
+- **状态**：已首次推送，全部 8 个文件在 `master` 分支
 
-1. 打开 https://github.com/new （登录 `wengjiaxing`）
-2. Repository name 填：`yangchongji`
-3. 选 **Private**（游戏项目，先不公开）
-4. **不要**勾选 "Add a README file" / "Add .gitignore" / "Choose a license"（保持空仓库）
-5. 点 **Create repository**
-
-建好后回来跟我说一声"仓库建好了"，我会立刻把全部文件（原型 + 策划案 + 进度文档 + 素材方案）推送上去。
+> ⚠️ **踩坑记录**：原计划叫 `yangchongji`，实际建成了 `-yangchongji`（多了前导横杠）。就是这一个字符导致认证成功后仍然报 `Repository not found`，排查了三轮才发现。**以后所有仓库地址都用带横杠的版本。**
 
 ---
 
@@ -44,8 +42,8 @@
 
 ### 命令备查（如果想自己操作）
 ```bash
-# 首次在家clone
-git clone https://github.com/wengjiaxing/yangchongji.git
+# 首次在家clone（注意仓库名前有横杠）
+git clone https://github.com/wengjiaxing/-yangchongji.git
 
 # 每次开工拉取
 git pull
@@ -58,10 +56,14 @@ git push
 
 ---
 
-## 四、为什么本机 git push 走不通
+## 四、本机 git 的注意事项（2026-12-08 更新）
 
-这台公司电脑的网络代理拦截了 GitHub 的 HTTPS（SSL 握手失败 / 502），所以命令行 `git push` 在这里用不了。
-**但 AI 的 GitHub 连接器走的是另一条通道，可以正常读写仓库**——所以日常同步由我通过连接器完成，不依赖本机网络。
+- **网络已恢复**：之前公司代理拦截 GitHub HTTPS 的问题这次没再出现，本机 `git push` 已成功。
+- **Git 不在 PATH**：cmd 里直接输 `git` 会报"不是内部或外部命令"。两种解法：
+  1. 用完整路径：`"E:\Program Files\WorkBuddy\versions\5.12.3\resources\vendor\PortableGit\mingw64\bin\git.exe" push`
+  2. 或把 `E:\Program Files\WorkBuddy\versions\5.12.3\resources\vendor\PortableGit\mingw64\bin` 加到系统环境变量 `PATH`（一次性，以后直接输 `git`）
+- **登录凭据已缓存**：首次用 Git Credential Manager 在浏览器登录过一次，Windows 会记住，以后 push 不再弹窗。
+- **AI 的 GitHub 连接器读不到这个私人仓库**：连接器能看到账号但打不开 `-yangchongji`（404），所以**日常同步走本机 git 命令行**，这是目前可靠的方式。
 
 ---
 
