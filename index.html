@@ -13,11 +13,14 @@
     --line:#e3ece1; --shadow:0 6px 20px rgba(60,100,70,.10);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--bg);color:var(--ink);
+  /* 微信小游戏：整个游戏固定在一屏内，不允许页面级滚动 */
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{margin:0 auto;background:var(--bg);color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-    max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:76px}
+    max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:0}
   button{font-family:inherit;cursor:pointer;border:none;outline:none}
   .hidden{display:none !important}
+  #mainScreen{flex:1;min-height:0;display:flex;flex-direction:column}
 
   /* ---------- 顶栏 ---------- */
   .top{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,#6ab07d,#4d9262);
@@ -27,10 +30,13 @@
   .top .spacer{flex:1}
   .top .stat{display:flex;align-items:center;gap:3px;font-size:13px;font-weight:700}
   .top .reset{background:rgba(255,255,255,.18);color:#fff;font-size:11px;padding:5px 8px;border-radius:8px}
-  .wrap{padding:14px}
+  .wrap{flex:1;min-height:0;padding:10px 10px 0;display:flex;flex-direction:column}
+  .wrap>section{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;padding-bottom:12px}
+  #tab-collect{position:relative;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 
   /* ---------- 地点选择 ---------- */
-  #regionScreen{min-height:100vh;background:linear-gradient(180deg,#eaf5e6,#f7fbf5);
+  #regionScreen{height:100vh;height:100dvh;overflow-y:auto;background:linear-gradient(180deg,#eaf5e6,#f7fbf5);
     display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
   #regionScreen h1{font-size:30px;margin:0 0 6px;color:var(--green-d)}
   #regionScreen .sub{color:var(--sub);font-size:14px;margin-bottom:26px;text-align:center;line-height:1.6}
@@ -61,7 +67,7 @@
   .btn:disabled{opacity:1;cursor:not-allowed}
 
   /* ---------- 2.5D 场景 ---------- */
-  .scene{height:min(66vh,540px);min-height:390px;border-radius:16px;position:relative;overflow:hidden;margin-bottom:10px;
+  .scene{height:auto;flex:1;min-height:0;border-radius:16px;position:relative;overflow:hidden;margin-bottom:8px;
     box-shadow:var(--shadow);background:#8fd0f5;cursor:grab;touch-action:none;
     -webkit-user-select:none;user-select:none}
   .scene.grabbing{cursor:grabbing}
@@ -177,13 +183,13 @@
   .scene.isNight .lampHalo{opacity:1}
 
   /* ---------- 时间进度条 ---------- */
-  .timeline{background:#fff;border-radius:14px;padding:11px 14px 9px;box-shadow:var(--shadow);margin-bottom:14px}
-  .tl-head{display:flex;align-items:center;font-size:11px;font-weight:800;margin-bottom:8px}
+  .timeline{background:#fff;border-radius:14px;padding:8px 12px 6px;box-shadow:var(--shadow);margin-bottom:0;flex:0 0 auto}
+  .tl-head{display:flex;align-items:center;font-size:11px;font-weight:800;margin-bottom:5px}
   .tl-head .spacer{flex:1}
   .tl-head .t{color:var(--sub);font-weight:700}
-  .tl-track{position:relative;height:40px;margin:0 6px}
-  .tl-rail{position:absolute;top:26px;left:0;right:0;height:5px;background:linear-gradient(90deg,#2a3358,#e0a060 25%,#ffe08a 50%,#e0a060 75%,#2a3358);border-radius:5px}
-  .tl-nodes{position:absolute;top:24px;left:0;right:0;height:9px}
+  .tl-track{position:relative;height:32px;margin:0 6px}
+  .tl-rail{position:absolute;top:21px;left:0;right:0;height:5px;background:linear-gradient(90deg,#2a3358,#e0a060 25%,#ffe08a 50%,#e0a060 75%,#2a3358);border-radius:5px}
+  .tl-nodes{position:absolute;top:19px;left:0;right:0;height:9px}
   .tl-nodes i{position:absolute;width:2px;height:9px;background:rgba(255,255,255,.85);border-radius:2px;top:0}
   .tl-sun{position:absolute;font-size:20px;transform:translate(-50%,-50%);transition:left .8s linear,top .8s linear;z-index:3;
     filter:drop-shadow(0 0 5px rgba(255,210,100,.9))}
@@ -335,8 +341,21 @@
   .rankRow .sc{font-weight:800;color:var(--green-d)}
 
   /* ---------- 底部导航 ---------- */
-  .tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+  .tabs{position:relative;left:auto;bottom:auto;transform:none;width:100%;flex:0 0 auto;
     background:#fff;display:flex;border-top:1px solid var(--line);z-index:30;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+
+  /* 采集页的笔记抽屉：默认收起，让地图占满一屏 */
+  .drawerBtn{background:rgba(90,158,111,.12);color:var(--green-d);border-radius:12px;
+    padding:2px 8px;font-size:10px;font-weight:800;margin-right:8px}
+  .drawer{position:absolute;left:0;right:0;bottom:0;max-height:76%;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;z-index:16;background:var(--bg);padding:10px;
+    border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(18,40,24,.28);
+    transform:translateY(105%);transition:transform .28s ease;pointer-events:none}
+  .drawer.open{transform:translateY(0);pointer-events:auto}
+  .drawerHead{display:flex;align-items:center;font-size:12px;font-weight:800;color:var(--green-d);
+    padding:2px 4px 8px}
+  .drawerHead .spacer{flex:1}
+  .drawerHead .x{font-size:16px;padding:0 8px;color:var(--sub)}
   .tab{flex:1;text-align:center;padding:9px 0 11px;color:var(--sub);font-size:10px;position:relative;transition:.15s}
   .tab .ic{font-size:20px;display:block;line-height:1.2}
   .tab.on{color:var(--green-d);font-weight:800}
@@ -480,7 +499,9 @@
       </div>
 
       <div class="timeline">
-        <div class="tl-head"><span>🌅 一日时辰 · 太阳东升西落</span><span class="spacer"></span><span class="t" id="tlClock">08:00</span></div>
+        <div class="tl-head"><span>🌅 一日时辰</span><span class="spacer"></span>
+          <button class="drawerBtn" id="drawerBtn">📋 笔记</button>
+          <span class="t" id="tlClock">08:00</span></div>
         <div class="tl-track" id="tlTrack">
           <div class="tl-rail"></div>
           <div class="tl-nodes" id="tlNodes"></div>
@@ -489,14 +510,18 @@
         <div class="tl-labels"><span>0时</span><span>6时</span><span>12时</span><span>18时</span><span>24时</span></div>
       </div>
 
-      <div class="card">
-        <h2>🌿 快捷采集 <span class="tag" id="weatherTip"></span></h2>
-        <div class="muted" style="margin-bottom:6px">也可以直接点上面场景里的图标进入采集点。</div>
-        <div class="spotJump" id="spotJump"></div>
-      </div>
-      <div class="card">
-        <h2>📖 采集笔记</h2>
-        <div class="muted" id="collectNote"></div>
+      <!-- 采集笔记收进抽屉：默认不占屏，点时间轴上的「📋 笔记」展开 -->
+      <div class="drawer" id="collectDrawer">
+        <div class="drawerHead">📋 快捷采集 / 采集笔记<span class="spacer"></span><span class="x" id="drawerClose">✕</span></div>
+        <div class="card" style="margin-bottom:10px">
+          <h2>🌿 快捷采集 <span class="tag" id="weatherTip"></span></h2>
+          <div class="muted" style="margin-bottom:6px">也可以直接点上面场景里的图标进入采集点。</div>
+          <div class="spotJump" id="spotJump"></div>
+        </div>
+        <div class="card">
+          <h2>📖 采集笔记</h2>
+          <div class="muted" id="collectNote"></div>
+        </div>
       </div>
     </section>
 
@@ -2012,6 +2037,9 @@ function doReveal(){
   const isNew=!S.codex[target.id];
   S.codex[target.id]={ score:scoreOf(target), at:Date.now(), self:true };
   lastRevealedId=target.id;
+  // 只在「这一次」首次发现时记录，重播判断不能依赖 newIds：
+  // newIds 是图鉴角标，玩家不点掉就会一直留着，导致同一种虫反复播获得特效。
+  lastRevealedWasNew=isNew;
   if(isNew) markNew(target.id);
   S.pending=null; save();
   $('raiseDot').classList.add('hidden');
@@ -2339,18 +2367,29 @@ function refreshAll(){
 }
 document.querySelectorAll('.tab').forEach(el=>el.onclick=()=>switchTab(el.dataset.t));
 let lastRevealedId=null;
+let lastRevealedWasNew=false; // 本次破茧是否为首次发现（不看 newIds，避免已拥有的虫重复播特效）
 $('revealOk').onclick=()=>{
   $('revealMask').classList.remove('show');
   const sp=spById(lastRevealedId);
-  const isNew=sp && S.newIds && S.newIds.includes(sp.id);
-  if(isNew){
+  if(lastRevealedWasNew && sp){
     codexFocusId=sp.id;
-    showAcquireFx(sp); // 全屏品质光效，5 秒或点击关闭
-  } else switchTab('codex');
+    showAcquireFx(sp); // 仅首次获得：全屏品质光效，5 秒或点击关闭
+  } else {
+    // 已获得过的虫：不播光效、不做新角标定位，直接回图鉴
+    codexFocusId=null;
+    switchTab('codex');
+  }
+  lastRevealedWasNew=false;
 };
 // 点击光效任意处 → 关闭并跳到图鉴定位
 $('acquireFx').onclick=()=>hideAcquireFx(true);
 $('revealBtn').onclick=doReveal;
+// 单屏布局：笔记抽屉
+$('drawerBtn').onclick=()=>$('collectDrawer').classList.toggle('open');
+$('drawerClose').onclick=()=>$('collectDrawer').classList.remove('open');
+$('scene').addEventListener('pointerdown',()=>$('collectDrawer').classList.remove('open'),true);
+// 屏幕尺寸变化（横竖屏 / 小游戏窗口）后重算相机视野
+window.addEventListener('resize',()=>{ if(window.fitCam) window.fitCam(); });
 $('svBack').onclick=closeSpot;
 $('svGo').onclick=()=>{ const sp=currentSpot; if(sp){ closeSpot(); collect(sp); } };
 $('pickCancel').onclick=()=>{ $('pickMask').classList.remove('show'); pickSlot=-1; };
