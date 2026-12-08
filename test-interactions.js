@@ -69,5 +69,29 @@ const qc = JSON.parse(palette);
 ok(qc['1'] === '#d8dde2' && qc['2'] === '#4a90ff' && qc['3'] === '#a855f7' && qc['4'] === '#ff8a2b',
    '品质配色表 1白/2蓝/3紫/4橙 正确');
 
+// 8) 旧存档兼容：缺 newIds / unlocked 等字段时，渲染不能中断
+//    （这正是"场景里点地点没反应"的根因：渲染抛错 → 热点没生成）
+const legacy = new JSDOM(html, {
+  url: 'http://localhost/',
+  runScripts: 'dangerously',
+  pretendToBeVisual: true,
+  beforeParse(window) {
+    window.confirm = () => false;
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    window.localStorage.setItem('yangchongji_save_v4', JSON.stringify({
+      region: 'shui', coin: 88, codex: {}, weather: 'sun', timeBase: Date.now(), weatherEnd: 0
+      // 故意不提供 newIds / unlocked / farm / slots
+    }));
+  }
+});
+const lw = legacy.window, ld = lw.document;
+ok(!ld.getElementById('mainScreen').classList.contains('hidden'), '旧存档（缺字段）仍能正常进入主界面');
+ok(ld.getElementById('spotHotspots').children.length === 5, '旧存档下 5 个场景热点照常生成');
+const lring = ld.querySelector('.spotHot[data-s="caiyuan"] .ring');
+if (lring) lring.dispatchEvent(new lw.MouseEvent('click', { bubbles: true }));
+ok(ld.getElementById('spotView').classList.contains('show'), '旧存档下点击菜园仍能打开特写');
+lw.close();
+
 console.log('\n运行期错误数:', errors.length);
 if (errors.length) { errors.forEach(e => console.log('  ⚠️', e)); process.exitCode = 1; }
+dom.window.close();

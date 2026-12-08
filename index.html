@@ -75,6 +75,8 @@
   @keyframes hotPulse{0%{r:20;opacity:.8}100%{r:34;opacity:0}}
   .spotHot text{font-size:19px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .spotHot .cap{font-size:9px;font-weight:800;fill:#6b4a00;text-anchor:middle;pointer-events:none}
+  .spotHot .capBG{fill:rgba(255,255,255,.9);stroke:rgba(0,0,0,.06);stroke-width:1}
+  .spotHot.locked .capBG{fill:rgba(255,255,255,.82)}
   .spotHot.locked .ring{fill:#e6e9e3;stroke:#aab5a6}
   /* 快捷跳转条（缩小版） */
   .spotJump{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -686,13 +688,40 @@ function fresh(){
     unlocked:{chitang:false, guanmu:false}, pending:null,
     timeBase:Date.now(), weather:'sun', weatherEnd:0 };
 }
-function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; } }
+// 读档：解析后一律用默认值补齐，旧版本存档（缺 newIds/unlocked 等字段）不会再让渲染崩掉
+function load(){
+  let raw=null;
+  try{ raw=JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; }
+  if(!raw || typeof raw!=='object') return null;
+  return normalizeSave(raw);
+}
+function normalizeSave(raw){
+  const d=fresh();
+  const s=Object.assign({}, d, raw);
+  s.region   = CONFIG.regions.some(r=>r.id===raw.region) ? raw.region : null;
+  s.coin     = (typeof raw.coin==='number' && isFinite(raw.coin)) ? raw.coin : d.coin;
+  s.codex    = (raw.codex && typeof raw.codex==='object') ? raw.codex : {};
+  s.newIds   = Array.isArray(raw.newIds) ? raw.newIds.filter(x=>typeof x==='string') : [];
+  s.unlocked = Object.assign({chitang:false,guanmu:false}, (raw.unlocked && typeof raw.unlocked==='object')?raw.unlocked:{});
+  s.farm     = Array.isArray(raw.farm) ? raw.farm : [];
+  s.slots    = (raw.slots>=1 && raw.slots<=8) ? raw.slots : 2;
+  s.pending  = raw.pending || null;
+  s.timeBase = raw.timeBase || Date.now();
+  s.weather  = CONFIG.weathers.some(w=>w.id===raw.weather) ? raw.weather : 'sun';
+  s.weatherEnd = raw.weatherEnd || 0;
+  return s;
+}
 function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
 const rnd = n => Math.floor(Math.random()*n);
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show');
+function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.classList.add('show');
   clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1900); }
+// 出错时给个可见提示，避免"点了没反应"却查不到原因
+window.addEventListener('error', ev=>{
+  const m=(ev && ev.message) ? ev.message : '未知错误';
+  try{ toast('⚠️ 脚本出错：'+m); }catch(_){}
+});
 function scoreOf(sp){ return sp.rarity*20 + (sp.kind==='rare'?15:sp.kind==='exclusive'?8:0); }
 const isLocal = s => s.region===S.region || s.region==='all';
 // 本地能采到的虫 = 本地地域型 + 本地独占 + 21 种全地点共享
@@ -848,26 +877,31 @@ function renderScene(){
 /* =======================================================================
    采集
    ======================================================================= */
-function spotLocked(sp){ return sp.cost>0 && !S.unlocked[sp.id]; }
+function spotLocked(sp){ return sp.cost>0 && !(S.unlocked||{})[sp.id]; }
 // 场景内可点击热点
 function renderHotspots(){
   const g=$('spotHotspots'); if(!g) return;
-  g.innerHTML=CONFIG.spots.map(sp=>{
-    const lk=spotLocked(sp);
-    return `<g class="spotHot ${lk?'locked':''}" data-s="${sp.id}" transform="translate(${sp.pos.x},${sp.pos.y})">
-      <circle class="hit" r="34"/>
-      <circle class="ringPulse" r="20"/>
-      <circle class="ring" r="18"/>
-      <text y="1">${lk?'🔒':sp.emoji}</text>
-      <text class="cap" y="31">${sp.name}</text>
-    </g>`;
-  }).join('');
-  // 事件委托：绑定在容器上，点热区内任意位置都能命中，且不受重绘影响
-  g.onclick=(e)=>{
-    const node=e.target.closest('.spotHot');
-    if(node) openSpot(node.getAttribute('data-s'));
-  };
+  try{
+    g.innerHTML=CONFIG.spots.map(sp=>{
+      const lk=spotLocked(sp);
+      return `<g class="spotHot ${lk?'locked':''}" data-s="${sp.id}" transform="translate(${sp.pos.x},${sp.pos.y})">
+        <circle class="hit" r="46"/>
+        <circle class="ringPulse" r="20"/>
+        <circle class="ring" r="18"/>
+        <text y="1">${lk?'🔒':sp.emoji}</text>
+        <rect class="capBG" x="-27" y="22" width="54" height="16" rx="8"/>
+        <text class="cap" y="31">${sp.name}</text>
+      </g>`;
+    }).join('');
+  }catch(err){ console.error('renderHotspots',err); }
 }
+// 全局事件委托（捕获阶段）：热点被重绘、或有元素抢事件时，点击依然能命中
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(!t || typeof t.closest!=='function') return;
+  const node=t.closest('.spotHot');
+  if(node && node.getAttribute('data-s')) openSpot(node.getAttribute('data-s'));
+}, true);
 // 采集点特写场景
 let currentSpot=null;
 function openSpot(id){
