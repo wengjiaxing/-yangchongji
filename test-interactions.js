@@ -69,6 +69,40 @@ const qc = JSON.parse(palette);
 ok(qc['1'] === '#d8dde2' && qc['2'] === '#4a90ff' && qc['3'] === '#a855f7' && qc['4'] === '#ff8a2b',
    '品质配色表 1白/2蓝/3紫/4橙 正确');
 
+// 8) 日月轨迹：夜晚跨零点不能瞬移，且月亮比太阳低
+const p2359 = JSON.parse(run("JSON.stringify(skyPos(23.99))"));
+const p0001 = JSON.parse(run("JSON.stringify(skyPos(0.01))"));
+const pNoon = JSON.parse(run("JSON.stringify(skyPos(12))"));
+const pEve  = JSON.parse(run("JSON.stringify(skyPos(18.1))"));
+const pDawn = JSON.parse(run("JSON.stringify(skyPos(5.9))"));
+ok(Math.abs(p2359.x - p0001.x) < 1, '23:59 与 00:01 月亮位置连续（不再瞬移）');
+ok(pNoon.sun === true && Math.abs(pNoon.x - 50) < 1, '正午太阳在天空正中');
+ok(pEve.sun === false && pEve.x < 5, '18 点后月亮从东侧（左）升起');
+ok(pDawn.sun === false && pDawn.x > 95, '天亮前月亮落到西侧（右）');
+ok(pNoon.y < pEve.y, '月亮弧线比太阳低（不会升到正中天）');
+
+// 9) 场景：建筑数量、雨滴
+const polys = d.querySelectorAll('#buildings polygon,#buildings rect,#buildings circle,#buildings path').length;
+ok(polys > 40, '场景建筑由多个图元组成（当前 ' + polys + ' 个图元）');
+ok(d.querySelectorAll('#buildings *').length > 0 && d.getElementById('deco').children.length > 0, '建筑层与装饰层都有内容');
+ok(d.querySelectorAll('#rainFx i').length >= 60, '雨滴是一颗颗元素（' + d.querySelectorAll('#rainFx i').length + ' 颗）');
+
+// 10) 集市升级结算：成熟的一批自动卖掉 + 重新计时
+run("S.coin=1000; S.farm[0]={id:'yudai',level:1,at:Date.now()-99999}; renderMarket();");
+d.querySelector('[data-up="0"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+const after1 = JSON.parse(run("JSON.stringify({coin:S.coin,lv:S.farm[0].level,at:S.farm[0].at})"));
+// 升级花 20；Lv1 容量 2 只 × 稀有度3 单价 60 = 120
+ok(after1.lv === 2, '升级后坑位等级 +1');
+ok(after1.coin === 1000 - 20 + 120, '成熟的一批自动卖掉（1000-20+120=' + after1.coin + '）');
+ok(Date.now() - after1.at < 3000, '升级后重新开始计时');
+
+// 11) 升级时没长完的一批直接清零、不给钱
+run("S.coin=1000; S.farm[0]={id:'yudai',level:2,at:Date.now()}; renderMarket();");
+d.querySelector('[data-up="0"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+const after2 = JSON.parse(run("JSON.stringify({coin:S.coin,lv:S.farm[0].level,at:S.farm[0].at})"));
+ok(after2.lv === 3 && after2.coin === 1000 - 40, '没长完的升级只扣升级费（1000-40=' + after2.coin + '）');
+ok(Date.now() - after2.at < 3000, '没长完的也重新计时（进度清零）');
+
 // 8) 旧存档兼容：缺 newIds / unlocked 等字段时，渲染不能中断
 //    （这正是"场景里点地点没反应"的根因：渲染抛错 → 热点没生成）
 const legacy = new JSDOM(html, {
