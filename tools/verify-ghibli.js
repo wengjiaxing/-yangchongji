@@ -80,6 +80,30 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
     await p.close();
   }
 
+  // 1c. 子场景插画 + 建筑变体
+  {
+    const {p,errs} = await open('?ghibli=1');
+    await new Promise(r=>setTimeout(r,700));
+    const s = await p.evaluate(() => {
+      const sc=window.__scene3d;
+      // 建筑贴图种类（4 变体应有 >1 种不同 image src/width 组合）
+      const hs=(sc&&sc.billboards||[]).filter(m=>m.userData&&m.userData.ghHouse&&m.material.map&&m.material.map.image);
+      const texIds={};
+      hs.forEach(m=>{const im=m.material.map.image;const key=im.width+'x'+im.height;texIds[key]=(texIds[key]||0)+1;});
+      // 打开一个子场景，读背景图路径
+      const sp=CONFIG.spots[0];
+      openSpot(sp.id);
+      const bg=getComputedStyle(document.getElementById('svArt')).backgroundImage;
+      closeSpot();
+      return { texKinds:Object.keys(texIds).length, texIds, spotArt:sp.art, bg };
+    });
+    log('子场景: 插画指向吉卜力目录', s.spotArt.includes('ghibli/spots'), s.spotArt);
+    log('子场景: 背景图已应用', s.bg.includes('ghibli/spots'), s.bg.slice(0,90));
+    log('建筑: 出现多种变体', s.texKinds>=2, JSON.stringify(s.texIds));
+    log('建筑/场景: 0 运行错误', errs.length===0, errs.join('|'));
+    await p.close();
+  }
+
   // 2. 默认版：角色未替换、仍是像素版
   {
     const {p,errs}=await open('');
@@ -88,6 +112,8 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
       return { heroGh:!!(sc&&sc.hero&&sc.hero.userData.ghibli) };
     });
     log('默认版: 角色未被替换', s.heroGh===false);
+    const d = await p.evaluate(() => ({ spotArt: CONFIG.spots[0].art }));
+    log('默认版: 子场景仍是原插画', d.spotArt.includes('assets/spots/') && !d.spotArt.includes('ghibli'), d.spotArt);
     log('默认版: 0 运行错误', errs.length===0, errs.join('|'));
     await p.close();
   }

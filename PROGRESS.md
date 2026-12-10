@@ -271,6 +271,12 @@
 
 ---
 
+### v1.14（2026-12-10）吉卜力子场景插画 + 建筑变体（用户："继续，把子场景插画和建筑变体也补上"）
+1. **子场景插画**：AI 生成 5 张吉卜力水彩风场景（菜园/稻田/老墙根/池塘/灌木丛），按原版构图、1100x655。`tools/process-ghibli-spots.js` 裁底部 12% 去"AI生成"水印后缩放，输出到 `assets/ghibli/spots/`。index.html 在 CONFIG 定义后加 `?ghibli=1` 改写 `sp.art` 目录（默认版路径不动），openSpot 自动用水彩图。
+2. **建筑变体**：AI 生成 3 种不同造型水彩小屋（石墙圆门/茅草屋/黄墙瓦顶），原 house.png 为第 4 种。变体底色是米黄（非白），`tools/process-ghibli-houses.js` 改用"四角取样背景色 + 颜色距离泛洪 + 最大连通域 + 边缘带清近白水印"，统一 300px 高脚底对齐，输出 `assets/ghibli/houses/house1~3.png`。scene3d.js 给 HOUSES 记录 houseType(0/1/2)、教堂 type3，加载变体后按 type 分配贴图，未加载完回退 house。
+3. **验证**：verify-ghibli.js 新增子场景路径/背景应用/建筑多变体用例——建筑出现 4 种尺寸贴图(512x511×8 + 307x300×6 + 301x300×5 + 246x300×1)、子场景路径切换、默认版零污染、全 0 错误；九套回归全绿。截图 `.shots/ghibli-full-spot.png`(菜园)、`.shots/ghibli-houses.png`(村子的4种建筑)。
+4. **状态**：吉卜力样板三块（角色真背面/侧面 v1.13 + 子场景 + 建筑变体本版）已补全。下一步待用户确认后设默认版（保留 ?ghibli=0 回退）。
+
 ## 五、协作约定
 
 1. **每轮收工**：AI 自动 commit + push 到 GitHub，并在本文件追加记录

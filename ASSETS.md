@@ -106,6 +106,8 @@
 | 吉卜力水彩大树 tree.png | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
 | 吉卜力云层天空 sky.jpg | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
 | 角色真背面/侧面 front/back/side.png | AI 生成（以正面图为参考图生图，保证同角色） | 项目自有 | `assets/ghibli/views/`，`tools/process-ghibli-views.js` 抠底+统一脚底 | 2026-12-10 |
+| 吉卜力子场景插画 5 张（菜园/稻田/老墙/池塘/灌木） | AI 生成 | 项目自有 | `assets/ghibli/spots/`，`tools/process-ghibli-spots.js` 裁水印 | 2026-12-10 |
+| 吉卜力建筑变体 house1~3.png | AI 生成 | 项目自有 | `assets/ghibli/houses/`，`tools/process-ghibli-houses.js` 抠底 | 2026-12-10 |
 
 ### 已接入：角色8方向行走（2026-12-10）
 

@@ -334,9 +334,13 @@
     // 农田边
     [9*T,45*T,1],[16*T,51*T,0]
   ];
-  HOUSES.forEach(function (h, i) { addBillboard(houseTexture(h[2], i), h[0], h[1], 30 + (i % 3) * 4); });
+  HOUSES.forEach(function (h, i) {
+    var m = addBillboard(houseTexture(h[2], i), h[0], h[1], 30 + (i % 3) * 4);
+    m.userData.houseType = h[2];   // 0/1/2：吉卜力模式下分配不同建筑变体
+  });
   // 教堂（镇上地标）
-  addBillboard(churchTexture(), 72 * T, 24 * T, 52);
+  var church = addBillboard(churchTexture(), 72 * T, 24 * T, 52);
+  church.userData.houseType = 3;   // 教堂用独立变体
 
   /* ---------- 3D 树 / 灌木 ---------- */
   function tree(wx, wz, s, t) {
@@ -482,6 +486,20 @@
       img.onerror = function () { console.warn('[ghibli] asset failed: ' + key); };
       img.src = 'assets/ghibli/' + key + '.png';
       ghibliReady.push(key);
+    });
+    // 建筑变体：3 种不同造型，按 houseType 分配（type0 用原 house）
+    ['house1', 'house2', 'house3'].forEach(function (key) {
+      var img = new Image();
+      img.onload = function () {
+        var tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        GHIBLI_TEXTURES[key] = tex;
+        applyGhibliTextures();
+        renderWorld();
+      };
+      img.onerror = function () { console.warn('[ghibli] house variant failed: ' + key); };
+      img.src = 'assets/ghibli/houses/' + key + '.png';
     });
     // 角色三视角（真实背面/侧面），加载齐后重建 8 方向帧
     ['front', 'back', 'side'].forEach(function (view) {
@@ -709,16 +727,23 @@
   }
   function applyGhibliTextures() {
     if (!GHIBLI) return;
-    // 建筑：house.png 替换，按原高度重建宽高比（house.png 约 1:1）
-    var hTex = GHIBLI_TEXTURES.house;
-    if (hTex) {
+    // 建筑：4 种水彩小屋变体，按 houseType 分配，避免 20 栋全一样。
+    // 变体还没加载完时回退到 house，加载后 apply 会被再次调用刷新。
+    var houseSet = {
+      0: GHIBLI_TEXTURES.house,
+      1: GHIBLI_TEXTURES.house1 || GHIBLI_TEXTURES.house,
+      2: GHIBLI_TEXTURES.house2 || GHIBLI_TEXTURES.house,
+      3: GHIBLI_TEXTURES.house3 || GHIBLI_TEXTURES.house
+    };
+    if (GHIBLI_TEXTURES.house) {
       billboards.forEach(function (m) {
         if (!m.userData.ghHouse) return;
+        var tex = houseSet[m.userData.houseType] || GHIBLI_TEXTURES.house;
         var h = m.userData.h * 1.12;   // 水彩小屋略放大，避免互相遮挡
         m.geometry.dispose();
-        m.geometry = new THREE.PlaneGeometry(h * (hTex.image.width / hTex.image.height), h);
+        m.geometry = new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h);
         m.position.y = h / 2 - 2;
-        m.material.map = hTex;
+        m.material.map = tex;
         m.material.alphaTest = .12;
         m.material.needsUpdate = true;
       });

@@ -779,6 +779,10 @@ const CONFIG = {
     {name:'大山', region:'北方山林', emoji:'🌲', give:['cai_shan','jin_shan','ting_shan','dujiao','huhu']}
   ]
 };
+// 吉卜力样板模式：子场景插画改指向水彩版（默认版路径完全不变）
+if(new URLSearchParams(location.search).get('ghibli')==='1'){
+  CONFIG.spots.forEach(sp=>{ sp.art=sp.art.replace('assets/spots/','assets/ghibli/spots/'); });
+}
 
 /* =======================================================================
    状态 & 工具
