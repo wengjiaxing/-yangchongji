@@ -214,10 +214,10 @@
   .stage.on{background:var(--lime);color:var(--green-d);font-weight:800}
   .stage.on .dot{background:var(--green);color:#fff}
   .stage.done .dot{background:var(--amber);color:#fff}
-  .bugStage{height:170px;border-radius:14px;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;background:radial-gradient(circle at 50% 40%,#fbfdf8,#eef6e9);position:relative;overflow:hidden}
-  .bugStage .big{font-size:76px;line-height:1;filter:drop-shadow(0 8px 10px rgba(0,0,0,.12))}
-  .bugStage .tip{font-size:12px;color:var(--sub);margin-top:8px}
+  .bugStage{height:190px;border-radius:14px;display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-start;padding-top:14px;box-sizing:border-box;background:radial-gradient(circle at 50% 40%,#fbfdf8,#eef6e9);position:relative;overflow:hidden}
+  .bugStage .big{font-size:68px;line-height:1;filter:drop-shadow(0 8px 10px rgba(0,0,0,.12))}
+  .bugStage .tip{font-size:12px;color:var(--sub);margin-top:6px}
   .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:12px}
   .act{background:var(--lime);border-radius:12px;padding:11px;text-align:center;transition:.15s}
   .act:active{transform:scale(.95)}
@@ -229,13 +229,15 @@
   .leaf.sel{border-color:var(--green);background:var(--lime);color:var(--green-d)}
   .progress{height:8px;background:#edf2e9;border-radius:10px;overflow:hidden;margin-top:10px}
   .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#8fd39f);border-radius:10px;transition:width .3s}
-  .mutBox{margin-top:12px;background:#f7f9f5;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-  .mutHead{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800}
-  .mutHead b{font-size:17px;color:var(--green-d);transition:color .2s}
+  .mutBox{position:absolute;left:0;right:0;bottom:0;padding:8px 14px 10px;
+    background:linear-gradient(180deg,rgba(238,246,233,0),rgba(230,242,222,.96) 42%);
+    border-radius:0 0 14px 14px}
+  .mutHead{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;color:var(--green-d)}
+  .mutHead b{font-size:15px;color:var(--green-d);transition:color .2s}
   .mutHead b.hot{color:var(--amber-d)}
-  .mutBar{height:7px;background:#e8eee3;border-radius:10px;overflow:hidden;margin-top:7px}
+  .mutBar{height:6px;background:#dce9d4;border-radius:10px;overflow:hidden;margin-top:5px}
   .mutBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),#8fd39f);border-radius:10px;transition:width .3s}
-  .mutHint{font-size:10px;color:var(--sub);margin-top:6px;line-height:1.5}
+  .mutHint{font-size:9px;color:var(--sub);margin-top:4px;line-height:1.4}
 
   /* ---------- 图鉴 ---------- */
   .codexHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
@@ -545,11 +547,11 @@
         <div class="bugStage">
           <div class="big" id="bugBig">🥚</div>
           <div class="tip" id="bugTip">点下面的按钮照料它</div>
-        </div>
-        <div class="mutBox" id="mutBox">
-          <div class="mutHead"><span>🧬 变异概率</span><b id="mutPct">0%</b></div>
-          <div class="mutBar"><i id="mutFill"></i></div>
-          <div class="mutHint" id="mutHint">幼虫期喂叶子可提高变异概率</div>
+          <div class="mutBox" id="mutBox">
+            <div class="mutHead"><span>🧬 变异概率</span><b id="mutPct">0%</b></div>
+            <div class="mutBar"><i id="mutFill"></i></div>
+            <div class="mutHint" id="mutHint">幼虫期喂叶子可提高变异概率</div>
+          </div>
         </div>
         <div class="progress"><i id="raiseProgress" style="width:0%"></i></div>
         <div class="actions" id="raiseActions"></div>
