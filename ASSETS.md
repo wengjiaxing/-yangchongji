@@ -99,6 +99,18 @@
 | 桂花树 billboard osmanthus.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
 | 蕨丛 billboard ferns.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
 | 苔石 billboard rocks.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
+| 角色多视角 front/side/back45/back.png | AI 生成（本项目内生成） | 项目自有 | `assets/characters/views/`，`hero-views.js` | 2026-12-10 |
+| 角色8方向内嵌像素 hero-views.js | 由上述4视角镜像+编码 | 项目自有 | `scene3d.js` | 2026-12-10 |
+
+### 已接入：角色8方向行走（2026-12-10）
+
+点击地面移动 + 8 方向转身。原来主角只有背影一张、且绑在镜头中心随拖动滑行。
+
+- `assets/characters/views/raw/`：AI 原始生成图（浅灰底 + 水印，不用于游戏）
+- `tools/process-views.js`：泛洪抠背景（正面用饱和度法、侧面/斜背/背面用颜色距离法），统一 112×150、脚底对齐
+- `assets/characters/views/{front,side,back45,back}.png`：4 个透明底基础视角
+- `tools/embed-views.js`：4 视角 + 水平镜像拼出 8 方向，编码为内嵌 RGBA → `assets/characters/hero-views.js`（704KB）
+- `scene3d.js`：8 方向精灵组，每方向 4 帧程序化迈步；`player` 与 `cam` 解耦——左键点地面 raycast 设 `moveTarget` 角色走过去、镜头平滑跟随；拖动只平移镜头角色不动；右键旋转、热点点击保持
 
 ### 已接入：2.5D 自然素材（2026-12-10）
 

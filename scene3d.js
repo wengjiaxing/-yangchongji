@@ -48,6 +48,31 @@
   var anchor = document.getElementById('nightMask');
   sceneEl.insertBefore(cvs, anchor || null);
 
+  /* ---------- 采集点热点样式 ----------
+     这些样式原本由 scene2.js 动态注入；3D 模式下 scene2.js 不加载，
+     必须在这里补齐，否则 .pin 退化为 static 普通 div，被 canvas 盖住且无法点击。 */
+  var pinStyle = document.createElement('style');
+  pinStyle.id = 'scene3d-pin-style';
+  pinStyle.textContent = [
+    '#hotLayer{position:absolute;inset:0;z-index:7;pointer-events:none}',
+    '.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;',
+    '  display:flex;flex-direction:column;align-items:center;gap:3px;user-select:none;',
+    '  -webkit-tap-highlight-color:transparent;transition:transform .12s}',
+    '.pin:active{transform:translate(-50%,-100%) scale(.92)}',
+    '.pin .dot{width:36px;height:36px;border-radius:50%;background:#fff;position:relative;',
+    '  display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;',
+    '  box-shadow:0 3px 0 rgba(120,100,60,.35),0 6px 14px rgba(20,40,25,.25)}',
+    '.pin .dot::before{content:"";position:absolute;inset:-5px;border-radius:50%;',
+    '  border:2px solid rgba(255,255,255,.75);animation:pinPulse 2.4s ease-out infinite}',
+    '.pin b{font-size:10px;font-weight:800;color:#26361f;background:rgba(255,255,255,.94);',
+    '  padding:1px 8px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 5px rgba(20,40,25,.18)}',
+    '.pin.locked{opacity:.72}',
+    '.pin.locked .dot{filter:grayscale(.5)}',
+    '@keyframes pinPulse{0%{transform:scale(.86);opacity:.9}70%{transform:scale(1.32);opacity:0}100%{opacity:0}}',
+    '.scene.isNight .pin b{background:rgba(38,52,42,.92);color:#e8f2e2}'
+  ].join('');
+  document.head.appendChild(pinStyle);
+
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(STYLE.sky);
   scene.fog = new THREE.Fog(STYLE.fog, 420, 1050);
@@ -402,37 +427,40 @@
     var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
 
-  /* ---------- 角色行走序列帧：从内嵌像素程序化生成 4 帧迈步 ---------- */
-  var HERO_LEG_TOP = 92;   // 腿部起始 y（图中 92 以下开始收窄，是腿+脚）
-  var HERO_LEG_BOT = 118;  // 脚底 y
-  function buildHeroFrames() {
-    var HP = window.HERO_PIXELS;
-    var baseCv = document.createElement('canvas'); baseCv.width = 96; baseCv.height = 128;
-    var bx = baseCv.getContext('2d');
-    if (HP && HP.rgba) {
-      try {
-        var bin = atob(HP.rgba); var arr = new Uint8ClampedArray(bin.length);
-        for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
-        bx.putImageData(new ImageData(arr, HP.w, HP.h), 0, 0);
-      } catch (e) { }
-    }
+  /* ---------- 角色：8 方向精灵 + 每方向 4 帧走路 ----------
+     方向以「相对相机」定义，index:
+       0 front(朝镜头) 1 frontR 2 right 3 backR 4 back(背对)
+       5 backL 6 left 7 frontL
+     每方向用内嵌 RGBA 同步解码成 canvas，程序化做抬腿帧，可靠显示。 */
+  var DIR_KEYS = ['front', 'frontR', 'right', 'backR', 'back', 'backL', 'left', 'frontL'];
+
+  function rgbaToCanvas(entry) {
+    var c = document.createElement('canvas');
+    c.width = entry.w; c.height = entry.h;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    try {
+      var bin = atob(entry.rgba), arr = new Uint8ClampedArray(bin.length);
+      for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      x.putImageData(new ImageData(arr, entry.w, entry.h), 0, 0);
+    } catch (e) { }
+    return c;
+  }
+
+  // 4 帧：0 站立 / 1 左步 / 2 站立 / 3 右步（下半身压缩 + 左右错位模拟迈步）
+  function makeWalkFrames(base) {
+    var W = base.width, H = base.height;
+    var legY = Math.round(H * 0.74), legH = H - legY;
     var frames = [];
-    // 4 帧：0 站立 / 1 左腿迈出 / 2 站立 / 3 右腿迈出
-    var lifts = [0, 1, 0, -1];   // 正=抬左腿，负=抬右腿
     for (var f = 0; f < 4; f++) {
-      var cv = document.createElement('canvas'); cv.width = 96; cv.height = 128;
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       var x = cv.getContext('2d');
-      x.drawImage(baseCv, 0, 0);
-      var lift = lifts[f];
-      if (lift !== 0) {
-        var legH = HERO_LEG_BOT - HERO_LEG_TOP;             // 腿区高度 26
-        var legX = lift > 0 ? 35 : 48;                       // 左腿/右腿 x 区间
-        var legW = 13;
-        // 把这条腿压缩高度（脚抬起），并把像素往上收
-        var newH = legH - 13;
-        x.clearRect(legX, HERO_LEG_TOP, legW, legH);
-        x.drawImage(baseCv, legX, HERO_LEG_TOP, legW, legH,
-                    legX, HERO_LEG_TOP, legW, newH);
+      if (f === 0 || f === 2) {
+        x.drawImage(base, 0, 0);
+      } else {
+        x.drawImage(base, 0, 0, W, legY, 0, 0, W, legY);
+        var newH = Math.max(4, legH - Math.round(legH * 0.22));
+        var off = f === 1 ? 3 : -3;
+        x.drawImage(base, 0, legY, W, legH, off, legY, W, newH);
       }
       var t = new THREE.CanvasTexture(cv);
       t.colorSpace = THREE.SRGBColorSpace;
@@ -440,15 +468,48 @@
     }
     return frames;
   }
+
+  var heroDirFrames = {};
+  var VIEWS = window.HERO_VIEWS;
+  DIR_KEYS.forEach(function (k) {
+    if (VIEWS && VIEWS[k]) heroDirFrames[k] = makeWalkFrames(rgbaToCanvas(VIEWS[k]));
+  });
+  // 回退：没有多视角数据时，用旧背影像素铺满 8 方向
+  if (!Object.keys(heroDirFrames).length) {
+    var fb = document.createElement('canvas'); fb.width = 96; fb.height = 128;
+    var fx = fb.getContext('2d', { willReadFrequently: true });
+    var HP = window.HERO_PIXELS;
+    if (HP && HP.rgba) {
+      try {
+        var bin = atob(HP.rgba), arr = new Uint8ClampedArray(bin.length);
+        for (var k2 = 0; k2 < bin.length; k2++) arr[k2] = bin.charCodeAt(k2);
+        fx.putImageData(new ImageData(arr, HP.w, HP.h), 0, 0);
+      } catch (e) { }
+    }
+    var fbFrames = makeWalkFrames(fb);
+    DIR_KEYS.forEach(function (k) { heroDirFrames[k] = fbFrames; });
+  }
+
   var HERO_CFG = (window.CHARACTERS && window.CHARACTERS.hero) || { src: '', w: 32, h: 43 };
-  var heroFrames = buildHeroFrames();
   var hero = new THREE.Mesh(new THREE.PlaneGeometry(HERO_CFG.w || 32, HERO_CFG.h || 43),
-    new THREE.MeshBasicMaterial({ map: heroFrames[0], transparent: true, alphaTest: .02, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ map: heroDirFrames.back[0], transparent: true, alphaTest: .02, side: THREE.DoubleSide }));
+  hero.renderOrder = 5;
   scene.add(hero);
   var HERO_H = HERO_CFG.h || 43;
   var HERO_ANKLE = HERO_H / 2;   // 贴图中心离地高度 = 半身高，保证脚踩地
   var player = { x: WPX / 2, z: HPX / 2 };
+  var moveTarget = null;         // 点击地面目标 {x,z}
+  var heroDir = 4;               // 默认背对镜头
   var walkPhase = 0;
+
+  // 按世界移动方向(dx,dz)算出相对镜头的 8 方向 index
+  function faceMove(dx, dz) {
+    var moveAng = Math.atan2(dx, dz);   // 朝向角：以 +Z 为 0
+    var delta = moveAng - azimuth;      // 相对「朝向相机」方向的夹角
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    heroDir = ((Math.round(delta / (Math.PI / 4)) % 8) + 8) % 8;
+  }
 
   /* ---------- 采集点 PIN 位置（与旧版一致） ---------- */
   var PIN_POS = {
@@ -475,26 +536,25 @@
   var target = new THREE.Vector3(WPX / 2, 0, HPX / 2);
 
   function updateCamera() {
-    // 角色 = 镜头焦点。角色站在全局 cam 中心对应的世界点，
-    // 于是拖拽 / 区域跳转 / 缩放全部复用旧接口，玩法零改动。
-    player.x = cam.x + cam.w / 2;
-    player.z = cam.y + cam.h / 2;
+    // 镜头焦点 = 全局 cam 视口中心（拖动/导航只改这里，角色不跟着滑）。
+    // 角色 player 是独立世界坐标；点击移动时由 loop 把 cam 焦点平滑跟随过去。
+    var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
     hero.position.set(player.x, HERO_ANKLE, player.z);  // 中心抬到半身高，脚踩地面
-    hero.rotation.y = azimuth;       // 背影朝向镜头，正脸朝向前进方向
+    hero.rotation.y = azimuth;       // 精灵面片始终正对相机
 
     var d = cam.w * 0.82;
     camDist = d;
     camera.position.set(
-      player.x + d * Math.cos(PITCH) * Math.sin(azimuth),
+      fx + d * Math.cos(PITCH) * Math.sin(azimuth),
       d * Math.sin(PITCH) + 9,
-      player.z + d * Math.cos(PITCH) * Math.cos(azimuth)
+      fz + d * Math.cos(PITCH) * Math.cos(azimuth)
     );
-    // 看向角色前方一点 → 角色落在画面偏下，前方视野更开阔（第三人称构图）
+    // 看向焦点前方一点 → 焦点落在画面偏下，前方视野更开阔（第三人称构图）
     var ahead = cam.w * 0.3;
     var look = new THREE.Vector3(
-      player.x - Math.sin(azimuth) * ahead,
+      fx - Math.sin(azimuth) * ahead,
       12,
-      player.z - Math.cos(azimuth) * ahead
+      fz - Math.cos(azimuth) * ahead
     );
     camera.lookAt(look);
   }
@@ -573,12 +633,16 @@
 
   /* ---------- 交互：拖拽平移（复用 index.html）、右键旋转、滚轮缩放 ---------- */
   cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  var clickStart = null;
   cvs.addEventListener('pointerdown', function (e) {
     if (e.button === 2) {
-      // 阻止冒泡到 #scene 的拖拽平移：否则右键旋转会同时平移 cam，
-      // 而角色绑在 cam 中心，看起来就像"旋转时角色也在移动"。
+      // 右键：旋转视角，阻止冒泡到 #scene 的拖拽平移
       e.stopPropagation();
       cvs.dataset.rot = '1'; cvs.dataset.rx = e.clientX;
+      clickStart = null;
+    } else if (e.button === 0) {
+      // 左键：先记为"可能的点击"，抬起时按位移区分点击移动 vs 拖动浏览
+      clickStart = { x: e.clientX, y: e.clientY, t: Date.now() };
     }
   });
   window.addEventListener('pointermove', function (e) {
@@ -587,7 +651,42 @@
     cvs.dataset.rx = e.clientX;
     updateCamera(); renderWorld(); positionPins();
   });
-  window.addEventListener('pointerup', function () { cvs.dataset.rot = ''; });
+  window.addEventListener('pointerup', function (e) {
+    cvs.dataset.rot = '';
+    if (!clickStart || e.button !== 0) { clickStart = null; return; }
+    var dx = e.clientX - clickStart.x, dy = e.clientY - clickStart.y;
+    var moved = Math.sqrt(dx * dx + dy * dy);
+    var elapsed = Date.now() - clickStart.t;
+    clickStart = null;
+    if (moved > 8 || elapsed > 500) return;   // 视为拖动/长按，不触发移动
+    if (window.__skipClick && Date.now() < window.__skipClick) return;
+    if (sceneEl.classList.contains('hidden')) return;
+    groundClick(e.clientX, e.clientY);
+  });
+  // 屏幕点 → 地面世界坐标（射线与 y=0 平面求交）
+  var raycaster = new THREE.Raycaster();
+  var groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  var ndc = new THREE.Vector2(), hitPt = new THREE.Vector3();
+  function groundClick(clientX, clientY) {
+    var r = cvs.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    if (!raycaster.ray.intersectPlane(groundPlane, hitPt)) return;
+    hitPt.x = Math.max(0, Math.min(WPX, hitPt.x));
+    hitPt.z = Math.max(0, Math.min(HPX, hitPt.z));
+    moveTarget = { x: hitPt.x, z: hitPt.z };
+    showMoveMark(hitPt.x, hitPt.z);
+  }
+  // 点击落点的小光标（3D 地面圆环，短暂显示）
+  var moveMark = new THREE.Mesh(new THREE.RingGeometry(7, 12, 20),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: .9, side: THREE.DoubleSide, depthTest: false }));
+  moveMark.rotation.x = -Math.PI / 2; moveMark.visible = false; moveMark.renderOrder = 9;
+  scene.add(moveMark);
+  var moveMarkUntil = 0;
+  function showMoveMark(x, z) {
+    moveMark.position.set(x, 3, z); moveMark.visible = true;
+    moveMarkUntil = performance.now() + 700;
+  }
   cvs.addEventListener('wheel', function (e) {
     if (e.ctrlKey) return; // 交给 index.html 的 ctrl+滚轮
     e.preventDefault();
@@ -615,19 +714,49 @@
     if (sceneEl.classList.contains('hidden')) return;
     var t = clock.getElapsedTime();
     updateDayNight();
-    // 角色行走动画：走路时 4 帧迈步循环 + 身体起伏，静止时站立帧 + 缓慢呼吸
-    var walking = sceneEl.classList.contains('grabbing');
+    // 点击移动：角色朝目标走，镜头焦点平滑跟随
+    var walking = false;
+    if (moveTarget) {
+      var ddx = moveTarget.x - player.x, ddz = moveTarget.z - player.z;
+      var dist = Math.sqrt(ddx * ddx + ddz * ddz);
+      var step = 3.2; // 每帧世界单位
+      if (dist <= step) {
+        player.x = moveTarget.x; player.z = moveTarget.z;
+        moveTarget = null;
+        if (typeof window.onHeroArrive === 'function') window.onHeroArrive(player.x, player.z);
+      } else {
+        var nx = ddx / dist, nz = ddz / dist;
+        player.x += nx * step; player.z += nz * step;
+        faceMove(nx, nz);             // 按行进方向切 8 方向
+        walking = true;
+        // 镜头焦点跟随角色（保持第三人称构图）
+        var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
+        var lerpX = fx + (player.x - fx) * 0.08;
+        var lerpZ = fz + (player.z - fz) * 0.08;
+        cam.x = lerpX - cam.w / 2; cam.y = lerpZ - cam.h / 2;
+        clampCam();
+        updateCamera();
+      }
+    }
+    // 行走动画：按当前方向的 4 帧迈步 + 身体起伏；静止用站立帧 + 呼吸
+    var frames = heroDirFrames[DIR_KEYS[heroDir]] || heroDirFrames.back;
     if (walking) {
       walkPhase += 0.28;
       var fi = Math.floor(walkPhase) % 4;
-      hero.material.map = heroFrames[fi];
-      hero.position.y = HERO_ANKLE + Math.abs(Math.sin(walkPhase * Math.PI)) * 3.2;
+      hero.material.map = frames[fi];
+      hero.position.set(player.x, HERO_ANKLE + Math.abs(Math.sin(walkPhase * Math.PI)) * 3.2, player.z);
       hero.rotation.z = Math.sin(walkPhase * Math.PI) * 0.07;
     } else {
       walkPhase = 0;
-      hero.material.map = heroFrames[0];
-      hero.position.y = HERO_ANKLE + Math.sin(t * 1.6) * 0.5;
+      hero.material.map = frames[0];
+      hero.position.set(player.x, HERO_ANKLE + Math.sin(t * 1.6) * 0.5, player.z);
       hero.rotation.z = 0;
+    }
+    // 点击落点光标：短暂显示后淡出
+    if (moveMark.visible) {
+      var left = moveMarkUntil - performance.now();
+      if (left <= 0) moveMark.visible = false;
+      else moveMark.material.opacity = Math.min(.9, left / 500);
     }
     // billboard 只绕 Y 轴转向相机
     for (var i = 0; i < billboards.length; i++) {
@@ -665,6 +794,11 @@
     buildPins();
     fitCam();
     panTo(AREAS.village.x, AREAS.village.y, false);
+    // 角色初始站在镜头焦点（村子），背对镜头
+    player.x = cam.x + cam.w / 2;
+    player.z = cam.y + cam.h / 2;
+    hero.position.set(player.x, HERO_ANKLE, player.z);
+    updateCamera();
     window.addEventListener('resize', fitCam);
     loop();
   }
@@ -675,7 +809,12 @@
     scene: scene, camera: camera, renderer: renderer,
     setAzimuth: function (a) { azimuth = a; updateCamera(); },
     style: STYLE, billboards: billboards, bugs: bugs,
-    hero: hero, heroFrames: heroFrames, pitch: PITCH
+    hero: hero, pitch: PITCH,
+    // 供测试/外部驱动角色
+    getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget }; },
+    moveTo: function (x, z) { moveTarget = { x: x, z: z }; },
+    dirKeys: DIR_KEYS,
+    dirFrames: heroDirFrames
   };
   // 供旧代码探测
   window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: true };
