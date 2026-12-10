@@ -69,7 +69,21 @@
     '.pin.locked{opacity:.72}',
     '.pin.locked .dot{filter:grayscale(.5)}',
     '@keyframes pinPulse{0%{transform:scale(.86);opacity:.9}70%{transform:scale(1.32);opacity:0}100%{opacity:0}}',
-    '.scene.isNight .pin b{background:rgba(38,52,42,.92);color:#e8f2e2}'
+    '.scene.isNight .pin b{background:rgba(38,52,42,.92);color:#e8f2e2}',
+    /* 屏幕外采集点：贴在屏幕边缘的方向指示（箭头指向 + 距离） */
+    '.edgePin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;',
+    '  display:flex;align-items:center;gap:5px;user-select:none;z-index:8;',
+    '  padding:3px 9px 3px 7px;border-radius:15px;background:rgba(255,255,255,.92);',
+    '  box-shadow:0 2px 9px rgba(20,40,25,.3);-webkit-tap-highlight-color:transparent}',
+    '.edgePin .arw{font-size:13px;line-height:1;color:#e07b39;display:block;',
+    '  transition:transform .14s linear}',
+    '.edgePin .ic{font-size:15px;line-height:1}',
+    '.edgePin .nm{font-size:10px;font-weight:800;color:#26361f;white-space:nowrap}',
+    '.edgePin .dst{font-size:9px;font-weight:700;color:#7d8c72;white-space:nowrap}',
+    '.edgePin.locked{opacity:.7}',
+    '.scene.isNight .edgePin{background:rgba(38,52,42,.92)}',
+    '.scene.isNight .edgePin .nm{color:#e8f2e2}',
+    '.scene.isNight .edgePin .dst{color:#9db19a}'
   ].join('');
   document.head.appendChild(pinStyle);
 
@@ -92,6 +106,63 @@
   scene.add(sun);
   var fill = new THREE.DirectionalLight(0xbcd8ff, STYLE.fill);
   fill.position.set(-30, 20, -40); scene.add(fill);
+
+  /* ---------- 场景内天气：3D 雨丝 / 星空 / 雾 ----------
+     旧版天气是 index.html 的 DOM 层（rainFx/fogFx/stars），盖在画布上很"贴纸"。
+     这里用真正的 3D 粒子跟随相机焦点：雨在镜头前的一片体积里下落，星在高空穹顶，
+     雾走 scene.fog 的距离/颜色。DOM 层由 updateWeatherVisual 隐藏，避免重复叠加。 */
+  function dotTexture(draw, size) {
+    var c = document.createElement('canvas'); c.width = c.height = size || 64;
+    var g = c.getContext('2d'); draw(g, c.width);
+    var tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+  }
+  // 雨滴纹理：竖向拉长的亮线
+  var rainTex = dotTexture(function (g, s) {
+    var grd = g.createLinearGradient(0, 0, 0, s);
+    grd.addColorStop(0, 'rgba(210,235,255,0)');
+    grd.addColorStop(.5, 'rgba(210,235,255,.95)');
+    grd.addColorStop(1, 'rgba(210,235,255,0)');
+    g.fillStyle = grd; g.fillRect(s * .42, 0, s * .16, s);
+  });
+  var RAIN_N = 320, RAIN_R = 260, RAIN_H = 220;
+  var rainPos = new Float32Array(RAIN_N * 3), rainSpd = new Float32Array(RAIN_N);
+  for (var ri = 0; ri < RAIN_N; ri++) {
+    rainPos[ri * 3] = (Math.random() - .5) * RAIN_R * 2;
+    rainPos[ri * 3 + 1] = Math.random() * RAIN_H;
+    rainPos[ri * 3 + 2] = (Math.random() - .5) * RAIN_R * 2;
+    rainSpd[ri] = 150 + Math.random() * 110;
+  }
+  var rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  var rainMat = new THREE.PointsMaterial({ color: 0xdcefff, size: 11, map: rainTex,
+    transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true,
+    blending: THREE.AdditiveBlending });
+  var rainPts = new THREE.Points(rainGeo, rainMat);
+  rainPts.visible = false; rainPts.frustumCulled = false; scene.add(rainPts);
+  // 星空：挂在相机上、位于视线前方偏上的一层点。
+  // 相机俯视 30°，高空世界穹顶的星会落在画面外，所以做成相机子对象，
+  // 放在相机局部 z=-600 前方的一块"天空板"上，转镜头时始终在天空区域。
+  var STAR_N = 180, starPos = new Float32Array(STAR_N * 3);
+  for (var si = 0; si < STAR_N; si++) {
+    starPos[si * 3] = (Math.random() - .5) * 900;      // 相机局部 X（左右展开）
+    starPos[si * 3 + 1] = 90 + Math.random() * 260;    // 相机局部 Y（视线偏上）
+    starPos[si * 3 + 2] = -620 - Math.random() * 80;   // 相机局部 Z（前方）
+  }
+  var starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  var starTex = dotTexture(function (g, s) {
+    var grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(.35, 'rgba(255,250,225,.8)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, s, s);
+  });
+  var starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 5.5, map: starTex,
+    transparent: true, opacity: 0, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
+  var stars3d = new THREE.Points(starGeo, starMat);
+  stars3d.visible = false; stars3d.frustumCulled = false; stars3d.renderOrder = 8;
+  camera.add(stars3d); scene.add(camera); // 挂到相机：始终在视野天空区
+  // 天气当前状态（平滑过渡用）
+  var wxNow = { rain: 0, fog: 0, star: 0 };
 
   function lam(c, o) { return new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o || {})); }
   var M = {
@@ -546,8 +617,9 @@
     camDist = d;
     // 雾距离跟随相机：焦点附近始终清晰，只有远处才渐隐入天空。
     // 固定雾距在第三人称缩放下会失效——拉高后整片地面落进雾区被刷白。
-    scene.fog.near = d + 120;
-    scene.fog.far = Math.min(d + 900, 1360);
+    // 雾天(wxFogFog→1)把雾大幅拉近，营造能见度下降的场景氛围。
+    scene.fog.near = d + 120 - d * .85 * wxNow.fog;
+    scene.fog.far = (Math.min(d + 900, 1360)) - d * .55 * wxNow.fog;
     camera.position.set(
       fx + d * Math.cos(PITCH) * Math.sin(azimuth),
       d * Math.sin(PITCH) + 9,
@@ -616,11 +688,18 @@
   pinLayer.id = 'hotLayer';
   if (!pinLayer.parentNode) sceneEl.appendChild(pinLayer);
   function buildPins() {
-    pinLayer.innerHTML = CONFIG.spots.map(function (sp) {
+    var html = '';
+    CONFIG.spots.forEach(function (sp) {
       var lk = (typeof spotLocked === 'function') && spotLocked(sp);
-      return '<div class="pin' + (lk ? ' locked' : '') + '" data-s="' + sp.id + '">' +
+      // 正常热点（屏幕内）
+      html += '<div class="pin' + (lk ? ' locked' : '') + '" data-s="' + sp.id + '">' +
         '<div class="dot">' + (lk ? '🔒' : sp.emoji) + '</div><b>' + sp.name + '</b></div>';
-    }).join('');
+      // 边缘方向标（屏幕外），默认隐藏，由 positionPins 决定显隐
+      html += '<div class="edgePin' + (lk ? ' locked' : '') + '" data-s="' + sp.id + '" style="display:none">' +
+        '<span class="arw">➤</span><span class="ic">' + (lk ? '🔒' : sp.emoji) + '</span>' +
+        '<span class="nm">' + sp.name + '</span><span class="dst"></span></div>';
+    });
+    pinLayer.innerHTML = html;
     Array.prototype.forEach.call(pinLayer.children, function (el) {
       el.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
       el.addEventListener('click', function (e) {
@@ -632,18 +711,53 @@
     positionPins();
   }
   var _v = new THREE.Vector3();
+  // 边缘方向标的离屏距离阈值：超过此距离(世界单位)不再显示，避免箭头铺满屏幕边缘
+  var EDGE_MAX_DIST = 1100;
   function positionPins() {
     var r = sceneEl.getBoundingClientRect();
     if (!r.width) return;
-    Array.prototype.forEach.call(pinLayer.children, function (el) {
-      var id = el.getAttribute('data-s'), p = PIN_POS[id];
-      if (!p) { el.style.display = 'none'; return; }
-      _v.set(p.x, 14, p.y).project(camera);
-      var sx = (_v.x * .5 + .5) * r.width, sy = (-_v.y * .5 + .5) * r.height;
-      var vis = _v.z < 1 && sx > -50 && sx < r.width + 50 && sy > 10 && sy < r.height - 5;
-      el.style.display = vis ? 'flex' : 'none';
-      el.style.left = sx + 'px'; el.style.top = sy + 'px';
-    });
+    var focusX = cam.x + cam.w / 2, focusZ = cam.y + cam.h / 2;
+    var ca = Math.cos(azimuth), sa = Math.sin(azimuth);
+    var pad = 34; // 边缘留白，避免标识贴边被裁
+    var children = pinLayer.children, n = children.length, i;
+    for (i = 0; i < n; i++) {
+      (function (el) {
+        var id = el.getAttribute('data-s'), p = PIN_POS[id];
+        if (!p) { el.style.display = 'none'; return; }
+        var isEdge = el.classList.contains('edgePin');
+        _v.set(p.x, 14, p.y).project(camera);
+        var sx = (_v.x * .5 + .5) * r.width, sy = (-_v.y * .5 + .5) * r.height;
+        var inside = _v.z < 1 && sx > 30 && sx < r.width - 30 && sy > 26 && sy < r.height - 16;
+        if (!isEdge) {
+          el.style.display = inside ? 'flex' : 'none';
+          el.style.left = sx + 'px'; el.style.top = sy + 'px';
+          return;
+        }
+        if (inside) { el.style.display = 'none'; return; }
+        // 屏幕外：用"采集点 - 相机焦点"的世界向量 + 镜头方位角换算屏幕方向。
+        // 不用 project 后的 sx/sy（点在相机后方时 NDC 会翻转，方向会反）。
+        // 相机屏幕右方向世界向量=(cosAz,-sinAz)，屏幕上方向=-(sinAz,cosAz)。
+        var wx = p.x - focusX, wz = p.y - focusZ;
+        var dist = Math.sqrt(wx * wx + wz * wz);
+        if (dist > EDGE_MAX_DIST) { el.style.display = 'none'; return; }
+        var dirX = wx * ca - wz * sa;
+        var dirY = -(wx * sa + wz * ca);
+        var L = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+        dirX /= L; dirY /= L;
+        // 从屏幕中心朝该方向，求与内缩矩形边界的交点
+        var halfW = Math.max(40, r.width / 2 - pad), halfH = Math.max(40, r.height / 2 - pad);
+        var tx = Math.abs(dirX) > 1e-4 ? halfW / Math.abs(dirX) : Infinity;
+        var ty = Math.abs(dirY) > 1e-4 ? halfH / Math.abs(dirY) : Infinity;
+        var t = Math.min(tx, ty);
+        var ex = r.width / 2 + dirX * t, ey = r.height / 2 + dirY * t;
+        el.style.display = 'flex';
+        el.style.left = ex + 'px'; el.style.top = ey + 'px';
+        var arw = el.querySelector('.arw');
+        if (arw) arw.style.transform = 'rotate(' + (Math.atan2(dirY, dirX) * 180 / Math.PI).toFixed(1) + 'deg)';
+        var dst = el.querySelector('.dst');
+        if (dst) dst.textContent = Math.round(dist / T) + '米'; // 1格(T)=1米
+      })(children[i]);
+    }
   }
   window.renderHotspots = buildPins;
 
@@ -764,21 +878,85 @@
     var night = sceneEl.classList.contains('isNight');
     if (night === lastNight) return;
     lastNight = night;
-    scene.background.set(night ? STYLE.nightSky : STYLE.sky);
-    scene.fog.color.set(night ? STYLE.nightFog : STYLE.fog);
-    hemi.intensity = night ? 0.42 : STYLE.hemi;
-    sun.intensity = night ? 0.35 : STYLE.sunI;
-    fill.intensity = night ? 0.25 : STYLE.fill;
+    applySkyTone();
     renderWorld();
+  }
+  // 根据当前天气+昼夜重算天空/雾色/灯光基调（天气因子每帧变化时也会调用）
+  function applySkyTone() {
+    var night = sceneEl.classList.contains('isNight');
+    var w = (typeof S !== 'undefined' && S.weather) ? S.weather : 'sun';
+    var fogTint = wxNow.fog, rainTint = wxNow.rain;
+    var sky = new THREE.Color(night ? STYLE.nightSky : STYLE.sky);
+    var fogC = new THREE.Color(night ? STYLE.nightFog : STYLE.fog);
+    // 雾天：灰白偏冷，能见度低；雨天：偏冷蓝灰
+    if (fogTint > 0) { sky.lerp(new THREE.Color(0xc9d3d4), fogTint * .7); fogC.lerp(new THREE.Color(0xcbd5d6), fogTint * .85); }
+    if (rainTint > 0) { sky.lerp(new THREE.Color(0x93a6b8), rainTint * .5); fogC.lerp(new THREE.Color(0x9fb0bd), rainTint * .5); }
+    scene.background.copy(sky);
+    scene.fog.color.copy(fogC);
+    var baseHemi = night ? 0.42 : STYLE.hemi, baseSun = night ? 0.35 : STYLE.sunI, baseFill = night ? 0.25 : STYLE.fill;
+    var dim = 1 - fogTint * .35 - rainTint * .3;         // 雨雾天压暗直射光
+    hemi.intensity = baseHemi * (1 - fogTint * .1);
+    sun.intensity = baseSun * dim;
+    fill.intensity = baseFill * (1 + fogTint * .25);      // 雾天补一点散射光，避免死黑
+    updateCamera(); // 让雾距离跟随最新因子
+  }
+
+  /* ---------- 场景内天气驱动（每帧） ---------- */
+  var weatherClock = 0;
+  function updateWeatherVisual(dt) {
+    var night = sceneEl.classList.contains('isNight');
+    var w = (typeof S !== 'undefined' && S.weather) ? S.weather : 'sun';
+    var tRain = (w === 'rain') ? 1 : 0;
+    var tFog = (w === 'fog') ? 1 : 0;
+    var tStar = (night && (w === 'night' || w === 'fog' || w === 'rain')) ? 1 : (night ? .55 : 0);
+    // 平滑插值（约 0.6s 过渡）
+    var k = Math.min(1, dt * 2.6);
+    var prevRain = wxNow.rain, prevFog = wxNow.fog;
+    wxNow.rain += (tRain - wxNow.rain) * k;
+    wxNow.fog += (tFog - wxNow.fog) * k;
+    wxNow.star += (tStar - wxNow.star) * k;
+    // 因子有变化 → 重算天空/雾色（updateCamera 已在其中）
+    if (Math.abs(prevRain - wxNow.rain) > .002 || Math.abs(prevFog - wxNow.fog) > .002) applySkyTone();
+
+    // 3D 雨：位置相对相机焦点，雨滴下落，循环回顶部
+    rainMat.opacity = wxNow.rain * .85;
+    rainPts.visible = wxNow.rain > .02;
+    if (rainPts.visible) {
+      weatherClock += dt;
+      var arr = rainGeo.attributes.position.array;
+      var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
+      for (var i = 0; i < RAIN_N; i++) {
+        var y = arr[i * 3 + 1] - rainSpd[i] * dt;
+        if (y < 0) { y += RAIN_H; arr[i * 3] = (Math.random() - .5) * RAIN_R * 2; arr[i * 3 + 2] = (Math.random() - .5) * RAIN_R * 2; }
+        arr[i * 3 + 1] = y;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+      rainPts.position.set(fx, 0, fz);
+    }
+    // 星空：绕焦点缓慢旋转，夜间淡入
+    starMat.opacity = wxNow.star * .9;
+    stars3d.visible = wxNow.star > .02;
+    if (stars3d.visible) stars3d.rotation.z += dt * .004; // 相机局部坐标，只做极缓慢的整体漂移
+    // 隐藏旧 DOM 天气层，避免盖在 3D 场景上造成"贴纸感"（保留天气徽章/HUD）
+    var fx1 = document.getElementById('rainFx'), fx2 = document.getElementById('fogFx'), fx3 = document.getElementById('stars'), fx4 = document.getElementById('sunIcon');
+    if (fx1) fx1.classList.add('hidden');
+    if (fx2) fx2.classList.add('hidden');
+    if (fx3) fx3.style.display = 'none';
+    if (fx4) fx4.style.display = 'none';
   }
 
   /* ---------- 主循环 ---------- */
   var clock = new THREE.Clock();
+  var lastFrameMs = performance.now();
   function loop() {
     requestAnimationFrame(loop);
     if (sceneEl.classList.contains('hidden')) return;
     var t = clock.getElapsedTime();
+    var nowMs = performance.now();
+    var dt = Math.min(.05, (nowMs - lastFrameMs) / 1000); // 限幅，防止切后台回来跳变
+    lastFrameMs = nowMs;
     updateDayNight();
+    updateWeatherVisual(dt);
     // 点击移动：角色朝目标走，镜头焦点平滑跟随
     var walking = false;
     if (moveTarget) {

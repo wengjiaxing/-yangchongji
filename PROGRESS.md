@@ -195,6 +195,19 @@
 - **修复**：`scene3d.js` 的 `clampCam()` 改按**焦点**约束——焦点不得越出世界，并按相机实际可见半径（`cam.w*0.82*tan(FOV/2)*aspect`）留半幅边距，避免看到世界外空白。`cam.x/cam.y` 允许为负（=焦点偏向世界左侧/上侧）。2D 引擎的 clamp 不受影响。
 - **验证**：诊断脚本修复前后对比——缩到最小右拖90px 焦点从 (450,480)→(349.8,580.2)、下拖到 (162.4,257.1)，不再锁死；`tools/verify-drag-codex.js` 新增"缩到最小"用例：右拖误差 0px、下拖误差 11px（边界余量内），四套既有回归全绿 0 错误。
 
+### v1.9（2026-12-10）屏幕外采集点方向标 + 天气做进 3D 场景
+1. **屏幕外采集点方向标识**（用户："屏幕外不知道哪个方向有采集点，可以设置下距离"）
+   - `buildPins()` 为每个采集点生成正常 pin + 边缘标 `.edgePin`（箭头➤ + emoji + 名称 + 距离）；`positionPins()` 判断投影是否在屏内：屏内显示 pin、屏外改在屏幕边缘显示方向标。
+   - 方向用「采集点−相机焦点」的世界向量 + 镜头方位角换算屏幕方向（不用 project 后坐标，避免点在相机后方时 NDC 翻转导致箭头反向）；从屏幕中心朝该方向求与内缩矩形边界交点定位。
+   - **距离取 1 格(T=16世界像素)=1 米**：实测采集点距村子焦点 10~33 米，数值直观；超过 `EDGE_MAX_DIST=1100` 世界单位不再显示（避免箭头铺满边缘）。
+   - 边缘标可点击直接打开采集点。验证 `tools/verify-edge-pins.js`：屏内/屏外二选一、方向随镜头旋转、距离格式、点击打开全部 PASS。
+2. **天气从 UI 层做进 3D 场景**（用户："天气都是 UI 上吗？有点差，能做到场景中去吗"）
+   - 旧版雨滴/雾/星星是 index.html 的 DOM 层（rainFx/fogFx/stars）盖在画布上，像贴纸。改为 scene3d.js 用 Three.js 真 3D 粒子：雨=`THREE.Points`（320 粒，跟随相机焦点下落、程序化水滴纹理）、星空=挂在相机上的点层（180 粒，转镜头始终在天空区、depthTest 正确不穿透地面）、雾走 `scene.fog` 距离+颜色。
+   - 天气切换用 `wxNow.{rain,fog,star}` 0~1 平滑插值（约 0.6s 过渡）；雾天 fog.near 从 399 拉近到 174（能见度下降）、天空/雾色偏灰、直射光压暗+散射光补偿；雨天冷蓝色调。
+   - 3D 天气生效时隐藏旧 DOM 层（rainFx/fogFx/stars/sunIcon），保留 HUD 天气徽章与玩法判定不变。
+   - 验证 `tools/verify-weather3d.js`：雨/雾/晴/夜/平滑过渡全 PASS、0 错误；截图 `.shots/weather3d-{rain,fog,sun,night}.png` 视觉确认雨丝、雾蒙蒙、星空均到位。
+3. **回归**：`test-interactions.js`、`check-gameplay.js`、`verify-walk8.js`、`verify-camera-npc.js`、`verify-drag-codex.js`、`verify-edge-pins.js` 全绿 0 错误。
+
 ## 四、当前状态（v0.5）
 
 | 项 | 状态 |
