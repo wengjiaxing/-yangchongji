@@ -711,12 +711,18 @@
     positionPins();
   }
   var _v = new THREE.Vector3();
+  var _cv = new THREE.Vector3(); // 采集点→相机空间（方向标用）
   // 边缘方向标的离屏距离阈值：超过此距离(世界单位)不再显示，避免箭头铺满屏幕边缘
   var EDGE_MAX_DIST = 1100;
   function positionPins() {
     var r = sceneEl.getBoundingClientRect();
     if (!r.width) return;
-    var focusX = cam.x + cam.w / 2, focusZ = cam.y + cam.h / 2;
+    // 相机空间换算依赖 matrixWorldInverse 为最新（lookAt/移动后需显式刷新）
+    camera.updateMatrixWorld();
+    // 方向标原点用相机实际位置（第三人称相机在角色后上方），不是玩家脚下的镜头焦点。
+    // 镜头焦点随角色平滑跟随，若以它为原点，箭头会「围着角色转」；
+    // 以相机视点为原点，箭头才反映「从当前镜头看出去，采集点在画面哪个方向」。
+    var originX = camera.position.x, originZ = camera.position.z;
     var ca = Math.cos(azimuth), sa = Math.sin(azimuth);
     var pad = 34; // 边缘留白，避免标识贴边被裁
     var children = pinLayer.children, n = children.length, i;
@@ -734,16 +740,16 @@
           return;
         }
         if (inside) { el.style.display = 'none'; return; }
-        // 屏幕外：用"采集点 - 相机焦点"的世界向量 + 镜头方位角换算屏幕方向。
-        // 不用 project 后的 sx/sy（点在相机后方时 NDC 会翻转，方向会反）。
-        // 相机位置=(fx+d·cosP·sinAz, ·, fz+d·cosP·cosAz)，看向焦点：
-        //   屏幕右方向世界向量=(cosAz,-sinAz)，屏幕下方向(靠近相机)=(sinAz,cosAz)。
-        // 旧版 dirY 多带一个负号，导致上下颠倒、转镜头后提示与实际位置相反。
-        var wx = p.x - focusX, wz = p.y - focusZ;
-        var dist = Math.sqrt(wx * wx + wz * wz);
+        // 屏幕外：把采集点变换到相机空间，直接用相机坐标算屏幕方向 —— 真正的"以镜头为准"。
+        // 相机空间中 +x=屏幕右、+y=屏幕上、-z=视线正前方，天然含俯角/瞄准偏移，转镜头自动对齐。
+        // 不用 project 后的 NDC：点在相机后方时 w<0 会让 NDC 翻转、箭头反向。
+        _cv.set(p.x, 14, p.y).applyMatrix4(camera.matrixWorldInverse);
+        // 相机空间 +y=屏幕上，而屏幕坐标 y 向下，故取负号
+        var dirX = _cv.x, dirY = -_cv.y;
+        // 距离仍按地面水平距离显示（相机悬在空中，算斜距会让米数虚高）
+        var dx = p.x - originX, dz = p.y - originZ;
+        var dist = Math.sqrt(dx * dx + dz * dz);
         if (dist > EDGE_MAX_DIST) { el.style.display = 'none'; return; }
-        var dirX = wx * ca - wz * sa;
-        var dirY = wx * sa + wz * ca;
         var L = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
         dirX /= L; dirY /= L;
         // 从屏幕中心朝该方向，求与内缩矩形边界的交点
@@ -753,6 +759,10 @@
         var t = Math.min(tx, ty);
         var ex = r.width / 2 + dirX * t, ey = r.height / 2 + dirY * t;
         el.style.display = 'flex';
+        // 标签以中心定位，需按自身宽高内缩，避免左右/上下边缘被裁掉一半
+        var hw = el.offsetWidth / 2, hh = el.offsetHeight / 2;
+        ex = Math.max(hw + 4, Math.min(r.width - hw - 4, ex));
+        ey = Math.max(hh + 4, Math.min(r.height - hh - 4, ey));
         el.style.left = ex + 'px'; el.style.top = ey + 'px';
         var arw = el.querySelector('.arw');
         if (arw) arw.style.transform = 'rotate(' + (Math.atan2(dirY, dirX) * 180 / Math.PI).toFixed(1) + 'deg)';

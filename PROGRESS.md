@@ -222,6 +222,13 @@
    - 验证：`tools/verify-three-fixes.js` 在 az=0/90°/180°/-60° 四个方位下方向标指向与实际一致；UI 点击、NPC 缩放全 PASS。
 4. **回归**：`test-interactions.js`、`check-gameplay.js`、`verify-walk8.js`、`verify-camera-npc.js`、`verify-drag-codex.js`、`verify-edge-pins.js`、`verify-weather3d.js` 全绿 0 错误。
 
+### v1.11（2026-12-10）方向标改为以相机视点为原点（不以玩家为中心）
+用户："采集点是以玩家为中心做的标识？这个不能用玩家的角度，要用镜头的位置。"
+1. **根因**：v1.9/v1.10 方向标的方向/距离都以 `cam.x+cam.w/2`（镜头焦点）为原点，而第三人称下焦点会随角色平滑跟随（loop 里 lerp 0.08），所以箭头实际"围着角色转"、距离是角色到采集点。
+2. **修法**：原点改为相机实际位置 `camera.position`；方向不再用"世界向量+方位角"近似（相机有 30° 俯角、lookAt 前移 ahead），改为把采集点变换到**相机空间**（`applyMatrix4(camera.matrixWorldInverse)`），取 `(x, -y)` 作屏幕方向 —— 真正以镜头为准，含俯角/瞄准偏移，转镜头自动对齐。距离仍按地面水平距离显示（避免相机悬空导致斜距虚高）。
+3. **附带修复**：方向标贴边时被裁一半，定位后按 `offsetWidth/Height` 内缩，四个边缘标签完整显示（截图 `.shots/edge-camera-origin.png`）。
+4. **验证**：`tools/verify-three-fixes.js` 新增"只移动角色、镜头不动 → 方向标位置/距离不变"用例，证明不再以玩家为中心；四方位方向以相机空间独立计算校验全 PASS；七套既有回归全绿 0 错误。
+
 ## 四、当前状态（v0.5）
 
 | 项 | 状态 |

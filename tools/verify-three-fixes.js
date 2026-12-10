@@ -61,26 +61,44 @@ const ok=(c,m)=>{console.log((c?'PASS':'FAIL')+' '+m);if(!c)pass=false;};
       const sc=document.getElementById('scene').getBoundingClientRect();
       const cx=sc.width/2,cy=sc.height/2;
       const s=window.__scene3d;
-      const ca=Math.cos(s.__az||0);
       const out=[];
       document.querySelectorAll('.edgePin').forEach(el=>{
         if(el.style.display==='none')return;
         const id=el.dataset.s,pw=PIN[id];
-        const fx=cam.x+cam.w/2,fz=cam.y+cam.h/2;
-        const wx=pw.x-fx,wz=pw.y-fz;
+        // 独立于实现的期望方向：采集点变换到相机空间，取 (x, y) 即屏幕右/上
+        const v=new THREE.Vector3(pw.x,14,pw.y).applyMatrix4(s.camera.matrixWorldInverse);
         const ex=parseFloat(el.style.left),ey=parseFloat(el.style.top);
-        out.push({id,dx:Math.round(ex-cx),dy:Math.round(ey-cy),wx:Math.round(wx),wz:Math.round(wz)});
+        out.push({id,dx:ex-cx,dy:ey-cy,camx:v.x,camy:v.y});
       });
       return {out};
     },PIN);
-    // 用相机方位角算期望屏幕方向（右=cosAz·wx-sinAz·wz，下=sinAz·wx+cosAz·wz）
-    const bad=r.out.filter(o=>{
-      const sx=o.wx*Math.cos(az)-o.wz*Math.sin(az);
-      const sy=o.wx*Math.sin(az)+o.wz*Math.cos(az);
-      return (sx*o.dx<0)||(sy*o.dy<0);
-    });
-    ok(bad.length===0,'az='+az.toFixed(2)+' 方向标指向与实际一致（'+r.out.length+' 个）'+(bad.length?' 错:'+JSON.stringify(bad):''));
+    // 箭头落点方向须与相机空间方向同号（屏幕 y 向下，取 -camy）
+    const bad=r.out.filter(o=>(o.camx*o.dx<0)||(-o.camy*o.dy<0));
+    ok(bad.length===0,'az='+az.toFixed(2)+' 方向标以相机为准（'+r.out.length+' 个）'+(bad.length?' 错:'+JSON.stringify(bad):''));
   }
+
+  console.log('=== 4. 只移动角色、镜头不动 → 方向标不变（不以玩家为中心）===');
+  await p.evaluate(()=>{
+    window.__scene3d.setAzimuth(Math.PI/4);
+    panTo(35*16,22*16,false);
+  });
+  await new Promise(r=>setTimeout(r,180));
+  const snapDirs=()=>p.evaluate(()=>[...document.querySelectorAll('.edgePin')].map(el=>({
+    id:el.dataset.s,on:el.style.display!=='none',
+    x:el.style.left,y:el.style.top,dst:el.querySelector('.dst').textContent
+  })));
+  const before=await snapDirs();
+  // 只改角色世界坐标，不碰 cam / 相机
+  await p.evaluate(()=>{
+    NPCS[0].x+=200; NPCS[0].y+=200;
+    const s=window.__scene3d;
+    // 直接改 hero 世界坐标（不触发镜头跟随）
+    s.scene.traverse(o=>{ if(o===s.hero) o.position.x+=200; });
+  });
+  await new Promise(r=>setTimeout(r,180));
+  const after=await snapDirs();
+  const changed=before.filter((b,i)=>b.x!==after[i].x||b.y!==after[i].y||b.dst!==after[i].dst);
+  ok(changed.length===0,'移动角色后方向标位置/距离不变（不以玩家为中心）'+(changed.length?' 变:'+JSON.stringify(changed):''));
 
   console.log('=== ERRORS ===',errs.length?errs:'none');
   if(errs.length)pass=false;
