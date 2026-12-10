@@ -229,6 +229,13 @@
   .leaf.sel{border-color:var(--green);background:var(--lime);color:var(--green-d)}
   .progress{height:8px;background:#edf2e9;border-radius:10px;overflow:hidden;margin-top:10px}
   .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#8fd39f);border-radius:10px;transition:width .3s}
+  .mutBox{margin-top:12px;background:#f7f9f5;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .mutHead{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800}
+  .mutHead b{font-size:17px;color:var(--green-d);transition:color .2s}
+  .mutHead b.hot{color:var(--amber-d)}
+  .mutBar{height:7px;background:#e8eee3;border-radius:10px;overflow:hidden;margin-top:7px}
+  .mutBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),#8fd39f);border-radius:10px;transition:width .3s}
+  .mutHint{font-size:10px;color:var(--sub);margin-top:6px;line-height:1.5}
 
   /* ---------- 图鉴 ---------- */
   .codexHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
@@ -538,6 +545,11 @@
         <div class="bugStage">
           <div class="big" id="bugBig">🥚</div>
           <div class="tip" id="bugTip">点下面的按钮照料它</div>
+        </div>
+        <div class="mutBox" id="mutBox">
+          <div class="mutHead"><span>🧬 变异概率</span><b id="mutPct">0%</b></div>
+          <div class="mutBar"><i id="mutFill"></i></div>
+          <div class="mutHint" id="mutHint">幼虫期喂叶子可提高变异概率</div>
         </div>
         <div class="progress"><i id="raiseProgress" style="width:0%"></i></div>
         <div class="actions" id="raiseActions"></div>
@@ -2011,7 +2023,38 @@ function collect(spot){
 /* =======================================================================
    养成
    ======================================================================= */
+// 变异概率：喂同种叶子越多越高（1票35% / 2票45% / 3票55%），
+// 若当前叶子在这片地里引不来新虫种则为 0。破茧判定与面板显示共用此函数，
+// 保证玩家看到的百分比就是真实生效的概率。
+function mutationInfo(){
+  const p=S.pending;
+  if(!p) return { chance:0, votes:0, top:null, favored:[] };
+  const votes=p.leafVotes||{};
+  const top=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0];
+  const n=top?votes[top]:0;
+  if(!top||!n) return { chance:0, votes:0, top:top, favored:[] };
+  const target=spById(p.target);
+  const favored=mePool().filter(s=>s.leaf===top && s.rarity>=(target?target.rarity:1)-1 && s.id!==p.target);
+  return { chance:favored.length?Math.min(0.9,0.25+n*0.1):0, votes:n, top:top, favored:favored };
+}
+function renderMutation(){
+  const box=$('mutBox'), p=S.pending;
+  if(!p || p.stage>=CONFIG.stages.length-1){ box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const mi=mutationInfo(), pct=Math.round(mi.chance*100);
+  $('mutPct').textContent=pct+'%';
+  $('mutPct').classList.toggle('hot',pct>=50);
+  $('mutFill').style.width=pct+'%';
+  let hint;
+  if(!mi.votes) hint='幼虫期喂叶子，喂得越多变异概率越高';
+  else if(!mi.favored.length) hint='这片叶子引不来变异，换片叶子试试';
+  else if(p.stage===0) hint='卵期先保温保湿，幼虫期喂叶子可提高变异概率';
+  else if(p.stage===1) hint='已喂 '+mi.votes+' 次，破茧时有 '+pct+'% 概率变异';
+  else hint='变异概率已锁定 '+pct+'%，等待破茧';
+  $('mutHint').textContent=hint;
+}
 function renderRaise(){
+  renderMutation();
   if(!S.pending){
     $('bugBig').textContent='🥚';
     $('bugTip').textContent='还没有虫卵，先去采集点采一枚吧';
@@ -2074,9 +2117,10 @@ function doReveal(){
   let target=spById(p.target);
   const votes=p.leafVotes||{};
   const leafTop=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0];
-  if(leafTop && Math.random()<0.55){
-    const favored=pool.filter(s=>s.leaf===leafTop && s.rarity>=target.rarity-1);
-    if(favored.length) target=favored[rnd(favored.length)];
+  // 用面板显示的同一个变异概率判定，保证显示值 = 真实值
+  const mi=mutationInfo();
+  if(mi.favored.length && Math.random()<mi.chance){
+    target=mi.favored[rnd(mi.favored.length)];
   }
   const isNew=!S.codex[target.id];
   const cond=rollCond();
