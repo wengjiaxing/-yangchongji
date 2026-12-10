@@ -29,7 +29,7 @@
   /* ---------- 吉卜力样板模式（?ghibli=1）----------
      仅切换配色 + 素材，玩法/坐标/接口完全不变；默认版零影响。
      风格核心在配色：水彩蓝天空、暖绿草地、柔和阳光。 */
-  var GHIBLI = new URLSearchParams(location.search).get('ghibli') === '1';
+  var GHIBLI = new URLSearchParams(location.search).get('ghibli') !== '0';
   if (GHIBLI) {
     Object.assign(STYLE, {
       sky: 0xcfe4e0, fog: 0xd6e6dc,

@@ -797,7 +797,7 @@ const CONFIG = {
   ]
 };
 // 吉卜力样板模式：子场景插画改指向水彩版（默认版路径完全不变）
-if(new URLSearchParams(location.search).get('ghibli')==='1'){
+if(new URLSearchParams(location.search).get('ghibli')!=='0'){
   CONFIG.spots.forEach(sp=>{ sp.art=sp.art.replace('assets/spots/','assets/ghibli/spots/'); });
 }
 

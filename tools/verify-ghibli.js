@@ -1,4 +1,4 @@
-// 验证吉卜力样板：?ghibli=1 生效、默认版零影响、天气切换不破坏云层逻辑。
+// 验证吉卜力版：默认即为吉卜力、?ghibli=0 回退像素版、天气切换不破坏云层逻辑。
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -104,17 +104,17 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
     await p.close();
   }
 
-  // 2. 默认版：角色未替换、仍是像素版
+  // 2. 回退版 ?ghibli=0：角色未替换、仍是像素版（默认已改为吉卜力版）
   {
-    const {p,errs}=await open('');
+    const {p,errs}=await open('?ghibli=0');
     const s=await p.evaluate(()=>{
       const sc=window.__scene3d;
       return { heroGh:!!(sc&&sc.hero&&sc.hero.userData.ghibli) };
     });
-    log('默认版: 角色未被替换', s.heroGh===false);
+    log('回退版: 角色未被替换', s.heroGh===false);
     const d = await p.evaluate(() => ({ spotArt: CONFIG.spots[0].art }));
-    log('默认版: 子场景仍是原插画', d.spotArt.includes('assets/spots/') && !d.spotArt.includes('ghibli'), d.spotArt);
-    log('默认版: 0 运行错误', errs.length===0, errs.join('|'));
+    log('回退版: 子场景仍是原插画', d.spotArt.includes('assets/spots/') && !d.spotArt.includes('ghibli'), d.spotArt);
+    log('回退版: 0 运行错误', errs.length===0, errs.join('|'));
     await p.close();
   }
 
