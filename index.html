@@ -403,17 +403,17 @@
   .pickCell .pr{font-size:9px;color:var(--amber-d);font-weight:800;margin-top:2px}
   .pickNote{font-size:11px;color:var(--sub);line-height:1.6}
 
-  /* 区域快捷跳转 / 缩放 / 夜间发光 */
-  .scene .areaNav{position:absolute;left:8px;bottom:26px;z-index:9;display:flex;flex-direction:column;gap:5px}
+  /* 区域快捷跳转 / 缩放 / 夜间发光（左手摇杆：摇杆在左下，按钮统一移到右侧） */
+  .scene .areaNav{position:absolute;right:8px;bottom:26px;z-index:9;display:flex;flex-direction:column;gap:5px}
   .scene .areaChip{background:rgba(255,255,255,.88);border-radius:14px;padding:4px 10px;font-size:10.5px;
     font-weight:800;color:#3c4a3a;box-shadow:0 3px 10px rgba(0,0,0,.18);cursor:pointer}
   .scene .areaChip:active{transform:scale(.95);background:#fff8e0}
-  .scene .zoomBox{position:absolute;right:20px;bottom:150px;z-index:9;display:flex;flex-direction:column;gap:5px}
+  .scene .zoomBox{position:absolute;right:20px;bottom:162px;z-index:9;display:flex;flex-direction:column;gap:5px}
   .scene .zoomBox button{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.9);
     color:#3c4a3a;font-size:16px;font-weight:900;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.2)}
   .scene .zoomBox button:active{transform:scale(.92)}
   /* 虚拟摇杆：触屏移动角色。独立指针捕获，不参与地图拖拽 */
-  .scene .joystick{position:absolute;right:16px;bottom:20px;width:116px;height:116px;z-index:10;
+  .scene .joystick{position:absolute;left:16px;bottom:20px;width:116px;height:116px;z-index:10;
     touch-action:none;pointer-events:auto}
   .scene .joyBase{position:absolute;inset:0;border-radius:50%;
     background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.17),rgba(255,255,255,.05));
@@ -512,7 +512,7 @@
           <div class="joyBase"></div>
           <div class="joyKnob" id="joyKnob"></div>
         </div>
-        <div class="hint" id="sceneHint">🕹 右下摇杆移动 · 拖地图浏览 · 点圆圈进采集点</div>
+        <div class="hint" id="sceneHint">🕹 左下摇杆移动 · 拖地图浏览 · 点圆圈进采集点</div>
         <!-- 采集点特写场景 -->
         <div class="spotView" id="spotView">
           <div class="svArt" id="svArt"></div>
