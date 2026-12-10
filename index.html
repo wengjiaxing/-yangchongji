@@ -2603,6 +2603,8 @@ setInterval(()=>{ if(!$('mainScreen').classList.contains('hidden')){ updateWeath
 // 只更新倒计时文字（不重建 DOM，避免选择弹窗被关闭）
 setInterval(()=>{ if(!$('mainScreen').classList.contains('hidden')){ updateMarketLive(); updateBubble(); } },1000);
 
+// ?quick=1 一键直达：无存档时自动选南方水乡进游戏，省去选地区步骤
+if(new URLSearchParams(location.search).get('quick')==='1' && !S.region){ S.region='shui'; save(); }
 if(S.region) enterGame(); else renderRegions();
 </script>
 <script>
