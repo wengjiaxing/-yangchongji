@@ -282,6 +282,13 @@
 2. **修复（用户选"换干净变体"，零生成额度）**：`tools/fix-ghibli-house-variants.js` 用已抠干净的素材派生变体——`house.png` ← `house3`（三层小楼水平镜像 + 冷灰调）；`house2.png` ← `house1`（石墙圆门水平镜像 + 暖棕调）；`house3.png` 保守清掉半透明米色边缘。四种 type 各一外观（小楼冷/暖、石屋原/暖），全部透明底无水印，billboard 尺寸按贴图宽高比自动算（scene3d.js 无需改）。
 3. **验证**：`verify-ghibli.js` 一条过时断言 `image.width>400` 随主图从 512→246 失效，改为 `>200`（只校验贴图确已替换，不绑具体尺寸）。verify-ghibli 全 PASS，九套回归全绿，截图 `.shots/ghibli-houses-fixed.png` 确认所有房屋干净。辅助脚本：`inspect-house3.js`（像素采样）、`shot-ghibli-fixed.js`（禁缓存截图）。
 
+### v1.16（2026-12-10）虚拟摇杆触屏移动（用户："虚拟摇杆的功能可以加"）
+1. **背景**：用户一度要 WASD，但提醒是微信小游戏、无键盘 → 撤销 WASD（git checkout，无提交），改做虚拟摇杆。触屏是唯一输入方式。
+2. **实现**：`index.html` 右下角加摇杆 DOM（底盘+摇杆头），缩放按钮上移让位；摇杆用**独立 `setPointerCapture`**，并把 `.joystick` 加入 `initCamera` 拖拽排除列表，避免重蹈"UI 全失灵"（捕获吞 click）。指针位移归一化到半径 34px，屏幕向上为正传给引擎 `setStick(x,y)`。松手/取消/失焦/打开子场景均归位。
+3. **引擎侧（scene3d.js）**：`stickAxis()` 把摇杆向量按镜头基（前 = (-sin az,-cos az)，右 = (cos az,-sin az)）换算成世界方向，**相对镜头**（推上=往画面深处走），力度按推杆长度缩放（轻推慢走）；摇杆激活时打断点击目标，与点击移动共用 `followPlayer()` 镜头跟随。`getPlayer().walking` 含摇杆状态。2D 回退版无角色系统 → 摇杆隐藏且不绑定。
+4. **时序坑**：`initCamera()` 在 `enterGame()` 里跑，此时 `scene3d.js` 经 `document.write` 异步注入、`__scene3d` 往往还没就绪 → `initJoystick` 若当场判断 `!__scene3d` 就直接隐藏，摇杆永远出不来。改为轮询 `setTimeout(initJoystick,80)` 等引擎就绪。
+5. **验证**：`tools/verify-joystick.js` 用真实指针拖动测四方向、力度、转身后方向、松手停、打断点击、子场景隐藏/恢复、2D 不初始化——全 PASS；十套回归全绿，0 运行错误。截图确认摇杆位置协调、不遮挡缩放按钮。
+
 ## 五、协作约定
 
 1. **每轮收工**：AI 自动 commit + push 到 GitHub，并在本文件追加记录

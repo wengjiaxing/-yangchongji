@@ -408,10 +408,22 @@
   .scene .areaChip{background:rgba(255,255,255,.88);border-radius:14px;padding:4px 10px;font-size:10.5px;
     font-weight:800;color:#3c4a3a;box-shadow:0 3px 10px rgba(0,0,0,.18);cursor:pointer}
   .scene .areaChip:active{transform:scale(.95);background:#fff8e0}
-  .scene .zoomBox{position:absolute;right:8px;bottom:26px;z-index:9;display:flex;flex-direction:column;gap:5px}
+  .scene .zoomBox{position:absolute;right:20px;bottom:150px;z-index:9;display:flex;flex-direction:column;gap:5px}
   .scene .zoomBox button{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.9);
     color:#3c4a3a;font-size:16px;font-weight:900;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.2)}
   .scene .zoomBox button:active{transform:scale(.92)}
+  /* 虚拟摇杆：触屏移动角色。独立指针捕获，不参与地图拖拽 */
+  .scene .joystick{position:absolute;right:16px;bottom:20px;width:116px;height:116px;z-index:10;
+    touch-action:none;pointer-events:auto}
+  .scene .joyBase{position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.17),rgba(255,255,255,.05));
+    border:2px solid rgba(255,255,255,.55);box-shadow:0 4px 16px rgba(0,0,0,.22),inset 0 0 0 2px rgba(0,0,0,.05)}
+  .scene .joyBase::before,.scene .joyBase::after{content:'';position:absolute;background:rgba(255,255,255,.3)}
+  .scene .joyBase::before{left:50%;top:13px;bottom:13px;width:1px;transform:translateX(-50%)}
+  .scene .joyBase::after{top:50%;left:13px;right:13px;height:1px;transform:translateY(-50%)}
+  .scene .joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;
+    border-radius:50%;background:radial-gradient(circle at 38% 32%,rgba(255,255,255,.97),rgba(224,234,212,.9));
+    border:2px solid rgba(255,255,255,.95);box-shadow:0 4px 12px rgba(0,0,0,.3);pointer-events:none}
   .scene.isNight .win{fill:#ffd48a}
   .scene .lampHalo{opacity:0;transition:opacity .9s}
   .scene.isNight .lampHalo{opacity:1}
@@ -495,7 +507,12 @@
           <button id="zoomIn" aria-label="放大">＋</button>
           <button id="zoomOut" aria-label="缩小">－</button>
         </div>
-        <div class="hint" id="sceneHint">🖐 按住拖动地图 · 点圆圈进采集点</div>
+        <!-- 虚拟摇杆：触屏移动角色（相对镜头，推上=往画面深处走） -->
+        <div class="joystick" id="joystick" aria-label="移动摇杆">
+          <div class="joyBase"></div>
+          <div class="joyKnob" id="joyKnob"></div>
+        </div>
+        <div class="hint" id="sceneHint">🕹 右下摇杆移动 · 拖地图浏览 · 点圆圈进采集点</div>
         <!-- 采集点特写场景 -->
         <div class="spotView" id="spotView">
           <div class="svArt" id="svArt"></div>
@@ -1778,7 +1795,7 @@ function initCamera(){
   sc.addEventListener('pointerdown', e=>{
     // 场景内的 UI 控件不启动地图拖拽：setPointerCapture 会把后续 pointerup
     // 重定向到 #scene，导致按钮的 click 永远不触发（用户反馈 UI 全失灵）。
-    if(e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin')) return;
+    if(e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin, .joystick')) return;
     drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId};
     dragMoved=0; sc.classList.add('grabbing');
     const api=window.__scene3d;
@@ -1820,6 +1837,53 @@ function initCamera(){
       if(a){ panTo(a.x,a.y,true); toast('前往「'+a.name+'」'); }
     };
   });
+  initJoystick();
+}
+/* 虚拟摇杆：独立指针捕获，不参与 #scene 的地图拖拽。
+   松手 / 取消 / 失焦 / 打开子场景都会归位，避免角色卡住一直走。 */
+function initJoystick(){
+  const j=$('joystick'), knob=$('joyKnob');
+  if(!j || !knob || j.dataset.ready) return;
+  // 2D 回退版无角色移动系统，摇杆无意义，直接隐藏且不绑定
+  if(new URLSearchParams(location.search).get('scene2d')==='1'){ j.classList.add('hidden'); return; }
+  // 3D 引擎经 document.write 异步注入，initCamera 时可能尚未就绪 → 轮询等待
+  if(!window.__scene3d){ setTimeout(initJoystick, 80); return; }
+  j.dataset.ready='1';
+  let id=null;
+  const R=34; // 摇杆头最大位移（px），底盘半径 58，留出手感余量
+  function center(){ const r=j.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2}; }
+  function update(cx,cy){
+    const c=center(); let dx=cx-c.x, dy=cy-c.y;
+    const len=Math.hypot(dx,dy);
+    if(len>R){ dx=dx/len*R; dy=dy/len*R; }
+    knob.style.transform=`translate(${dx}px,${dy}px)`;
+    const api=window.__scene3d;
+    if(api && typeof api.setStick==='function') api.setStick(dx/R, -dy/R); // 屏幕向上为正
+  }
+  function release(){
+    knob.style.transform='translate(0,0)';
+    const api=window.__scene3d;
+    if(api && typeof api.stopStick==='function') api.stopStick();
+    id=null;
+  }
+  j.addEventListener('pointerdown', e=>{
+    e.preventDefault(); e.stopPropagation();
+    id=e.pointerId;
+    try{ j.setPointerCapture(e.pointerId); }catch(_){}
+    update(e.clientX,e.clientY);
+  });
+  j.addEventListener('pointermove', e=>{
+    if(e.pointerId!==id) return;
+    e.preventDefault(); e.stopPropagation();
+    update(e.clientX,e.clientY);
+  });
+  const end=e=>{ if(e.pointerId===id) release(); };
+  j.addEventListener('pointerup', end);
+  j.addEventListener('pointercancel', end);
+  j.addEventListener('lostpointercapture', end);
+  window.addEventListener('blur', ()=>{ if(id!==null) release(); });
+  window.hideJoystick=function(){ j.classList.add('hidden'); if(id!==null) release(); };
+  window.showJoystick=function(){ j.classList.remove('hidden'); };
 }
 const AREAS={
   village:{x:470,y:772,name:'村子'},
@@ -2000,8 +2064,9 @@ function openSpot(id){
   }
   $('svBugs').innerHTML=bh;
   $('spotView').classList.add('show');
+  if(typeof window.hideJoystick==='function') window.hideJoystick();
 }
-function closeSpot(){ $('spotView').classList.remove('show'); currentSpot=null; }
+function closeSpot(){ $('spotView').classList.remove('show'); currentSpot=null; if(typeof window.showJoystick==='function') window.showJoystick(); }
 function renderSpots(){
   $('weatherTip').textContent=weatherById(S.weather).emoji+' '+weatherById(S.weather).name+' 出品';
   renderHotspots();

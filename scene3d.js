@@ -778,6 +778,23 @@
   var heroDir = 4;               // 默认背对镜头
   var walkPhase = 0;
 
+  /* ---------- 虚拟摇杆（触屏移动角色） ---------- */
+  // stick 为归一化方向 {x,y}：x 右为正，y 上为正（推上=往画面深处走，相对镜头）。
+  var stick = { x: 0, y: 0, active: false };
+  function stickAxis() {
+    if (!stick.active) return { x: 0, z: 0, mag: 0 };
+    // 与点击移动共用一套「相对镜头」方向基：
+    //   镜头前方(往画面里) = (-sin az, -cos az)；镜头右 = (cos az, -sin az)
+    var fx = -Math.sin(azimuth), fz = -Math.cos(azimuth);
+    var rx = Math.cos(azimuth), rz = -Math.sin(azimuth);
+    var dx = fx * stick.y + rx * stick.x;
+    var dz = fz * stick.y + rz * stick.x;
+    var len = Math.sqrt(dx * dx + dz * dz) || 1;
+    var mag = Math.min(1, Math.sqrt(stick.x * stick.x + stick.y * stick.y)); // 轻推慢走
+    return { x: dx / len, z: dz / len, mag: mag };
+  }
+  function resetStick() { stick.x = stick.y = 0; stick.active = false; }
+
   // 按世界移动方向(dx,dz)算出相对镜头的 8 方向 index
   function faceMove(dx, dz) {
     var moveAng = Math.atan2(dx, dz);   // 朝向角：以 +Z 为 0
@@ -785,6 +802,15 @@
     while (delta > Math.PI) delta -= Math.PI * 2;
     while (delta < -Math.PI) delta += Math.PI * 2;
     heroDir = ((Math.round(delta / (Math.PI / 4)) % 8) + 8) % 8;
+  }
+  // 镜头焦点平滑跟随角色（点击移动 / 摇杆共用）
+  function followPlayer() {
+    var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
+    var lerpX = fx + (player.x - fx) * 0.08;
+    var lerpZ = fz + (player.z - fz) * 0.08;
+    cam.x = lerpX - cam.w / 2; cam.y = lerpZ - cam.h / 2;
+    clampCam();
+    updateCamera();
   }
 
   /* ---------- 采集点 PIN 位置（与旧版一致） ---------- */
@@ -1186,9 +1212,18 @@
     lastFrameMs = nowMs;
     updateDayNight();
     updateWeatherVisual(dt);
-    // 点击移动：角色朝目标走，镜头焦点平滑跟随
+    // 移动：虚拟摇杆优先（打断点击目标），否则走点击地面目标。两者都让镜头焦点跟随角色。
     var walking = false;
-    if (moveTarget) {
+    var sa = stickAxis();
+    if (sa.mag > 0.01) {
+      moveTarget = null;                          // 摇杆接管，取消点击目标
+      var sspeed = 210 * dt * sa.mag;             // 满推 ≈ 210 世界单位/秒，轻推按比例变慢
+      player.x = Math.max(0, Math.min(WPX, player.x + sa.x * sspeed));
+      player.z = Math.max(0, Math.min(HPX, player.z + sa.z * sspeed));
+      faceMove(sa.x, sa.z);                       // 按行进方向切 8 方向
+      walking = true;
+      followPlayer();
+    } else if (moveTarget) {
       var ddx = moveTarget.x - player.x, ddz = moveTarget.z - player.z;
       var dist = Math.sqrt(ddx * ddx + ddz * ddz);
       var step = 3.2; // 每帧世界单位
@@ -1201,13 +1236,7 @@
         player.x += nx * step; player.z += nz * step;
         faceMove(nx, nz);             // 按行进方向切 8 方向
         walking = true;
-        // 镜头焦点跟随角色（保持第三人称构图）
-        var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
-        var lerpX = fx + (player.x - fx) * 0.08;
-        var lerpZ = fz + (player.z - fz) * 0.08;
-        cam.x = lerpX - cam.w / 2; cam.y = lerpZ - cam.h / 2;
-        clampCam();
-        updateCamera();
+        followPlayer();               // 镜头焦点跟随角色（保持第三人称构图）
       }
     }
     // 行走动画：按当前方向的 4 帧迈步 + 身体起伏；静止用站立帧 + 呼吸
@@ -1284,8 +1313,17 @@
     style: STYLE, billboards: billboards, bugs: bugs,
     hero: hero, pitch: PITCH,
     // 供测试/外部驱动角色
-    getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget }; },
+    getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget || stick.active }; },
     moveTo: function (x, z) { moveTarget = { x: x, z: z }; },
+    // 虚拟摇杆：x 右为正、y 上为正，均归一化到 [-1,1]；传 0,0 或 stop 停止
+    setStick: function (x, y) {
+      stick.x = Math.max(-1, Math.min(1, x || 0));
+      stick.y = Math.max(-1, Math.min(1, y || 0));
+      stick.active = (Math.sqrt(stick.x * stick.x + stick.y * stick.y) > 0.12);
+      if (!stick.active) { stick.x = stick.y = 0; }
+      else { moveTarget = null; }                 // 摇杆真正接管时才取消点击目标
+    },
+    stopStick: resetStick,
     dirKeys: DIR_KEYS,
     dirFrames: heroDirFrames,
     // 拖拽平移：按下时冻结相机姿态 + 起点地面坐标；移动时按同一姿态反投影，
