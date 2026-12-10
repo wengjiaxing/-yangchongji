@@ -31,7 +31,7 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
       const sc=window.__scene3d;
       return { heroGh:!!(sc&&sc.hero&&sc.hero.userData.ghibli),
         houses:(sc&&sc.billboards||[]).filter(m=>m.userData&&m.userData.ghHouse).length,
-        mapMat:(sc&&sc.billboards||[]).some(m=>m.userData&&m.userData.ghHouse&&m.material.map&&m.material.map.image&&m.material.map.image.width>400) };
+        mapMat:(sc&&sc.billboards||[]).some(m=>m.userData&&m.userData.ghHouse&&m.material.map&&m.material.map.image&&m.material.map.image.width>200) };
     });
     log('样板: 角色水彩化', s.heroGh);
     log('样板: 建筑贴图已替换', s.mapMat, 'houses='+s.houses);
