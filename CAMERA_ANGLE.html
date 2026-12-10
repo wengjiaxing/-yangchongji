@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>养虫记 · 摄像机角度验证</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#171512;color:#e8dcc8;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1000px;margin:auto;padding:18px 16px 50px}
+  h1{font-size:21px;color:#f7e7c4}h1 small{display:block;font-size:12px;color:#9d907a;font-weight:500;margin-top:5px}
+  h2{font-size:15px;color:#f0d9a8;margin:24px 0 10px;border-left:3px solid #d9a441;padding-left:9px}
+  p{font-size:13px;line-height:1.8;color:#cbbda4}
+  .note{background:#241f19;border:1px solid #3b3327;border-radius:10px;padding:12px 14px;font-size:12px;line-height:1.85;color:#bdb096;margin-top:12px}
+  .note b{color:#f0cf8e}
+  .big{background:#241f19;border:1px solid #3b3327;border-radius:12px;padding:14px;margin-top:12px}
+  .big canvas{width:100%;display:block;border-radius:8px;background:#000}
+  #ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  #ctl button{background:#332e28;border:1px solid #5a4d3a;color:#e8d9bb;border-radius:8px;padding:8px 12px;font-size:12px;cursor:pointer;font-weight:700}
+  #ctl button.on{background:#d9a441;color:#2b2113;border-color:#d9a441}
+  #ang{font-size:14px;color:#f0cf8e;font-weight:800;margin-left:6px}
+  input[type=range]{flex:1;min-width:180px;accent-color:#d9a441}
+  .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:12px;line-height:1.7;margin-top:10px}
+  .kv .k{color:#d9a441;font-weight:700}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+  th,td{border:1px solid #3b3327;padding:8px 10px;text-align:left;line-height:1.6}
+  th{background:#2b251d;color:#f0cf8e}td{color:#cbbda4}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>摄像机角度验证<small>基于 PokeBonk 真实游戏截图（青翠森林 v0.8.90）的视角分析 · 用我们的 2.5D 场景复现对照</small></h1>
+
+  <h2>一、视频/游戏里的角度到底是什么</h2>
+  <p>我把攻略站的实机画面放大看了：画面上方能看到天空和远山（约占画面 15%），角色在屏幕中下方，地面占绝大部分。这是典型的<b style="color:#f0cf8e">固定俯角跟随镜头</b>——俯角约 <b style="color:#f0cf8e">25°–35°</b>，不是能自由旋转抬高的那种。</p>
+
+  <div class="note">
+    <b>你的判断是对的，但原因比"面片会露馅"更根本：</b>这类割草游戏镜头是<b>跟着角色走的固定机位</b>，玩家只控制走位、镜头永远保持同一个俯角。这样设计的目的有三个：① 2D 面片角色/建筑在任何角度都好看；② 玩家永远知道自己在画面哪个位置、怪从哪来；③ 移动的是世界，镜头不转，不会晕。<br>
+    <b>所以"摄像机无法再抬高"不是技术限制，是刻意锁死的设计选择。</b>
+  </div>
+
+  <h2>二、不同俯角下面片建筑的表现（拖动看）</h2>
+  <div class="big">
+    <canvas id="cv"></canvas>
+    <div id="ctl">
+      <button data-a="20">20° 近水平</button>
+      <button data-a="30" class="on">30° 视频角度</button>
+      <button data-a="45">45°</button>
+      <button data-a="65">65° 高俯视</button>
+      <button data-a="88">88° 接近垂直</button>
+      <input type="range" id="rg" min="8" max="89" value="30">
+      <span id="ang">俯角 30°</span>
+    </div>
+    <div class="kv">
+      <div class="k">能看到什么</div><div id="desc"></div>
+      <div class="k">建筑表现</div><div id="bdesc"></div>
+      <div class="k">适合我们吗</div><div id="suit"></div>
+    </div>
+  </div>
+
+  <h2>三、结论：我们该锁哪个角度</h2>
+  <table>
+    <tr><th>方案</th><th>俯角</th><th>优点</th><th>问题</th></tr>
+    <tr><td>视频游戏（PokeBonk）</td><td>25°–35°</td><td>有天空、有纵深、面片自然、割草视野好</td><td>地面占比相对少，采集类玩法看不清脚下的虫</td></tr>
+    <tr><td>我们的建议</td><td><b style="color:#8fce7a">38°–45°</b></td><td>兼顾纵深和地面可见面积，找虫/采集更清楚，面片仍成立</td><td>天空变少，需要用远景/雾补氛围</td></tr>
+    <tr><td>为什么不是 65°+</td><td>高俯视</td><td>地面看得最清</td><td>面片建筑会"躺倒"露馅，变成一条线，必须改成真 3D 或俯视贴图</td></tr>
+  </table>
+  <div class="note">
+    <b>落地做法：</b>镜头跟着玩家/相机中心走，<b>俯角锁死在 42°</b>，只允许左右旋转（绕 Y 轴）和缩放。这样我们既拿到视频游戏那种"有天空有纵深"的画面，又比它多看一点地面——对"养虫、找虫、采集"的玩法更实用。实现上就是把相机的 phi 角固定，只放开 theta（水平旋转），这正是我们在 TECH_25D demo 里做的 cylindrical billboard 的配套设置。
+  </div>
+</div>
+
+<script src="assets/vendor/three/three.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  var cv=document.getElementById('cv');
+  var W=cv.clientWidth||900,H=430;
+  var renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W,H,false);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  var scene=new THREE.Scene();scene.background=new THREE.Color(0xbfe3f5);scene.fog=new THREE.Fog(0xbfe3f5,34,75);
+  var cam=new THREE.PerspectiveCamera(45,W/H,.1,200);
+  var target=new THREE.Vector3(0,0,0);
+  var dist=26,azimuth=Math.PI/4;
+  var hemi=new THREE.HemisphereLight(0xd7efff,0x7a9a52,.9);scene.add(hemi);
+  var sun=new THREE.DirectionalLight(0xfff1d2,1.6);sun.position.set(18,26,12);sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-22;sun.shadow.camera.right=22;
+  sun.shadow.camera.top=22;sun.shadow.camera.bottom=-22;sun.shadow.camera.far=80;scene.add(sun);
+  // 地面 + 远山
+  var gg=new THREE.PlaneGeometry(80,80,40,40);gg.rotateX(-Math.PI/2);
+  var gp=gg.attributes.position;
+  for(var i=0;i<gp.count;i++){var x=gp.getX(i),z=gp.getZ(i),y=Math.sin(x*.2)*Math.cos(z*.18)*.32+Math.sin(x*.07+z*.11)*.24;
+    if(Math.abs(x)<14&&Math.abs(z)<14)y*=.2;gp.setY(i,y);}
+  gg.computeVertexNormals();
+  var ground=new THREE.Mesh(gg,new THREE.MeshLambertMaterial({color:0x86b65a,flatShading:true}));
+  ground.receiveShadow=true;scene.add(ground);
+  [[-34,-26,9,0x6f9a55],[0,-36,12,0x6b9450],[33,-28,10,0x749c59]].forEach(function(m){
+    var hill=new THREE.Mesh(new THREE.SphereGeometry(m[2],10,6),new THREE.MeshLambertMaterial({color:m[3],flatShading:true}));
+    hill.position.set(m[0],-2,m[1]);hill.scale.y=.45;scene.add(hill);
+  });
+  // 假 2D 建筑贴图
+  function tex(t){
+    var c=document.createElement('canvas');c.width=128;c.height=160;var x=c.getContext('2d');
+    x.fillStyle=['#f3e5cd','#f7d9b8','#e9e2cf'][t%3];x.fillRect(18,64,92,88);
+    x.fillStyle=['#b9482d','#cf6a35','#8d4b32'][t%3];x.beginPath();x.moveTo(8,70);x.lineTo(64,18);x.lineTo(120,70);x.closePath();x.fill();
+    x.strokeStyle='#6d4728';x.lineWidth=5;x.strokeRect(18,64,92,88);
+    x.beginPath();x.moveTo(64,64);x.lineTo(64,152);x.moveTo(18,104);x.lineTo(110,104);x.stroke();
+    x.fillStyle='#5c3a24';x.fillRect(54,112,20,36);x.fillStyle='#8fd0e8';x.fillRect(26,80,18,18);x.fillRect(84,80,18,18);
+    var ct=new THREE.CanvasTexture(c);ct.colorSpace=THREE.SRGBColorSpace;return ct;
+  }
+  var bills=[];
+  [[-10,2],[-4,-3],[6,-4],[13,3],[-15,-8]].forEach(function(p,i){
+    var h=4.2;
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(h*.8,h),
+      new THREE.MeshLambertMaterial({map:tex(i),transparent:true,alphaTest:.3,side:THREE.DoubleSide}));
+    m.position.set(p[0],h/2,p[1]);m.castShadow=true;scene.add(m);bills.push(m);
+    var base=new THREE.Mesh(new THREE.BoxGeometry(h*.6,.35,1.2),new THREE.MeshLambertMaterial({color:0xa69e8d,flatShading:true}));
+    base.position.set(p[0],.18,p[1]);scene.add(base);
+  });
+  // 2D 角色
+  function bugTex(){
+    var c=document.createElement('canvas');c.width=96;c.height=96;var x=c.getContext('2d');
+    x.fillStyle='#7cbf5a';x.beginPath();x.ellipse(48,52,22,28,0,0,Math.PI*2);x.fill();
+    x.fillStyle='#2b3b24';x.beginPath();x.arc(40,36,5,0,Math.PI*2);x.arc(56,36,5,0,Math.PI*2);x.fill();
+    var t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+  }
+  var bug=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2),
+    new THREE.MeshLambertMaterial({map:bugTex(),transparent:true,alphaTest:.3,side:THREE.DoubleSide}));
+  bug.position.set(0,1.1,2);scene.add(bug);
+
+  var angle=30,desc=document.getElementById('desc'),bdesc=document.getElementById('bdesc'),suit=document.getElementById('suit'),ang=document.getElementById('ang');
+  function updateCam(){
+    var phi=(90-angle)*Math.PI/180; // phi 是与 Y 轴夹角
+    cam.position.set(target.x+dist*Math.sin(phi)*Math.cos(azimuth),
+                     target.y+dist*Math.cos(phi),
+                     target.z+dist*Math.sin(phi)*Math.sin(azimuth));
+    cam.lookAt(target);
+  }
+  function updateText(){
+    ang.textContent='俯角 '+angle+'°';
+    if(angle<=25){
+      desc.textContent='天空和远山占画面大块（约 20%+），地面被压扁，地平线明显。';
+      bdesc.textContent='建筑正面完整可见，非常自然——这就是视频游戏的角度。';
+      suit.textContent='割草战斗合适，但找虫/采集时地面信息太少。';
+    }else if(angle<=45){
+      desc.textContent='天空收窄到一条（约 8–12%），地面面积充足，仍有明显纵深。';
+      bdesc.textContent='建筑正面仍完整，圆柱 billboard 完全成立，不露馅。';
+      suit.textContent='✓ 推荐区间：兼顾画面氛围与地面可见度。';
+    }else if(angle<=60){
+      desc.textContent='天空基本消失，画面几乎全是地面，纵深靠远山和雾维持。';
+      bdesc.textContent='建筑开始被"压扁"，侧面露馅风险上升。';
+      suit.textContent='可用但氛围下降，需要额外补远景。';
+    }else{
+      desc.textContent='接近垂直俯视，完全看不到天空，像俯视地图。';
+      bdesc.textContent='✗ 面片建筑"躺倒"变成一条线，彻底露馅。';
+      suit.textContent='✗ 不适合 billboard，必须用真 3D 模型或俯视贴图。';
+    }
+  }
+  document.querySelectorAll('#ctl button[data-a]').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('#ctl button[data-a]').forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');angle=+b.dataset.a;document.getElementById('rg').value=angle;
+      updateCam();updateText();
+    };
+  });
+  document.getElementById('rg').oninput=function(){
+    angle=+this.value;document.querySelectorAll('#ctl button[data-a]').forEach(function(x){x.classList.remove('on')});
+    updateCam();updateText();
+  };
+  // 拖拽旋转水平角
+  var drag=false,lx=0;
+  cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;});
+  window.addEventListener('pointermove',function(e){
+    if(!drag)return;azimuth-=(e.clientX-lx)*.005;lx=e.clientX;updateCam();
+  });
+  window.addEventListener('pointerup',function(){drag=false;});
+  cv.addEventListener('wheel',function(e){e.preventDefault();dist=Math.max(14,Math.min(42,dist*(e.deltaY>0?1.08:.92)));updateCam();},{passive:false});
+  window.addEventListener('resize',function(){W=cv.clientWidth;renderer.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();});
+  updateCam();updateText();
+  (function tick(){
+    requestAnimationFrame(tick);
+    bills.forEach(function(m){m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z);});
+    bug.rotation.y=Math.atan2(cam.position.x-bug.position.x,cam.position.z-bug.position.z);
+    renderer.render(scene,cam);
+  })();
+})();
+</script>
+</body>
+</html>

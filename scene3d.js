@@ -1,0 +1,682 @@
+/* =====================================================================
+   scene3d.js — 2.5D 场景引擎（3D 地面 + Billboard 建筑 + 2D 虫子）
+   ---------------------------------------------------------------------
+   设计原则（来自 PokeBonk 实机分析）：
+   1) 3D 地面负责纵深，Billboard 面片建筑负责美术，2D 精灵负责角色/虫。
+   2) 第三人称：玩家角色为镜头焦点，镜头锁定在其背后 30° 俯角，只允许水平旋转 + 缩放。
+   3) 风格=一组参数（STYLE），换风格只改数字，不重做素材。
+   4) 完全兼容 index.html 的窗口接口：applyCam/fitCam/panTo/clampCam/
+      buildAll/renderHotspots/__scene2，玩法代码零改动。
+   ===================================================================== */
+(function () {
+  'use strict';
+  var sceneEl = document.getElementById('scene');
+  if (!sceneEl || typeof THREE === 'undefined') return;
+
+  /* ---------- 风格参数（对齐 STYLE_SAMPLES 的 ② 治愈田园） ---------- */
+  var STYLE = {
+    sky: 0xd8eef2, fog: 0xd8eef2,
+    hemiSky: 0xf0fbfd, hemiGnd: 0x9db885, hemi: 1.0,
+    sun: 0xfff4e2, sunI: 1.25, fill: 0.5, sunPos: [14, 30, 16],
+    grass: 0x9fc884, grass2: 0x92bd79, grass3: 0xb0d397, path: 0xead9b6,
+    wall: ['#faf0dc', '#f7e2c8', '#f0ebd8'], timber: '#a07a52', timber2: '#b18d63',
+    roof: ['#c9805e', '#d99a6a', '#b8825e'], stone: '#c4bbab',
+    leaves: [0x82b56e, 0x96c886, 0x6fa25d], trunk: 0x8d7054,
+    flower: ['#ef9a9a', '#f5d685', '#c8a8d8'], water: 0x8ccfdc,
+    nightSky: 0x121a30, nightFog: 0x1a2440
+  };
+
+  /* ---------- 世界尺寸：与旧版一致（88x60 瓦片 ×16px） ---------- */
+  var T = 16, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
+  WORLD.w = WPX; WORLD.h = HPX;
+  cam.w = 340; cam.minW = 220; cam.maxW = 900;
+
+  /* ---------- 画布插入 ---------- */
+  var svgEl = document.getElementById('isoScene');
+  if (svgEl) svgEl.style.display = 'none';
+  var oldCanvas = document.getElementById('mapCanvas');
+  if (oldCanvas) oldCanvas.style.display = 'none';
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  var cvs = renderer.domElement;
+  cvs.id = 'mapCanvas3d';
+  cvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;touch-action:none';
+  var anchor = document.getElementById('nightMask');
+  sceneEl.insertBefore(cvs, anchor || null);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(STYLE.sky);
+  scene.fog = new THREE.Fog(STYLE.fog, 420, 1050);
+  var camera = new THREE.PerspectiveCamera(42, 1, 0.5, 1400);
+
+  /* ---------- 灯光 ---------- */
+  var hemi = new THREE.HemisphereLight(STYLE.hemiSky, STYLE.hemiGnd, STYLE.hemi);
+  scene.add(hemi);
+  var sun = new THREE.DirectionalLight(STYLE.sun, STYLE.sunI);
+  sun.position.set(STYLE.sunPos[0], STYLE.sunPos[1], STYLE.sunPos[2]);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+  sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 200;
+  sun.shadow.bias = -0.0008;
+  scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xbcd8ff, STYLE.fill);
+  fill.position.set(-30, 20, -40); scene.add(fill);
+
+  function lam(c, o) { return new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o || {})); }
+  var M = {
+    grass: lam(STYLE.grass), grass2: lam(STYLE.grass2), grass3: lam(STYLE.grass3),
+    path: lam(STYLE.path), stone: lam(STYLE.stone),
+    trunk: lam(STYLE.trunk), l0: lam(STYLE.leaves[0]), l1: lam(STYLE.leaves[1]), l2: lam(STYLE.leaves[2]),
+    water: lam(STYLE.water, { transparent: true, opacity: 0.9 }),
+    f0: lam(STYLE.flower[0]), f1: lam(STYLE.flower[1]), f2: lam(STYLE.flower[2]),
+    soil: lam(0x9a8060), crop: lam(0x9ec46a)
+  };
+
+  /* ---------- 3D 地面 ---------- */
+  var gGeo = new THREE.PlaneGeometry(WPX, HPX, 60, 44);
+  gGeo.rotateX(-Math.PI / 2);
+  var gp = gGeo.attributes.position;
+  for (var i = 0; i < gp.count; i++) {
+    var x = gp.getX(i), z = gp.getZ(i);
+    var y = Math.sin(x * 0.012) * Math.cos(z * 0.014) * 3.2 + Math.sin(x * 0.004 + z * 0.007) * 2.4;
+    // 村镇核心区压平
+    var d = Math.sqrt(Math.pow(x - WPX / 2, 2) + Math.pow(z - HPX / 2, 2));
+    if (d < 260) y *= 0.12;
+    gp.setY(i, y);
+  }
+  gGeo.computeVertexNormals();
+  var ground = new THREE.Mesh(gGeo, M.grass);
+  ground.position.set(WPX / 2, 0, HPX / 2);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // 草地色块：低饱和 + 低不透明度，避免绘本风场景里出现突兀的浅色多边形
+  for (var i = 0; i < 90; i++) {
+    var px = Math.random() * WPX, pz = Math.random() * HPX;
+    var patchMat = (Math.random() < .5 ? M.grass2 : M.grass3).clone();
+    patchMat.transparent = true; patchMat.opacity = .55;
+    var patch = new THREE.Mesh(new THREE.CircleGeometry(20 + Math.random() * 50, 9), patchMat);
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(px, 0.6, pz);
+    patch.receiveShadow = true;
+    scene.add(patch);
+  }
+
+  /* ---------- 石板路（连接各区域） ---------- */
+  function road(points, width) {
+    var curve = new THREE.CatmullRomCurve3(points.map(function (p) { return new THREE.Vector3(p[0], 1.2, p[1]); }));
+    var n = Math.max(2, Math.floor(curve.getLength() / (width * 0.7)));
+    var inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(width * .62, width * .62, 1.4, 6), M.path, n);
+    var d = new THREE.Object3D();
+    for (var i = 0; i < n; i++) {
+      var p = curve.getPoint(i / (n - 1));
+      d.position.set(p.x + (Math.random() - .5) * width * .5, 1.2, p.z + (Math.random() - .5) * width * .5);
+      d.rotation.y = Math.random() * Math.PI;
+      var s = .85 + Math.random() * .35; d.scale.set(s, 1, s);
+      d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
+    }
+    inst.receiveShadow = true; scene.add(inst);
+  }
+  // 村子→镇上主轴；村子→野外；村子→农田；→竹林
+  road([[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]], 16);
+  road([[26*T,26*T],[21*T,18*T],[16*T,10*T]], 14);
+  road([[26*T,26*T],[19*T,36*T],[12*T,48*T]], 14);
+  road([[38*T,27*T],[50*T,20*T],[66*T,14*T]], 13);
+
+  /* ---------- Billboard 建筑贴图（程序化 2D 欧式房子） ---------- */
+  function houseTexture(type, seed) {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 152;
+    var x = c.getContext('2d');
+    var wall = STYLE.wall[type % 3], roof = STYLE.roof[type % 3];
+    // 石基
+    x.fillStyle = STYLE.stone; x.fillRect(14, 138, 100, 14);
+    // 墙
+    x.fillStyle = wall; x.fillRect(18, 60, 92, 80);
+    // 屋顶（人字）
+    x.fillStyle = roof; x.beginPath(); x.moveTo(6, 64); x.lineTo(64, 12); x.lineTo(122, 64); x.closePath(); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.12)'; x.beginPath(); x.moveTo(64, 12); x.lineTo(122, 64); x.lineTo(64, 64); x.closePath(); x.fill();
+    // 半木梁
+    x.strokeStyle = STYLE.timber; x.lineWidth = 5; x.strokeRect(18, 60, 92, 80);
+    x.beginPath(); x.moveTo(64, 60); x.lineTo(64, 140); x.moveTo(18, 98); x.lineTo(110, 98); x.stroke();
+    x.lineWidth = 3; x.beginPath(); x.moveTo(22, 64); x.lineTo(41, 96); x.moveTo(106, 64); x.lineTo(87, 96); x.stroke();
+    // 门
+    x.fillStyle = '#7a5638'; x.fillRect(54, 108, 20, 32);
+    x.fillStyle = '#c9a86a'; x.beginPath(); x.arc(70, 124, 2, 0, Math.PI * 2); x.fill();
+    // 窗 + 花箱
+    x.fillStyle = '#a8dcea'; x.fillRect(26, 74, 18, 18); x.fillRect(84, 74, 18, 18);
+    x.fillStyle = STYLE.timber2; x.fillRect(24, 92, 22, 5); x.fillRect(82, 92, 22, 5);
+    x.fillStyle = STYLE.flower[seed % 3]; x.fillRect(28, 89, 5, 5);
+    x.fillStyle = STYLE.flower[(seed + 1) % 3]; x.fillRect(38, 89, 5, 5);
+    x.fillStyle = STYLE.flower[(seed + 2) % 3]; x.fillRect(88, 89, 5, 5);
+    // 烟囱
+    x.fillStyle = STYLE.stone; x.fillRect(92, 24, 12, 26);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function churchTexture() {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 176;
+    var x = c.getContext('2d');
+    x.fillStyle = STYLE.wall[2]; x.fillRect(20, 70, 88, 82);
+    x.fillStyle = STYLE.roof[2]; x.beginPath(); x.moveTo(12, 74); x.lineTo(64, 34); x.lineTo(116, 74); x.closePath(); x.fill();
+    // 钟塔
+    x.fillStyle = STYLE.wall[0]; x.fillRect(48, 22, 32, 54);
+    x.fillStyle = STYLE.roof[0]; x.beginPath(); x.moveTo(42, 24); x.lineTo(64, 2); x.lineTo(86, 24); x.closePath(); x.fill();
+    x.fillStyle = STYLE.timber; x.fillRect(62, 6, 4, 12); x.fillRect(58, 9, 12, 4);
+    x.fillStyle = '#a8dcea'; x.fillRect(58, 34, 12, 16);
+    x.fillStyle = '#7a5638'; x.fillRect(56, 118, 16, 34);
+    x.fillStyle = '#a8dcea'; x.fillRect(28, 86, 14, 18); x.fillRect(86, 86, 14, 18);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  var billboards = [];
+  function addBillboard(tex, wx, wz, h, rot) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h),
+      new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+    m.position.set(wx, h / 2 - 2, wz);
+    m.rotation.y = rot || 0;
+    m.castShadow = true;
+    m.userData.baseY = h / 2;
+    scene.add(m); billboards.push(m);
+    // 石基底座，避免贴纸感（下探入地面，消除浮空）
+    var base = new THREE.Mesh(new THREE.BoxGeometry(h * .55, 8, h * .22), lam(STYLE.stone));
+    base.position.set(wx, 0, wz); base.castShadow = true; scene.add(base);
+    return m;
+  }
+
+  // 村镇建筑布局（按区域规划，不是随机摆）
+  var HOUSES = [
+    // 村子
+    [22*T,22*T,0],[29*T,22*T,1],[33*T,27*T,2],[20*T,30*T,0],[27*T,31*T,1],
+    [24*T,25*T,2],[31*T,30*T,0],
+    // 镇上
+    [58*T,25*T,1],[62*T,25*T,2],[67*T,26*T,0],[59*T,32*T,2],[65*T,32*T,1],[69*T,30*T,0],
+    // 野外边缘
+    [14*T,13*T,1],[19*T,8*T,0],
+    // 竹林边缘
+    [62*T,11*T,2],[70*T,17*T,0],
+    // 农田边
+    [9*T,45*T,1],[16*T,51*T,0]
+  ];
+  HOUSES.forEach(function (h, i) { addBillboard(houseTexture(h[2], i), h[0], h[1], 30 + (i % 3) * 4); });
+  // 教堂（镇上地标）
+  addBillboard(churchTexture(), 72 * T, 24 * T, 52);
+
+  /* ---------- 3D 树 / 灌木 ---------- */
+  function tree(wx, wz, s, t) {
+    var g = new THREE.Group(); g.position.set(wx, 0, wz); g.scale.setScalar(s);
+    var tr = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4, 26, 6), M.trunk);
+    tr.position.y = 13; tr.castShadow = true; g.add(tr);
+    var lm = [M.l0, M.l1, M.l2][t % 3];
+    [[0, 36, 0, 18], [12, 32, 6, 14], [-11, 33, -5, 15], [2, 47, -4, 14]].forEach(function (b) {
+      var l = new THREE.Mesh(new THREE.IcosahedronGeometry(b[3], 0), lm);
+      l.position.set(b[0], b[1], b[2]); l.castShadow = true; g.add(l);
+    });
+    scene.add(g);
+  }
+  var TREES = [
+    [6*T,10*T],[10*T,6*T],[26*T,10*T],[34*T,12*T],[40*T,6*T],[48*T,10*T],
+    [76*T,8*T],[80*T,20*T],[76*T,36*T],[64*T,42*T],[52*T,48*T],[40*T,52*T],
+    [26*T,52*T],[16*T,56*T],[6*T,48*T],[4*T,30*T],[8*T,20*T],[44*T,34*T],[50*T,38*T]
+  ];
+  // 低模树/灌木已由下方 AI 绘本风 billboard 取代，不再创建 3D 硬几何，避免风格割裂。
+  // TREES 数组保留为桂花树的摆放坐标。
+  for (var i = 0; i < 8; i++) {
+    var px = Math.random() * WPX, pz = Math.random() * HPX;
+    // 保留极少量近地草点做地面过渡，其余交给 AI 素材
+    if (i % 2 === 0) {
+      var b = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + Math.random() * 4, 0), M.l2);
+      b.position.set(px, 3, pz); b.castShadow = true; scene.add(b);
+    }
+  }
+
+  /* ---------- 竹林 ----------
+     低模竹竿已全部由 AI 透明底竹子 billboard 取代（见下方 placeNature），不再创建。 */
+
+  /* ---------- AI 生成自然素材（透明底 billboard） ----------
+     参考视频号里 Pure Nature 2 : Asian Valley 的竹林/山谷/田园氛围，
+     用本项目自生成的 4 张透明底素材重做，授权干净、风格统一。
+     加载完必须 needsUpdate，否则 Three.js 不会把像素上传到 GPU（之前角色踩过这个坑）。 */
+  var NATURE_KEYS = ['bamboo', 'osmanthus', 'ferns', 'rocks'];
+  var natureLoaded = {};
+  var naturePlaced = false;
+  function natureBillboard(key, wx, wz, h) {
+    var tex = natureLoaded[key];
+    if (!tex) return;
+    var m = new THREE.Mesh(
+      new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h),
+      new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: .08, side: THREE.DoubleSide })
+    );
+    m.position.set(wx, h / 2, wz);
+    m.userData.nature = true;
+    scene.add(m);
+    billboards.push(m);   // 复用建筑 billboard 的绕 Y 转向相机逻辑
+  }
+  // 点到线段距离：用于让蕨类/岩石避开石板路
+  function distToSeg(px, pz, ax, az, bx, bz) {
+    var dx = bx - ax, dz = bz - az;
+    var t = ((px - ax) * dx + (pz - az) * dz) / Math.max(1, dx * dx + dz * dz);
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  }
+  var ROADS = [
+    [[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]],
+    [[26*T,26*T],[21*T,18*T],[16*T,10*T]],
+    [[26*T,26*T],[19*T,36*T],[12*T,48*T]],
+    [[38*T,27*T],[50*T,20*T],[66*T,14*T]]
+  ];
+  function onRoad(x, z, pad) {
+    for (var r = 0; r < ROADS.length; r++) {
+      var seg = ROADS[r];
+      for (var i = 0; i < seg.length - 1; i++) {
+        if (distToSeg(x, z, seg[i][0], seg[i][1], seg[i+1][0], seg[i+1][1]) < pad) return true;
+      }
+    }
+    return false;
+  }
+  function placeNature() {
+    if (naturePlaced) return;
+    for (var i = 0; i < NATURE_KEYS.length; i++) if (!natureLoaded[NATURE_KEYS[i]]) return;
+    naturePlaced = true;
+    // 竹林：替代低模竹竿，密集丛生
+    for (var i = 0; i < 22; i++) {
+      natureBillboard('bamboo', (60 + Math.random() * 14) * T, (8 + Math.random() * 14) * T, 42 + Math.random() * 16);
+    }
+    // 桂花树：原低模树位置 + 村口/镇上点缀，替换掉硬边树
+    var treeSpots = TREES.concat([[17*T,26*T],[33*T,20*T],[45*T,27*T],[56*T,21*T],[71*T,31*T],[24*T,38*T],[38*T,15*T],[52*T,38*T]]);
+    treeSpots.forEach(function (p, i) {
+      natureBillboard('osmanthus', p[0], p[1], 34 + (i % 4) * 4);
+    });
+    // 蕨丛：散布在草地，避开石板路
+    for (var i = 0, tries = 0; i < 46 && tries < 300; tries++) {
+      var fx = Math.random() * WPX, fz = Math.random() * HPX;
+      if (onRoad(fx, fz, 26)) continue;
+      natureBillboard('ferns', fx, fz, 9 + Math.random() * 7); i++;
+    }
+    // 岩石：塘边、田埂、竹林口
+    [[30*T,41*T],[34*T,47*T],[9*T,42*T],[18*T,46*T],[58*T,12*T],[73*T,19*T],[48*T,8*T],[6*T,26*T]].forEach(function (p, i) {
+      natureBillboard('rocks', p[0], p[1], 10 + (i % 3) * 3);
+    });
+  }
+  NATURE_KEYS.forEach(function (key) {
+    var img = new Image();
+    img.onload = function () {
+      var tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;   // 关键：上传像素到 GPU
+      natureLoaded[key] = tex;
+      placeNature();
+      renderWorld();
+    };
+    img.onerror = function () { console.warn('[nature] asset failed: ' + key); };
+    img.src = 'assets/nature/' + key + '.png';
+  });
+
+  /* ---------- 池塘 / 农田 ---------- */
+  var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 20), M.water);
+  pond.rotation.x = -Math.PI / 2; pond.position.set(32 * T, 1.5, 44 * T);
+  scene.add(pond);
+  var pondRing = new THREE.Mesh(new THREE.RingGeometry(68, 80, 20), M.stone);
+  pondRing.rotation.x = -Math.PI / 2; pondRing.position.set(32 * T, 1.6, 44 * T);
+  scene.add(pondRing);
+  // 农田田垄
+  for (var i = 0; i < 8; i++) {
+    var row = new THREE.Mesh(new THREE.BoxGeometry(180, 2, 12), M.soil);
+    row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); scene.add(row);
+    var crop = new THREE.Mesh(new THREE.BoxGeometry(180, 1, 6), M.crop);
+    crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); scene.add(crop);
+  }
+
+  /* ---------- 2D 虫子精灵（billboard，场景里飞） ---------- */
+  function bugTexture(kind) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    var x = c.getContext('2d');
+    if (kind === 0) { // 蝴蝶
+      x.fillStyle = '#e98fb0'; x.beginPath(); x.ellipse(22, 30, 12, 16, -.4, 0, Math.PI * 2); x.ellipse(42, 30, 12, 16, .4, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#f7d1e0'; x.beginPath(); x.ellipse(22, 30, 5, 8, -.4, 0, Math.PI * 2); x.ellipse(42, 30, 5, 8, .4, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#4a3b32'; x.fillRect(30, 22, 4, 24);
+    } else if (kind === 1) { // 瓢虫
+      x.fillStyle = '#e2574e'; x.beginPath(); x.arc(32, 34, 18, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#33251f'; x.fillRect(30, 18, 4, 32); x.beginPath(); x.arc(32, 18, 7, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#33251f'; [[24,32],[40,32],[26,44],[38,44]].forEach(function(p){x.beginPath();x.arc(p[0],p[1],3,0,Math.PI*2);x.fill();});
+    } else { // 蜻蜓
+      x.strokeStyle = '#5aa8c8'; x.lineWidth = 3;
+      [[10,20],[10,44],[54,20],[54,44]].forEach(function(p){x.beginPath();x.moveTo(32,32);x.lineTo(p[0],p[1]);x.stroke();});
+      x.fillStyle = '#6fc4d8'; x.beginPath(); x.ellipse(32, 34, 5, 18, 0, 0, Math.PI * 2); x.fill();
+    }
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  var bugs = [];
+  for (var i = 0; i < 14; i++) {
+    var kind = i % 3;
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(11, 11),
+      new THREE.MeshLambertMaterial({ map: bugTexture(kind), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+    var home = { x: (10 + Math.random() * 68) * T, z: (8 + Math.random() * 46) * T };
+    m.position.set(home.x, 16 + Math.random() * 14, home.z);
+    scene.add(m);
+    bugs.push({ mesh: m, home: home, phase: Math.random() * Math.PI * 2, sp: .4 + Math.random() * .5 });
+  }
+
+  /* ---------- 玩家角色：第三人称采虫少年（背影精灵） ---------- */
+  function heroTexture() {
+    var c = document.createElement('canvas'); c.width = 96; c.height = 128;
+    var x = c.getContext('2d');
+    // 腿
+    x.fillStyle = '#465989'; x.fillRect(32, 94, 13, 26); x.fillRect(52, 94, 13, 26);
+    x.fillStyle = '#5a3d28'; x.fillRect(29, 117, 17, 9); x.fillRect(51, 117, 17, 9);
+    // 手臂
+    x.fillStyle = '#5f97c8'; x.fillRect(19, 62, 9, 30); x.fillRect(69, 62, 9, 30);
+    // 身体（背影外套）
+    x.fillStyle = '#6fa8d6';
+    x.beginPath(); x.moveTo(25, 58); x.lineTo(71, 58); x.lineTo(75, 98); x.lineTo(21, 98); x.closePath(); x.fill();
+    // 竹篓（背在身上）
+    x.fillStyle = '#bd935e'; x.fillRect(32, 66, 32, 28);
+    x.strokeStyle = '#8a6638'; x.lineWidth = 2;
+    for (var i = 0; i < 4; i++) { x.beginPath(); x.moveTo(32, 66 + i * 7); x.lineTo(64, 66 + i * 7); x.stroke(); }
+    for (var j = 0; j < 3; j++) { x.beginPath(); x.moveTo(32 + j * 8, 66); x.lineTo(32 + j * 8, 94); x.stroke(); }
+    // 头 + 后脑头发
+    x.fillStyle = '#f2cba2'; x.beginPath(); x.arc(48, 42, 15, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#4a3526'; x.beginPath(); x.arc(48, 39, 15, Math.PI, Math.PI * 2); x.fill();
+    // 草帽（从后看）
+    x.fillStyle = '#e6c67f'; x.beginPath(); x.ellipse(48, 31, 30, 9, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#d8b36d'; x.beginPath(); x.ellipse(48, 25, 17, 12, 0, Math.PI, Math.PI * 2); x.fill();
+    x.fillStyle = '#a8824a'; x.fillRect(30, 30, 36, 3);
+    // 捕虫网（右手举起）
+    x.strokeStyle = '#8a6638'; x.lineWidth = 3; x.beginPath(); x.moveTo(75, 86); x.lineTo(88, 40); x.stroke();
+    x.strokeStyle = '#cfe0e6'; x.lineWidth = 2; x.beginPath(); x.arc(88, 32, 10, 0, Math.PI * 2); x.stroke();
+    // 若配置了内嵌像素数据（AI 角色图），同步绘制覆盖简笔画——不走异步 Image，保证可靠显示
+    var HP = window.HERO_PIXELS;
+    if (HP && HP.rgba) {
+      try {
+        var bin = atob(HP.rgba);
+        var arr = new Uint8ClampedArray(bin.length);
+        for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+        x.clearRect(0, 0, c.width, c.height);
+        x.putImageData(new ImageData(arr, HP.w, HP.h), 0, 0);
+      } catch (e) { /* 数据异常则保留简笔画 */ }
+    }
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  /* ---------- 角色行走序列帧：从内嵌像素程序化生成 4 帧迈步 ---------- */
+  var HERO_LEG_TOP = 92;   // 腿部起始 y（图中 92 以下开始收窄，是腿+脚）
+  var HERO_LEG_BOT = 118;  // 脚底 y
+  function buildHeroFrames() {
+    var HP = window.HERO_PIXELS;
+    var baseCv = document.createElement('canvas'); baseCv.width = 96; baseCv.height = 128;
+    var bx = baseCv.getContext('2d');
+    if (HP && HP.rgba) {
+      try {
+        var bin = atob(HP.rgba); var arr = new Uint8ClampedArray(bin.length);
+        for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+        bx.putImageData(new ImageData(arr, HP.w, HP.h), 0, 0);
+      } catch (e) { }
+    }
+    var frames = [];
+    // 4 帧：0 站立 / 1 左腿迈出 / 2 站立 / 3 右腿迈出
+    var lifts = [0, 1, 0, -1];   // 正=抬左腿，负=抬右腿
+    for (var f = 0; f < 4; f++) {
+      var cv = document.createElement('canvas'); cv.width = 96; cv.height = 128;
+      var x = cv.getContext('2d');
+      x.drawImage(baseCv, 0, 0);
+      var lift = lifts[f];
+      if (lift !== 0) {
+        var legH = HERO_LEG_BOT - HERO_LEG_TOP;             // 腿区高度 26
+        var legX = lift > 0 ? 35 : 48;                       // 左腿/右腿 x 区间
+        var legW = 13;
+        // 把这条腿压缩高度（脚抬起），并把像素往上收
+        var newH = legH - 13;
+        x.clearRect(legX, HERO_LEG_TOP, legW, legH);
+        x.drawImage(baseCv, legX, HERO_LEG_TOP, legW, legH,
+                    legX, HERO_LEG_TOP, legW, newH);
+      }
+      var t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      frames.push(t);
+    }
+    return frames;
+  }
+  var HERO_CFG = (window.CHARACTERS && window.CHARACTERS.hero) || { src: '', w: 32, h: 43 };
+  var heroFrames = buildHeroFrames();
+  var hero = new THREE.Mesh(new THREE.PlaneGeometry(HERO_CFG.w || 32, HERO_CFG.h || 43),
+    new THREE.MeshBasicMaterial({ map: heroFrames[0], transparent: true, alphaTest: .02, side: THREE.DoubleSide }));
+  scene.add(hero);
+  var HERO_H = HERO_CFG.h || 43;
+  var HERO_ANKLE = HERO_H / 2;   // 贴图中心离地高度 = 半身高，保证脚踩地
+  var player = { x: WPX / 2, z: HPX / 2 };
+  var walkPhase = 0;
+
+  /* ---------- 采集点 PIN 位置（与旧版一致） ---------- */
+  var PIN_POS = {
+    caiyuan: { x: 35 * T, y: 22 * T },
+    daotian: { x: 10 * T, y: 43 * T },
+    laoqiang: { x: 15 * T, y: 17.5 * T },
+    chitang: { x: 32 * T, y: 44 * T },
+    guanmu: { x: 55 * T, y: 10 * T }
+  };
+  // 采集点地面光环
+  var pinRings = [];
+  Object.keys(PIN_POS).forEach(function (id) {
+    var p = PIN_POS[id];
+    var ring = new THREE.Mesh(new THREE.RingGeometry(20, 26, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: .55, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 2, p.y);
+    scene.add(ring); pinRings.push(ring);
+  });
+
+  /* ---------- 摄像机：第三人称跟随（镜头在角色背后） ---------- */
+  var PITCH = 30 * Math.PI / 180;   // 俯角，锁死（对齐视频游戏 25°~35° 低机位）
+  var azimuth = Math.PI / 4;         // 镜头绕角色的水平方位，可旋转
+  var camDist = 300;                 // 由 cam.w 换算
+  var target = new THREE.Vector3(WPX / 2, 0, HPX / 2);
+
+  function updateCamera() {
+    // 角色 = 镜头焦点。角色站在全局 cam 中心对应的世界点，
+    // 于是拖拽 / 区域跳转 / 缩放全部复用旧接口，玩法零改动。
+    player.x = cam.x + cam.w / 2;
+    player.z = cam.y + cam.h / 2;
+    hero.position.set(player.x, HERO_ANKLE, player.z);  // 中心抬到半身高，脚踩地面
+    hero.rotation.y = azimuth;       // 背影朝向镜头，正脸朝向前进方向
+
+    var d = cam.w * 0.82;
+    camDist = d;
+    camera.position.set(
+      player.x + d * Math.cos(PITCH) * Math.sin(azimuth),
+      d * Math.sin(PITCH) + 9,
+      player.z + d * Math.cos(PITCH) * Math.cos(azimuth)
+    );
+    // 看向角色前方一点 → 角色落在画面偏下，前方视野更开阔（第三人称构图）
+    var ahead = cam.w * 0.3;
+    var look = new THREE.Vector3(
+      player.x - Math.sin(azimuth) * ahead,
+      12,
+      player.z - Math.cos(azimuth) * ahead
+    );
+    camera.lookAt(look);
+  }
+
+  function sizeCanvas() {
+    var r = sceneEl.getBoundingClientRect();
+    if (!r.width) return;
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / r.height;
+    camera.updateProjectionMatrix();
+  }
+
+  /* ---------- 覆盖 index.html 的场景接口 ---------- */
+  function renderWorld() {
+    if (!sceneEl.classList.contains('hidden')) renderer.render(scene, camera);
+  }
+  function applyCam() {
+    cam.h = cam.w * (sceneEl.clientHeight / Math.max(1, sceneEl.clientWidth));
+    if (cam.h > HPX) cam.h = HPX;
+    updateCamera();
+    renderWorld();
+    positionPins();
+    if (typeof updateNPCPositions === 'function') updateNPCPositions();
+  }
+  function fitCam() {
+    sizeCanvas();
+    cam.h = cam.w * (sceneEl.clientHeight / Math.max(1, sceneEl.clientWidth));
+    if (cam.h > HPX) cam.h = HPX;
+    clampCam();
+    applyCam();
+  }
+  function clampCam() {
+    cam.x = Math.max(0, Math.min(WPX - cam.w, cam.x));
+    cam.y = Math.max(0, Math.min(HPX - cam.h, cam.y));
+  }
+  window.applyCam = applyCam;
+  window.fitCam = fitCam;
+  window.clampCam = clampCam;
+  window.buildAll = function () { fitCam(); panTo(AREAS.village.x, AREAS.village.y, false); };
+
+  /* ---------- 采集点 DOM 层（复用旧版样式与点击） ---------- */
+  var pinLayer = document.getElementById('hotLayer') || document.createElement('div');
+  pinLayer.id = 'hotLayer';
+  if (!pinLayer.parentNode) sceneEl.appendChild(pinLayer);
+  function buildPins() {
+    pinLayer.innerHTML = CONFIG.spots.map(function (sp) {
+      var lk = (typeof spotLocked === 'function') && spotLocked(sp);
+      return '<div class="pin' + (lk ? ' locked' : '') + '" data-s="' + sp.id + '">' +
+        '<div class="dot">' + (lk ? '🔒' : sp.emoji) + '</div><b>' + sp.name + '</b></div>';
+    }).join('');
+    Array.prototype.forEach.call(pinLayer.children, function (el) {
+      el.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (window.__skipClick && Date.now() < window.__skipClick) return;
+        openSpot(el.getAttribute('data-s'));
+      });
+    });
+    positionPins();
+  }
+  var _v = new THREE.Vector3();
+  function positionPins() {
+    var r = sceneEl.getBoundingClientRect();
+    if (!r.width) return;
+    Array.prototype.forEach.call(pinLayer.children, function (el) {
+      var id = el.getAttribute('data-s'), p = PIN_POS[id];
+      if (!p) { el.style.display = 'none'; return; }
+      _v.set(p.x, 14, p.y).project(camera);
+      var sx = (_v.x * .5 + .5) * r.width, sy = (-_v.y * .5 + .5) * r.height;
+      var vis = _v.z < 1 && sx > -50 && sx < r.width + 50 && sy > 10 && sy < r.height - 5;
+      el.style.display = vis ? 'flex' : 'none';
+      el.style.left = sx + 'px'; el.style.top = sy + 'px';
+    });
+  }
+  window.renderHotspots = buildPins;
+
+  /* ---------- 交互：拖拽平移（复用 index.html）、右键旋转、滚轮缩放 ---------- */
+  cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cvs.addEventListener('pointerdown', function (e) {
+    if (e.button === 2) {
+      // 阻止冒泡到 #scene 的拖拽平移：否则右键旋转会同时平移 cam，
+      // 而角色绑在 cam 中心，看起来就像"旋转时角色也在移动"。
+      e.stopPropagation();
+      cvs.dataset.rot = '1'; cvs.dataset.rx = e.clientX;
+    }
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (cvs.dataset.rot !== '1') return;
+    azimuth -= (e.clientX - (+cvs.dataset.rx)) * .005;
+    cvs.dataset.rx = e.clientX;
+    updateCamera(); renderWorld(); positionPins();
+  });
+  window.addEventListener('pointerup', function () { cvs.dataset.rot = ''; });
+  cvs.addEventListener('wheel', function (e) {
+    if (e.ctrlKey) return; // 交给 index.html 的 ctrl+滚轮
+    e.preventDefault();
+    zoomBy(e.deltaY > 0 ? 1.08 : .93);
+  }, { passive: false });
+
+  /* ---------- 昼夜 ---------- */
+  var lastNight = null;
+  function updateDayNight() {
+    var night = sceneEl.classList.contains('isNight');
+    if (night === lastNight) return;
+    lastNight = night;
+    scene.background.set(night ? STYLE.nightSky : STYLE.sky);
+    scene.fog.color.set(night ? STYLE.nightFog : STYLE.fog);
+    hemi.intensity = night ? 0.42 : STYLE.hemi;
+    sun.intensity = night ? 0.35 : STYLE.sunI;
+    fill.intensity = night ? 0.25 : STYLE.fill;
+    renderWorld();
+  }
+
+  /* ---------- 主循环 ---------- */
+  var clock = new THREE.Clock();
+  function loop() {
+    requestAnimationFrame(loop);
+    if (sceneEl.classList.contains('hidden')) return;
+    var t = clock.getElapsedTime();
+    updateDayNight();
+    // 角色行走动画：走路时 4 帧迈步循环 + 身体起伏，静止时站立帧 + 缓慢呼吸
+    var walking = sceneEl.classList.contains('grabbing');
+    if (walking) {
+      walkPhase += 0.28;
+      var fi = Math.floor(walkPhase) % 4;
+      hero.material.map = heroFrames[fi];
+      hero.position.y = HERO_ANKLE + Math.abs(Math.sin(walkPhase * Math.PI)) * 3.2;
+      hero.rotation.z = Math.sin(walkPhase * Math.PI) * 0.07;
+    } else {
+      walkPhase = 0;
+      hero.material.map = heroFrames[0];
+      hero.position.y = HERO_ANKLE + Math.sin(t * 1.6) * 0.5;
+      hero.rotation.z = 0;
+    }
+    // billboard 只绕 Y 轴转向相机
+    for (var i = 0; i < billboards.length; i++) {
+      var b = billboards[i];
+      b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
+    }
+    // 虫子飞动
+    for (var i = 0; i < bugs.length; i++) {
+      var bg = bugs[i], m = bg.mesh;
+      m.position.x = bg.home.x + Math.sin(t * bg.sp + bg.phase) * 26;
+      m.position.z = bg.home.z + Math.cos(t * bg.sp * .8 + bg.phase) * 20;
+      m.position.y = 15 + Math.sin(t * 2 + bg.phase) * 4;
+      m.rotation.y = Math.atan2(camera.position.x - m.position.x, camera.position.z - m.position.z);
+    }
+    // 采集点光环呼吸
+    for (var i = 0; i < pinRings.length; i++) {
+      pinRings[i].material.opacity = .4 + Math.sin(t * 2 + i) * .16;
+    }
+    pond.material.opacity = .86 + Math.sin(t * 1.2) * .04;
+    renderer.render(scene, camera);
+    positionPins();
+  }
+
+  /* ---------- 启动 ---------- */
+  function boot() {
+    // 应用采集点坐标到 CONFIG（与旧版一致）
+    CONFIG.spots.forEach(function (sp) {
+      if (PIN_POS[sp.id]) sp.pos = { x: PIN_POS[sp.id].x, y: PIN_POS[sp.id].y };
+    });
+    AREAS.village = { x: 26 * T, y: 26 * T, name: '村子' };
+    AREAS.town = { x: 63 * T, y: 29 * T, name: '镇上' };
+    AREAS.wild = { x: 16 * T, y: 10 * T, name: '野外' };
+    AREAS.bamboo = { x: 66 * T, y: 14 * T, name: '竹林' };
+    AREAS.farm = { x: 12 * T, y: 48 * T, name: '农田' };
+    buildPins();
+    fitCam();
+    panTo(AREAS.village.x, AREAS.village.y, false);
+    window.addEventListener('resize', fitCam);
+    loop();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  window.__scene3d = {
+    scene: scene, camera: camera, renderer: renderer,
+    setAzimuth: function (a) { azimuth = a; updateCamera(); },
+    style: STYLE, billboards: billboards, bugs: bugs,
+    hero: hero, heroFrames: heroFrames, pitch: PITCH
+  };
+  // 供旧代码探测
+  window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: true };
+})();

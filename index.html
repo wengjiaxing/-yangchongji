@@ -248,6 +248,11 @@
   .codexCell .rk{font-size:9px;padding:1px 5px;border-radius:8px;margin-top:2px;background:var(--lime);color:var(--green-d)}
   .codexCell.rare .rk{background:#f6e3f2;color:#a4428c}
   .codexCell .wx{font-size:9px;color:var(--sub);margin-top:2px}
+  /* 品相徽章：普通灰 / 优良绿 / 上品蓝 / 极品金 */
+  .codexCell .cond{font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;margin-top:2px;background:#e8ebe6;color:#6b7268}
+  .codexCell .cond.c-good{background:#dff0d8;color:#3f7d38}
+  .codexCell .cond.c-fine{background:#dbe9ff;color:#2f5fad}
+  .codexCell .cond.c-perfect{background:#fff0c4;color:#9a6a00;box-shadow:0 0 8px #f5c451}
   .codexCell .q{font-size:22px;color:#c9d4c6}
   /* 新获得：品质光效背板 + 新角标 */
   .codexCell{position:relative;overflow:visible}
@@ -787,6 +792,15 @@ function normalizeSave(raw){
   s.region   = CONFIG.regions.some(r=>r.id===raw.region) ? raw.region : null;
   s.coin     = (typeof raw.coin==='number' && isFinite(raw.coin)) ? raw.coin : d.coin;
   s.codex    = (raw.codex && typeof raw.codex==='object') ? raw.codex : {};
+  // 老存档的图鉴条目没有品相字段：统一补「普通」，评分重算，不丢进度。
+  // 注意：load() 在 CONDS/spById/scoreOf 定义之前执行，此处必须自包含，不能引用它们。
+  const VALID_CONDS=['common','good','fine','perfect'];
+  Object.keys(s.codex).forEach(id=>{
+    const rec=s.codex[id], sp=CONFIG.species.find(x=>x.id===id);
+    if(!rec || typeof rec!=='object') { delete s.codex[id]; return; }
+    if(VALID_CONDS.indexOf(rec.cond)<0) rec.cond='common';
+    if(sp && typeof rec.score!=='number') rec.score=sp.rarity*20+(sp.kind==='rare'?15:sp.kind==='exclusive'?8:0);
+  });
   s.newIds   = Array.isArray(raw.newIds) ? raw.newIds.filter(x=>typeof x==='string') : [];
   s.unlocked = Object.assign({chitang:false,guanmu:false}, (raw.unlocked && typeof raw.unlocked==='object')?raw.unlocked:{});
   s.farm     = Array.isArray(raw.farm) ? raw.farm : [];
@@ -808,7 +822,30 @@ window.addEventListener('error', ev=>{
   const m=(ev && ev.message) ? ev.message : '未知错误';
   try{ toast('⚠️ 脚本出错：'+m); }catch(_){}
 });
-function scoreOf(sp){ return sp.rarity*20 + (sp.kind==='rare'?15:sp.kind==='exclusive'?8:0); }
+// 品相：破茧时随机，影响评分与售价（策划案「品相 20%」的轻量实现）
+// 权重：普通 65 / 优良 25 / 上品 9 / 极品 1；倍率作用于基础分与基础售价
+const CONDS=[
+  {id:'common', name:'普通', mult:1.0, w:65},
+  {id:'good',   name:'优良', mult:1.15, w:25},
+  {id:'fine',   name:'上品', mult:1.35, w:9},
+  {id:'perfect',name:'极品', mult:1.6, w:1}
+];
+const condById = id => CONDS.find(c=>c.id===id) || CONDS[0];
+function rollCond(){
+  const total=CONDS.reduce((a,c)=>a+c.w,0);
+  let r=Math.random()*total;
+  for(const c of CONDS){ r-=c.w; if(r<=0) return c.id; }
+  return CONDS[0].id;
+}
+function baseScore(sp){ return sp.rarity*20 + (sp.kind==='rare'?15:sp.kind==='exclusive'?8:0); }
+function scoreOf(sp,condId){ return Math.round(baseScore(sp)*condById(condId).mult); }
+// 售价按该虫种图鉴记录里的品相算；好友赠送(self:false)统一按普通，不解锁经济
+function unitPrice(id){
+  const sp=spById(id); if(!sp) return 0;
+  const rec=S.codex[id];
+  const cond=(rec && rec.self) ? rec.cond : null;
+  return Math.round(CONFIG.economy.sellPrice[sp.rarity]*condById(cond).mult);
+}
 const isLocal = s => s.region===S.region || s.region==='all';
 // 本地能采到的虫 = 本地地域型 + 本地独占 + 21 种全地点共享
 function mePool(){ return CONFIG.species.filter(s=>s.region===S.region || s.region==='all'); }
@@ -2035,7 +2072,16 @@ function doReveal(){
     if(favored.length) target=favored[rnd(favored.length)];
   }
   const isNew=!S.codex[target.id];
-  S.codex[target.id]={ score:scoreOf(target), at:Date.now(), self:true };
+  const cond=rollCond();
+  // 线索：喂食投票命中的叶子是否预测对了结果，给玩家可复盘的提示
+  let hint='这次没挑叶子喂它，下次在幼虫期换种叶子试试，也许会引来不同的虫。';
+  if(leafTop){
+    const leafName=(CONFIG.leaves.find(l=>l.id===leafTop)||{}).name || leafTop;
+    hint = leafTop===target.leaf
+      ? `它很爱吃${leafName}，看来这次的叶子选对了——它偏爱这种味道。`
+      : `它更偏爱${(CONFIG.leaves.find(l=>l.id===target.leaf)||{}).name||target.leaf}，这次喂的${leafName}没对上口味。`;
+  }
+  S.codex[target.id]={ score:scoreOf(target,cond), cond, hint, at:Date.now(), self:true };
   lastRevealedId=target.id;
   // 只在「这一次」首次发现时记录，重播判断不能依赖 newIds：
   // newIds 是图鉴角标，玩家不点掉就会一直留着，导致同一种虫反复播获得特效。
@@ -2046,7 +2092,9 @@ function doReveal(){
   $('revealEmoji').textContent=target.emoji;
   $('revealNew').classList.toggle('hidden',!isNew);
   $('revealName').textContent=target.name;
-  $('revealMeta').innerHTML=`稀有度：${'★'.repeat(target.rarity)}<br>${target.clue}<br>偏好 ${weatherById(target.weather).emoji}${weatherById(target.weather).name} · 评分 ${scoreOf(target)}`;
+  $('revealMeta').innerHTML=`稀有度：${'★'.repeat(target.rarity)} · <b style="color:${condById(cond).mult>1?'var(--amber-d)':'var(--sub)'}">品相 ${condById(cond).name} ×${condById(cond).mult}</b><br>`+
+    `${target.clue}<br>偏好 ${weatherById(target.weather).emoji}${weatherById(target.weather).name} · 评分 ${scoreOf(target,cond)}<br>`+
+    `<span style="color:var(--green-d)">🔍 ${hint}</span>`;
   $('revealMask').classList.add('show');
   refreshAll();
 }
@@ -2104,7 +2152,9 @@ function renderCodex(keepGlow){ // keepGlow=true：点角标后的重绘，不�
     return `<div class="codexCell ${own?'got':''} ${s.kind==='rare'?'rare':''} ${fresh?'fresh q'+s.rarity:''}" data-id="${s.id}">
       ${fresh?`<div class="glow"></div><div class="newTag">新</div>`:''}
       ${own?`<div class="ic">${s.emoji}</div><div class="nm">${s.name}</div>
-        <div class="sc">${own.score} 分</div><div class="rk">${'★'.repeat(s.rarity)}</div><div class="wx">${weatherById(s.weather).emoji}</div>`
+        <div class="sc">${own.score} 分</div><div class="rk">${'★'.repeat(s.rarity)}</div>
+        <div class="cond c-${own.cond||'common'}">${condById(own.cond).name}</div>
+        <div class="wx">${weatherById(s.weather).emoji}</div>`
       :`<div class="q">?</div><div class="nm">${canOwn?'未发现':'异地 · 需交换'}</div>`}
     </div>`;
   }).join('');
@@ -2169,7 +2219,7 @@ function renderMarket(){
     const upCost=upgradeCost(f.level), maxed=f.level>=CONFIG.economy.maxLevel;
     html+=`<div class="pen" data-row="${i}"><span class="penNo">坑 ${i+1}</span>
       <div class="ptop"><span class="ic">${s.emoji}</span><span class="nm">${s.name}</span><span class="lv">Lv.${f.level}</span></div>
-      <div class="meta">${cap} 只 · <span data-cd="${i}" class="cd ${ready?'ok':''}">${ready?'✅ 可收':'⏳ '+left+'s'}</span> · ${cap*CONFIG.economy.sellPrice[s.rarity]}🪙</div>
+      <div class="meta">${cap} 只（${condById((S.codex[f.id]||{}).cond).name}） · <span data-cd="${i}" class="cd ${ready?'ok':''}">${ready?'✅ 可收':'⏳ '+left+'s'}</span> · ${cap*unitPrice(f.id)}🪙</div>
       <div class="lvbar"><i style="width:${f.level*10}%"></i></div>
       <div class="acts">
         ${maxed?'<button class="btn small gray" disabled>满级</button>':`<button class="${btnCls(upCost)}" data-up="${i}" ${canBtn(upCost)?'':'disabled'}>升 ${upCost}</button>`}
@@ -2194,7 +2244,7 @@ function renderMarket(){
     const sp=spById(f.id), oldCap=slotCapacity(f.level);
     const done=f.at+CONFIG.economy.growSec*1000<=Date.now();
     let earned=0;
-    if(done){ earned=oldCap*CONFIG.economy.sellPrice[sp.rarity]; S.coin+=earned; }
+    if(done){ earned=oldCap*unitPrice(f.id); S.coin+=earned; }
     f.level++;
     f.at=Date.now();          // 重新计时
     save(); renderMarket();
@@ -2251,7 +2301,7 @@ function updateHarvestBtn(){
   const btn=$('harvestAllBtn');
   if(!btn) return;
   if(ready.length){
-    const sum=ready.reduce((a,f)=>a+slotCapacity(f.level)*CONFIG.economy.sellPrice[spById(f.id).rarity],0);
+    const sum=ready.reduce((a,f)=>a+slotCapacity(f.level)*unitPrice(f.id),0);
     btn.textContent=`🌾 一键收获 ${ready.length} 坑 (+${sum}🪙)`;
     btn.className='btn amber harvestAll'; btn.disabled=false;
   } else {
@@ -2272,7 +2322,7 @@ function openPick(slot){
   $('pickMaskTitle').textContent = pickMode==='chg' ? '换一只虫住进这个坑（坑等级保留）' : '选一只虫住进坑位';
   $('pickGrid').innerHTML=known.map(id=>{
     const s=spById(id);
-    const cur = pen.id===id ? '<div class="pr" style="color:var(--amber-d)">当前住客</div>' : `<div class="pr">卖 ${CONFIG.economy.sellPrice[s.rarity]}🪙/只</div>`;
+    const cur = pen.id===id ? '<div class="pr" style="color:var(--amber-d)">当前住客</div>' : `<div class="pr">${condById((S.codex[id]||{}).cond).name} · 卖 ${unitPrice(id)}🪙/只</div>`;
     return `<div class="pickCell ${pen.id===id?'sel':''}" data-id="${id}"><div class="ic">${s.emoji}</div>
       <div class="nm">${s.name}</div>${cur}</div>`;
   }).join('');
@@ -2288,11 +2338,19 @@ function doPut(id){
   if(!swapping && S.coin<cost){ toast('金币不够'); return; }
   if(!swapping) S.coin-=cost;
   const lv=pen.level; // 坑等级保留
+  // 与升级一致：换虫时若旧住客已成熟，按坑容量自动卖掉，不再白白清零
+  let earned=0;
+  if(swapping && pen.at+CONFIG.economy.growSec*1000<=Date.now()){
+    earned=slotCapacity(lv)*unitPrice(pen.id);
+    S.coin+=earned;
+  }
   S.farm[pickSlot]={id, level:lv, at:Date.now()};
   save();
   $('pickMask').classList.remove('show');
   pickSlot=-1; renderMarket();
-  toast(swapping?'换虫成功！坑位 Lv.'+lv+' 保留':'放养成功！');
+  toast(swapping
+    ? (earned? `换虫成功！旧的一批 ${slotCapacity(lv)} 只自动卖掉 +${earned}🪙，坑位 Lv.${lv} 保留` : '换虫成功！坑位 Lv.'+lv+' 保留')
+    : '放养成功！');
 }
 function unlockSpot(key,cost,name){
   if(S.coin<cost) return;
@@ -2302,14 +2360,14 @@ function harvestOne(i){
   const f=S.farm[i];
   if(!f.id) return;
   if(f.at+CONFIG.economy.growSec*1000>Date.now()){ toast('还没长好'); return; }
-  const s=spById(f.id), amount=slotCapacity(f.level)*CONFIG.economy.sellPrice[s.rarity];
+  const amount=slotCapacity(f.level)*unitPrice(f.id);
   S.coin+=amount; f.at=Date.now(); save(); renderMarket(); toast('收获 '+slotCapacity(f.level)+' 只，+'+amount+'🪙');
 }
 function harvestAll(){
   let total=0, count=0;
   S.farm.forEach(f=>{
     if(f.id && f.at+CONFIG.economy.growSec*1000<=Date.now()){
-      total+=slotCapacity(f.level)*CONFIG.economy.sellPrice[spById(f.id).rarity];
+      total+=slotCapacity(f.level)*unitPrice(f.id);
       f.at=Date.now(); count++;
     }
   });
@@ -2331,7 +2389,7 @@ function renderSocial(){
     const id=f.give.find(g=>!S.codex[g]);
     if(!id){ toast('这位好友的虫子你都有了'); return; }
     const s=spById(id), isNew=!S.codex[id];
-    S.codex[id]={score:scoreOf(s),at:Date.now(),self:false};
+    S.codex[id]={score:scoreOf(s,'common'),cond:'common',at:Date.now(),self:false};
     if(isNew) markNew(id); save();
     refreshAll(); toast('收到 '+s.name+'！已录入图鉴');
   });
@@ -2410,6 +2468,19 @@ setInterval(()=>{ if(!$('mainScreen').classList.contains('hidden')){ updateMarke
 
 if(S.region) enterGame(); else renderRegions();
 </script>
-<script src="scene2.js"></script>
+<script>
+// 场景引擎开关：默认 2.5D（3D地面+面片建筑+2D虫子）；?scene2d=1 回退旧版瓦片
+(function(){
+  var useOld = new URLSearchParams(location.search).get('scene2d') === '1';
+  if(useOld){
+    document.write('<script src="scene2.js"><\/script>');
+  }else{
+    document.write('<script src="assets/vendor/three/three.min.js"><\/script>');
+    document.write('<script src="assets/characters/characters.js"><\/script>');
+    document.write('<script src="assets/characters/hero-pixels.js"><\/script>');
+    document.write('<script src="scene3d.js"><\/script>');
+  }
+})();
+</script>
 </body>
 </html>

@@ -95,6 +95,21 @@
 | 老墙根场景图 laoqiang.jpg | AI 生成 | 项目自有 | `assets/spots/` | 2026-12-08 |
 | 池塘边场景图 chitang.jpg | AI 生成 | 项目自有 | `assets/spots/` | 2026-12-08 |
 | 灌木丛场景图 guanmu.jpg | AI 生成 | 项目自有 | `assets/spots/` | 2026-12-08 |
+| 竹子 billboard bamboo.png | AI 生成（本项目内生成） | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
+| 桂花树 billboard osmanthus.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
+| 蕨丛 billboard ferns.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
+| 苔石 billboard rocks.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
+
+### 已接入：2.5D 自然素材（2026-12-10）
+
+参考微信视频号里 **Pure Nature 2 : Asian Valley**（Unity 付费插件，未采用）的竹林/山谷氛围，
+用本项目 AI 生成的 4 张透明底素材重做，规避付费/盗版授权风险。
+
+- `assets/nature/raw/`：AI 原始生成图（带白底/棋盘格 + 右下角水印，不用于游戏）
+- `tools/process-nature.js`：Edge + Canvas 统一抠背景（按饱和度软阈值）、去水印、裁边、缩放到 384px
+- `assets/nature/{bamboo,osmanthus,ferns,rocks}.png`：处理后的透明底 billboard，合计约 690KB
+- `scene3d.js`：加载时用 `texture.needsUpdate = true` 触发 GPU 上传（否则不显示）；
+  低模树/竹竿/灌木已移除，改由这 4 张素材在同一批坐标上重建，风格统一为绘本风；蕨类避开石板路。
 
 ### 已接入：AI 生成的子场景插画（2026-12-08）
 
