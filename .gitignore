@@ -31,6 +31,9 @@ assets/nature/raw/
 # 角色多视角原始图（带灰底/水印，不用于游戏；成品在 assets/characters/views/*.png + hero-views.js）
 assets/characters/views/raw/
 
+# 吉卜力素材原始图（带白底/水印，不用于游戏；成品在 assets/ghibli/）
+assets/ghibli/raw/
+
 assets/vendor/kenney-tiny-town/
 assets/vendor/isaiah658/
 assets/vendor/*.png

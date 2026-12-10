@@ -101,6 +101,10 @@
 | 苔石 billboard rocks.png | AI 生成 | 项目自有 | `assets/nature/`，`scene3d.js` | 2026-12-10 |
 | 角色多视角 front/side/back45/back.png | AI 生成（本项目内生成） | 项目自有 | `assets/characters/views/`，`hero-views.js` | 2026-12-10 |
 | 角色8方向内嵌像素 hero-views.js | 由上述4视角镜像+编码 | 项目自有 | `scene3d.js` | 2026-12-10 |
+| 吉卜力水彩小屋 house.png | AI 生成（本项目内生成） | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
+| 吉卜力围裙女孩 hero.png | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
+| 吉卜力水彩大树 tree.png | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
+| 吉卜力云层天空 sky.jpg | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
 
 ### 已接入：角色8方向行走（2026-12-10）
 

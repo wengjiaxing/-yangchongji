@@ -229,6 +229,14 @@
 3. **附带修复**：方向标贴边时被裁一半，定位后按 `offsetWidth/Height` 内缩，四个边缘标签完整显示（截图 `.shots/edge-camera-origin.png`）。
 4. **验证**：`tools/verify-three-fixes.js` 新增"只移动角色、镜头不动 → 方向标位置/距离不变"用例，证明不再以玩家为中心；四方位方向以相机空间独立计算校验全 PASS；七套既有回归全绿 0 错误。
 
+### v1.12（2026-12-10）吉卜力风格样板模式（?ghibli=1）
+用户："我想要场景里的所有建筑与角色用吉卜力风格，你去 github 找找看有没合适的"。
+1. **GitHub 调研结论**：没有可直接用的"吉卜力建筑+角色"素材包（`ghibli` 6525 仓库全是调色板/API/壁纸/AI 风格化工具）。可用参考：`craftzdog/ghibli-style-shader`(MIT,仅树)、`StarKnightt/summer-cycle`(要 RTX 4060、全代码生成)、`cocos/cartoon-vegetation`(角色是塞尔达同人、版权不清)、`ewenme/ghibli`(配色表)。
+2. **用户选择**：先做"进游戏的视觉样板"而非孤立图——吉卜力风格取决于整体氛围（配色/光/雾/天空），单看素材图判断不准。
+3. **实现**：`?ghibli=1` 开关（默认版零影响）。AI 生成 4 张素材（水彩小屋 house、围裙女孩 hero、水彩大树 tree、云层天空 sky），`tools/process-ghibli.js` 用"从四边泛洪只抹边缘连通白色"的抠图法（角色围裙是米白但在内部、正确保留）。scene3d.js 覆盖 STYLE 为水彩蓝天/暖绿草地/柔和光；建筑 billboard 换 house.png 并去掉石头底座（贴图自带水彩地面）、放大 1.12 倍；桂花树 billboard 换 tree.png；主角 8 方向帧用 hero.png（镜像区分背向）+ 保留程序化迈步；天空用挂相机的远景面片（z=-900, depthTest=true 让场景遮挡）贴 sky.jpg，白天晴显示、夜/雨/雾由现有 applySkyTone 纯色逻辑淡出；吉卜力模式去掉低模草点球。
+4. **验证**：`tools/verify-ghibli.js` 全 PASS（样板角色/建筑替换、夜间云层淡出、默认版未污染、0 错误）；八套既有回归全绿；截图 `.shots/ghibli-{ghibli,default,rain,night}.png`。
+5. **待用户确认**：样板方向/强度是否满意；满意后再批量补齐建筑变体、角色四视角、子场景插画，全量替换。
+
 ## 四、当前状态（v0.5）
 
 | 项 | 状态 |

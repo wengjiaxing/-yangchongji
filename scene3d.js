@@ -26,6 +26,22 @@
     nightSky: 0x121a30, nightFog: 0x1a2440
   };
 
+  /* ---------- 吉卜力样板模式（?ghibli=1）----------
+     仅切换配色 + 素材，玩法/坐标/接口完全不变；默认版零影响。
+     风格核心在配色：水彩蓝天空、暖绿草地、柔和阳光。 */
+  var GHIBLI = new URLSearchParams(location.search).get('ghibli') === '1';
+  if (GHIBLI) {
+    Object.assign(STYLE, {
+      sky: 0xcfe4e0, fog: 0xd6e6dc,
+      hemiSky: 0xfdf6e6, hemiGnd: 0xa8bd8e, hemi: 1.05,
+      sun: 0xfff0d0, sunI: 1.15, fill: 0.62,
+      grass: 0xa9c98a, grass2: 0x9cc07e, grass3: 0xbcd69c, path: 0xe8d8b4,
+      water: 0x8fc9c9,
+      nightSky: 0x1a2440, nightFog: 0x243150
+    });
+  }
+  var GHIBLI_TEXTURES = {};
+
   /* ---------- 世界尺寸：与旧版一致（88x60 瓦片 ×16px） ---------- */
   var T = 16, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
   WORLD.w = WPX; WORLD.h = HPX;
@@ -161,6 +177,22 @@
   var stars3d = new THREE.Points(starGeo, starMat);
   stars3d.visible = false; stars3d.frustumCulled = false; stars3d.renderOrder = 8;
   camera.add(stars3d); scene.add(camera); // 挂到相机：始终在视野天空区
+
+  /* 吉卜力天空面片：挂相机、位于星空之后，白天晴天显示水彩云层。
+     不碰 scene.background 的颜色逻辑，昼夜/雨雾由现有逻辑盖住即可。 */
+  var ghibliSky = null;
+  if (GHIBLI) {
+    var gsky = new THREE.Mesh(
+      new THREE.PlaneGeometry(2600, 1500),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1,
+        depthWrite: false, depthTest: true, fog: false })
+    );
+    gsky.position.set(0, 120, -900);   // 下沉：让云图底部暖色带落到地平线以下，避免接缝
+    gsky.visible = false;
+    gsky.frustumCulled = false;
+    camera.add(gsky);
+    ghibliSky = gsky;
+  }
   // 天气当前状态（平滑过渡用）
   var wxNow = { rain: 0, fog: 0, star: 0 };
 
@@ -277,10 +309,14 @@
     m.rotation.y = rot || 0;
     m.castShadow = true;
     m.userData.baseY = h / 2;
+    m.userData.h = h;
+    m.userData.ghHouse = true;
     scene.add(m); billboards.push(m);
-    // 石基底座，避免贴纸感（下探入地面，消除浮空）
-    var base = new THREE.Mesh(new THREE.BoxGeometry(h * .55, 8, h * .22), lam(STYLE.stone));
-    base.position.set(wx, 0, wz); base.castShadow = true; scene.add(base);
+    // 石基底座，避免贴纸感（下探入地面，消除浮空）。吉卜力贴图自带水彩地面，不需要底座。
+    if (!GHIBLI) {
+      var base = new THREE.Mesh(new THREE.BoxGeometry(h * .55, 8, h * .22), lam(STYLE.stone));
+      base.position.set(wx, 0, wz); base.castShadow = true; scene.add(base);
+    }
     return m;
   }
 
@@ -321,12 +357,14 @@
   ];
   // 低模树/灌木已由下方 AI 绘本风 billboard 取代，不再创建 3D 硬几何，避免风格割裂。
   // TREES 数组保留为桂花树的摆放坐标。
-  for (var i = 0; i < 8; i++) {
-    var px = Math.random() * WPX, pz = Math.random() * HPX;
-    // 保留极少量近地草点做地面过渡，其余交给 AI 素材
-    if (i % 2 === 0) {
-      var b = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + Math.random() * 4, 0), M.l2);
-      b.position.set(px, 3, pz); b.castShadow = true; scene.add(b);
+  if (!GHIBLI) {  // 吉卜力模式去掉低模草点球，避免与水彩树风格冲突
+    for (var i = 0; i < 8; i++) {
+      var px = Math.random() * WPX, pz = Math.random() * HPX;
+      // 保留极少量近地草点做地面过渡，其余交给 AI 素材
+      if (i % 2 === 0) {
+        var b = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + Math.random() * 4, 0), M.l2);
+        b.position.set(px, 3, pz); b.castShadow = true; scene.add(b);
+      }
     }
   }
 
@@ -349,6 +387,8 @@
     );
     m.position.set(wx, h / 2, wz);
     m.userData.nature = true;
+    m.userData.natureKey = key;
+    m.userData.h = h;
     scene.add(m);
     billboards.push(m);   // 复用建筑 billboard 的绕 Y 转向相机逻辑
   }
@@ -411,6 +451,39 @@
     img.onerror = function () { console.warn('[nature] asset failed: ' + key); };
     img.src = 'assets/nature/' + key + '.png';
   });
+
+  /* ---------- 吉卜力素材异步加载（仅样板模式） ---------- */
+  var ghibliReady = [];
+  if (GHIBLI) {
+    // 天空云层：单独加载，贴到相机面片
+    var skyImg = new Image();
+    skyImg.onload = function () {
+      var st = new THREE.Texture(skyImg);
+      st.colorSpace = THREE.SRGBColorSpace;
+      st.needsUpdate = true;
+      if (ghibliSky) {
+        ghibliSky.material.map = st;
+        ghibliSky.material.needsUpdate = true;
+      }
+    };
+    skyImg.onerror = function () { console.warn('[ghibli] sky failed'); };
+    skyImg.src = 'assets/ghibli/sky.jpg';
+
+    ['house', 'hero', 'tree'].forEach(function (key) {
+      var img = new Image();
+      img.onload = function () {
+        var tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        GHIBLI_TEXTURES[key] = tex;
+        applyGhibliTextures();
+        renderWorld();
+      };
+      img.onerror = function () { console.warn('[ghibli] asset failed: ' + key); };
+      img.src = 'assets/ghibli/' + key + '.png';
+      ghibliReady.push(key);
+    });
+  }
 
   /* ---------- 池塘 / 农田 ---------- */
   var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 20), M.water);
@@ -559,6 +632,73 @@
     }
     var fbFrames = makeWalkFrames(fb);
     DIR_KEYS.forEach(function (k) { heroDirFrames[k] = fbFrames; });
+  }
+
+  /* ---------- 吉卜力素材替换（加载完调用） ---------- */
+  function ghibliHeroFrames(tex) {
+    var img = tex.image;
+    // 用一张图做 8 方向：正面原图、背面水平镜像、侧面用原图。
+    // 样板阶段目的是看风格，行走帧沿用程序化迈步逻辑。
+    function base(dir) {
+      var c = document.createElement('canvas');
+      var scale = Math.min(1, 200 / img.height);
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      var x = c.getContext('2d', { willReadFrequently: true });
+      if (dir === 'back' || dir === 'backR' || dir === 'backL') {
+        x.translate(c.width, 0); x.scale(-1, 1);
+      }
+      x.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    }
+    var out = {};
+    DIR_KEYS.forEach(function (k) { out[k] = makeWalkFrames(base(k)); });
+    return out;
+  }
+  function applyGhibliTextures() {
+    if (!GHIBLI) return;
+    // 建筑：house.png 替换，按原高度重建宽高比（house.png 约 1:1）
+    var hTex = GHIBLI_TEXTURES.house;
+    if (hTex) {
+      billboards.forEach(function (m) {
+        if (!m.userData.ghHouse) return;
+        var h = m.userData.h * 1.12;   // 水彩小屋略放大，避免互相遮挡
+        m.geometry.dispose();
+        m.geometry = new THREE.PlaneGeometry(h * (hTex.image.width / hTex.image.height), h);
+        m.position.y = h / 2 - 2;
+        m.material.map = hTex;
+        m.material.alphaTest = .12;
+        m.material.needsUpdate = true;
+      });
+    }
+    // 桂花树：tree.png 替换
+    var tTex = GHIBLI_TEXTURES.tree;
+    if (tTex) {
+      billboards.forEach(function (m) {
+        if (m.userData.natureKey !== 'osmanthus') return;
+        var h = m.userData.h * 1.45;
+        m.geometry.dispose();
+        m.geometry = new THREE.PlaneGeometry(h * (tTex.image.width / tTex.image.height), h);
+        m.position.y = h / 2;
+        m.material.map = tTex;
+        m.material.alphaTest = .12;
+        m.material.needsUpdate = true;
+      });
+    }
+    // 角色：hero.png 生成 8 方向帧
+    var rTex = GHIBLI_TEXTURES.hero;
+    if (rTex && !hero.userData.ghibli) {
+      var frames = ghibliHeroFrames(rTex);
+      DIR_KEYS.forEach(function (k) { heroDirFrames[k] = frames[k]; });
+      var ch = 46;   // 角色世界高度，略高于像素版，匹配水彩风
+      hero.geometry.dispose();
+      hero.geometry = new THREE.PlaneGeometry(ch * (rTex.image.width / rTex.image.height), ch);
+      hero.material.map = heroDirFrames[DIR_KEYS[heroDir]][0];
+      hero.material.alphaTest = .05;
+      hero.material.needsUpdate = true;
+      hero.userData.ghibli = true;
+      HERO_H = ch; HERO_ANKLE = ch / 2;
+    }
   }
 
   var HERO_CFG = (window.CHARACTERS && window.CHARACTERS.hero) || { src: '', w: 32, h: 43 };
@@ -954,6 +1094,13 @@
     starMat.opacity = wxNow.star * .9;
     stars3d.visible = wxNow.star > .02;
     if (stars3d.visible) stars3d.rotation.z += dt * .004; // 相机局部坐标，只做极缓慢的整体漂移
+    // 吉卜力天空：白天晴朗显示云层；夜/雨/雾天靠现有纯色背景，云层淡出
+    if (ghibliSky && ghibliSky.material.map) {
+      var nightNow = sceneEl.classList.contains('isNight');
+      var skyAlpha = nightNow ? 0 : Math.max(0, 1 - wxNow.rain * 1.4 - wxNow.fog * 1.4);
+      ghibliSky.material.opacity = skyAlpha;
+      ghibliSky.visible = skyAlpha > .02;
+    }
     // 隐藏旧 DOM 天气层，避免盖在 3D 场景上造成"贴纸感"（保留天气徽章/HUD）
     var fx1 = document.getElementById('rainFx'), fx2 = document.getElementById('fogFx'), fx3 = document.getElementById('stars'), fx4 = document.getElementById('sunIcon');
     if (fx1) fx1.classList.add('hidden');
