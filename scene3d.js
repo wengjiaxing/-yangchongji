@@ -591,8 +591,20 @@
     applyCam();
   }
   function clampCam() {
-    cam.x = Math.max(0, Math.min(WPX - cam.w, cam.x));
-    cam.y = Math.max(0, Math.min(HPX - cam.h, cam.y));
+    // 3D 透视相机下 cam.x/cam.y 是相机焦点偏移（fx=cam.x+cam.w/2, fz=cam.y+cam.h/2），
+    // 不是 2D 视口左上角。旧的 [0, WORLD-cam.w] 约束在缩到最小时把 cam.h 顶满世界高度、
+    // yLimit=0，焦点被锁死 → 怎么拖都不动（用户反馈）。
+    // 改按焦点约束：焦点不得越出世界；并按相机实际可见半径留边，避免看到世界外空白。
+    var aspect = (sceneEl.clientWidth && sceneEl.clientHeight)
+      ? sceneEl.clientWidth / sceneEl.clientHeight : 1;
+    var visHalfH = cam.w * 0.82 * Math.tan((camera.fov || 42) * Math.PI / 360);
+    var visHalfW = visHalfH * aspect;
+    var mx = Math.min(visHalfW * 0.5, WPX / 2 - 1);
+    var mz = Math.min(visHalfH * 0.5, HPX / 2 - 1);
+    var fx = Math.max(mx, Math.min(WPX - mx, cam.x + cam.w / 2));
+    var fz = Math.max(mz, Math.min(HPX - mz, cam.y + cam.h / 2));
+    cam.x = fx - cam.w / 2;
+    cam.y = fz - cam.h / 2;
   }
   window.applyCam = applyCam;
   window.fitCam = fitCam;

@@ -189,6 +189,12 @@
    - 验证：点卡片中心后 `.newTag` 消失、`S.newIds` 清除，PASS。
 3. **回归**：`test-interactions.js`、`tools/check-gameplay.js`、`tools/verify-walk8.js`、`tools/verify-camera-npc.js` 全绿，运行期错误 0。
 
+### v1.8（2026-12-10）缩到最小时拖不动（clamp 语义错误）
+- **用户反馈**："拖拽还是没解决——地图缩到最小后镜头碰到边界就不动了。" 诊断 `tools/diag-drag-clamp.js` 坐实：`cam.w=maxW=900` 时 `cam.h` 被顶满世界高度 960，`yLimit=960-960=0`，`clampCam()` 把 `cam.y` 锁死 `[0,0]`；焦点已在中点 (450,480)，右拖需 `cam.x` 变小却被 0 卡住 → 完全不动。
+- **根因**：3D 透视相机下 `cam.x/cam.y` 是**相机焦点偏移**（fx=cam.x+cam.w/2, fz=cam.y+cam.h/2），不是 2D 的视口左上角；旧 clamp 却沿用 `[0, WORLD-cam.w]` 的 2D 语义。缩到最小时 `cam.h≈WORLD.h` 直接把可移动区间压成 0。
+- **修复**：`scene3d.js` 的 `clampCam()` 改按**焦点**约束——焦点不得越出世界，并按相机实际可见半径（`cam.w*0.82*tan(FOV/2)*aspect`）留半幅边距，避免看到世界外空白。`cam.x/cam.y` 允许为负（=焦点偏向世界左侧/上侧）。2D 引擎的 clamp 不受影响。
+- **验证**：诊断脚本修复前后对比——缩到最小右拖90px 焦点从 (450,480)→(349.8,580.2)、下拖到 (162.4,257.1)，不再锁死；`tools/verify-drag-codex.js` 新增"缩到最小"用例：右拖误差 0px、下拖误差 11px（边界余量内），四套既有回归全绿 0 错误。
+
 ## 四、当前状态（v0.5）
 
 | 项 | 状态 |

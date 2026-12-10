@@ -71,7 +71,26 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
     await new Promise(r => setTimeout(r, 130));
   }
 
-  console.log('=== 1. 拖拽跟手（抓住的地面点应停在手指下）===');
+  // 把地图缩到最小（cam.w=maxW），验证焦点不再被 clamp 锁死
+  async function zoomMin() {
+    await p.evaluate(() => { cam.w = cam.maxW; fitCam(); panTo(AREAS.village.x, AREAS.village.y, false); });
+    await new Promise(r => setTimeout(r, 150));
+  }
+  async function checkDrag(name, az, dx, dy) {
+    await p.evaluate(a => window.__scene3d.setAzimuth(a), az);
+    await new Promise(r => setTimeout(r, 80));
+    const pt = await findSafe();
+    const g0 = await groundWorld(pt.x, pt.y);
+    await dragFrom(pt, dx, dy);
+    const now = g0 ? await projWorld(g0) : null;
+    const errX = now ? now.x - (pt.x + dx) : 999;
+    const errY = now ? now.y - (pt.y + dy) : 999;
+    const ok = Math.abs(errX) < 25 && Math.abs(errY) < 25;
+    console.log(`${name} 拖(${dx},${dy})  落点误差=(${errX.toFixed(1)},${errY.toFixed(1)})  ${ok ? 'PASS' : 'FAIL'}`);
+    if (!ok) pass = false;
+  }
+
+  console.log('=== 1. 拖拽跟手（默认缩放）===');
   const cases = [
     { name: '默认45°', az: Math.PI / 4, dx: 90, dy: 0 },
     { name: '镜头0°  ', az: 0, dx: 90, dy: 0 },
@@ -80,19 +99,20 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
     { name: '垂直下拖', az: Math.PI / 4, dx: 0, dy: 80 }
   ];
   for (const c of cases) {
-    await p.evaluate(a => window.__scene3d.setAzimuth(a), c.az);
     await p.evaluate(() => panTo(AREAS.village.x, AREAS.village.y, false));
-    await new Promise(r => setTimeout(r, 120));
-    const pt = await findSafe();
-    const g0 = await groundWorld(pt.x, pt.y);
-    await dragFrom(pt, c.dx, c.dy);
-    const now = g0 ? await projWorld(g0) : null;
-    const errX = now ? now.x - (pt.x + c.dx) : 999;
-    const errY = now ? now.y - (pt.y + c.dy) : 999;
-    const ok = Math.abs(errX) < 25 && Math.abs(errY) < 25;
-    console.log(`${c.name} 拖(${c.dx},${c.dy})  落点误差=(${errX.toFixed(1)},${errY.toFixed(1)})  ${ok ? 'PASS' : 'FAIL'}`);
-    if (!ok) pass = false;
+    await new Promise(r => setTimeout(r, 100));
+    await checkDrag(c.name, c.az, c.dx, c.dy);
   }
+
+  console.log('=== 1b. 缩到最小（焦点不再是 [0,WORLD-cam.w]，应仍跟手）===');
+  const zs = await zoomMin().then(() => p.evaluate(() => {
+    const s = window.__scene3d;
+    return { w: +cam.w.toFixed(1), h: +cam.h.toFixed(1), fx: +(cam.x + cam.w / 2).toFixed(1),
+      fz: +(cam.y + cam.h / 2).toFixed(1) };
+  }));
+  console.log('  缩放状态', JSON.stringify(zs));
+  await checkDrag('最小-右拖', Math.PI / 4, 90, 0);
+  await checkDrag('最小-下拖', Math.PI / 4, 0, 80);
 
   console.log('=== 2. 图鉴「新」角标 ===');
   await p.evaluate(() => {
