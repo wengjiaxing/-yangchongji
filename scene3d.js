@@ -711,6 +711,25 @@
     moveTarget = { x: hitPt.x, z: hitPt.z };
     showMoveMark(hitPt.x, hitPt.z);
   }
+  /* ---------- 拖拽平移：冻结相机姿态做 1:1 地面投影 ----------
+     屏幕像素→世界平面的映射由相机姿态决定，cam.w 与透视比例并不相等
+     （旧代码用 k=cam.w/r.width 直接减，导致拖一下地图飞出 2.7 倍）。
+     按下时冻结相机世界矩阵与起点地面坐标，移动时把当前手指投到同一平面，
+     世界差即焦点应移动的量。方向天然跟手（含旋转后），比例精确 1:1。 */
+  var dragFrozen = null, savedMatrix = new THREE.Matrix4();
+  function groundAt(clientX, clientY, frozenMat) {
+    var r = cvs.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    if (frozenMat) {
+      savedMatrix.copy(camera.matrixWorld);
+      camera.matrixWorld.copy(frozenMat);
+      raycaster.setFromCamera(ndc, camera);
+      camera.matrixWorld.copy(savedMatrix);
+    } else {
+      raycaster.setFromCamera(ndc, camera);
+    }
+    return raycaster.ray.intersectPlane(groundPlane, hitPt) ? { x: hitPt.x, z: hitPt.z } : null;
+  }
   // 点击落点的小光标（3D 地面圆环，短暂显示）
   var moveMark = new THREE.Mesh(new THREE.RingGeometry(7, 12, 20),
     new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: .9, side: THREE.DoubleSide, depthTest: false }));
@@ -849,7 +868,25 @@
     getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget }; },
     moveTo: function (x, z) { moveTarget = { x: x, z: z }; },
     dirKeys: DIR_KEYS,
-    dirFrames: heroDirFrames
+    dirFrames: heroDirFrames,
+    // 拖拽平移：按下时冻结相机姿态 + 起点地面坐标；移动时按同一姿态反投影，
+    // 世界差即焦点位移。方向天然跟手（含镜头旋转后），比例 1:1。
+    beginDrag: function (cx, cy) {
+      camera.updateMatrixWorld(true);
+      var p0 = groundAt(cx, cy, camera.matrixWorld);
+      dragFrozen = { mat: camera.matrixWorld.clone(), p0: p0, camX: cam.x, camY: cam.y };
+    },
+    dragTo: function (cx, cy) {
+      if (!dragFrozen) return false;          // 不是本引擎的拖拽会话
+      if (!dragFrozen.p0) return true;         // 起点无法投到地面：吞掉，不回退到旧算法
+      var p1 = groundAt(cx, cy, dragFrozen.mat);
+      if (!p1) return true;                    // 该点射线与地面平行：保持上一帧
+      cam.x = dragFrozen.camX + (dragFrozen.p0.x - p1.x);
+      cam.y = dragFrozen.camY + (dragFrozen.p0.z - p1.z);
+      clampCam(); applyCam();
+      return true;
+    },
+    endDrag: function () { dragFrozen = null; }
   };
   // 供旧代码探测
   window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: true };

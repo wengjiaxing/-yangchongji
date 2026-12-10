@@ -283,6 +283,7 @@
     box-shadow:0 0 0 2px #ff8a2b,0 0 28px 9px rgba(255,138,43,.95);animation:glowPulse 1.25s ease-in-out infinite}
   .codexCell.fresh.q5 .glow{background:radial-gradient(circle at 50% 42%,rgba(255,207,90,.7),transparent 74%);
     box-shadow:0 0 0 2px #ffcf5a,0 0 32px 11px rgba(255,207,90,1);animation:glowPulse 1.1s ease-in-out infinite}
+  .codexCell.fresh{cursor:pointer}
   .codexCell.locate{outline:3px solid var(--green);outline-offset:2px;transform:scale(1.06);transition:transform .25s}
   .codexCell.fresh.q3 .ic,.codexCell.fresh.q4 .ic,.codexCell.fresh.q5 .ic{animation:heroFloat 1.4s ease-in-out infinite alternate}
   @keyframes glowPulse{0%,100%{filter:brightness(1);transform:scale(1)}50%{filter:brightness(1.35);transform:scale(1.04)}}
@@ -1774,6 +1775,8 @@ function initCamera(){
     if(e.target.closest('.spotHot') || e.target.closest('.svTop') || e.target.closest('.svBody')) return;
     drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId};
     dragMoved=0; sc.classList.add('grabbing');
+    const api=window.__scene3d;
+    if(api && typeof api.beginDrag==='function') api.beginDrag(e.clientX,e.clientY);
     try{ sc.setPointerCapture(e.pointerId); }catch(_){}
   });
   sc.addEventListener('pointermove', e=>{
@@ -1781,13 +1784,18 @@ function initCamera(){
     const r=sceneRect(); const k=cam.w/r.width;
     const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
     dragMoved=Math.max(dragMoved, Math.abs(dx)+Math.abs(dy));
-    cam.x=drag.cx-dx*k; cam.y=drag.cy-dy*k;
-    clampCam(); applyCam();
+    // 3D：交给引擎按相机姿态做 1:1 地面反投影（左右拖跟手、转镜头后也不反向/不变速）；
+    // 2D（旧引擎无此接口）：轴对齐，保持原来的 dx→x / dy→y。
+    const api=window.__scene3d;
+    const handled=api && typeof api.dragTo==='function' && api.dragTo(e.clientX,e.clientY);
+    if(!handled){ cam.x=drag.cx-dx*k; cam.y=drag.cy-dy*k; clampCam(); applyCam(); }
     if(dragMoved>6) e.preventDefault();
   });
   const end=e=>{
     if(!drag) return;
     drag=null; sc.classList.remove('grabbing');
+    const api=window.__scene3d;
+    if(api && typeof api.endDrag==='function') api.endDrag();
     // 拖拽后短时间内忽略热点点击
     if(dragMoved>8){ window.__skipClick=Date.now()+220; }
   };
@@ -2211,12 +2219,17 @@ function renderCodex(keepGlow){ // keepGlow=true：点角标后的重绘，不�
       :`<div class="q">?</div><div class="nm">${canOwn?'未发现':'异地 · 需交换'}</div>`}
     </div>`;
   }).join('');
-  // 点击「新」角标：清除新标记并重绘（光效5秒后自动消失，与角标互不干扰）
-  document.querySelectorAll('.codexCell .newTag').forEach(tag=>tag.onclick=(e)=>{
-    e.stopPropagation();
-    const cell=tag.closest('.codexCell');
-    clearNew(cell.dataset.id);
-    renderCodex(true); toast('已标记为看过');
+  // 点击整张图鉴卡片（含「新」角标）即标记为看过：
+  // 玩家点对应图签就消角标，不必精准点到右上角那个小标签；角标点击冒泡到卡片统一处理。
+  // 不整表重绘，只摘掉该卡片的 newTag，让品质光效继续按 5 秒计时独立消失。
+  document.querySelectorAll('.codexCell').forEach(cell=>{
+    cell.onclick=()=>{
+      const id=cell.dataset.id;
+      if(!S.newIds || S.newIds.indexOf(id)<0) return; // 非新条目无需处理
+      clearNew(id);
+      const tag=cell.querySelector('.newTag'); if(tag) tag.remove();
+      toast('已标记为看过');
+    };
   });
   // 进入图鉴自动定位到新虫（平滑滚动 + 聚焦）
   if(focusId && !keepGlow){
