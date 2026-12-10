@@ -2617,6 +2617,11 @@ if(S.region) enterGame(); else renderRegions();
     document.write('<script src="assets/characters/hero-pixels.js"><\/script>');
     document.write('<script src="assets/characters/hero-views.js"><\/script>');
     document.write('<script src="scene3d.js"><\/script>');
+    // 3D 样板验证（?g3d=1）：加载 GLB + 替换主角/首栋房子 + 走路动画
+    if(new URLSearchParams(location.search).get('g3d')==='1'){
+      document.write('<script src="assets/vendor/three/GLTFLoader.js"><\/script>');
+      document.write('<script src="g3d-demo.js"><\/script>');
+    }
   }
 })();
 </script>

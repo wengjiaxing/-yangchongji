@@ -37,3 +37,6 @@ assets/ghibli/raw/
 assets/vendor/kenney-tiny-town/
 assets/vendor/isaiah658/
 assets/vendor/*.png
+
+# 3D 模型 OBJ 附带的冗余 .bin（GLB 已含全部数据）
+assets/g3d/*.bin
