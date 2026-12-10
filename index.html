@@ -1998,7 +1998,10 @@ function collect(spot){
   const total=weights.reduce((a,b)=>a+b,0);
   let r=Math.random()*total, idx=0;
   for(;idx<weights.length;idx++){ r-=weights[idx]; if(r<=0) break; }
-  S.pending={ spot:spot.id, leafVotes:{}, target:pool[idx].id, stage:0, acts:{} };
+  // 默认选第一片叶子（白菜叶）：避免玩家没注意就喂了空票，白丢叶子权重。
+  // 玩家在幼虫期点其他叶子随时改选，仍以最后一次选择为准。
+  S.pending={ spot:spot.id, leafVotes:{}, target:pool[idx].id, stage:0, acts:{},
+    selectedLeaf:(CONFIG.leaves[0]||{}).id || 'bai' };
   save();
   $('raiseDot').classList.remove('hidden');
   switchTab('raise'); renderRaise();
@@ -2041,6 +2044,10 @@ function renderRaise(){
     <div class="ic">${ac.emoji}</div><div class="nm">${ac.name}</div><div class="cnt">${p.acts[ac.key]||0}/${ac.need}</div></div>`).join('');
   document.querySelectorAll('.act').forEach(el=>el.onclick=()=>doAct(el.dataset.a));
   if(st.id==='larva'){
+    // 老存档的 pending 可能没有 selectedLeaf：进幼虫期时补默认，保证喂食不空票
+    if(!CONFIG.leaves.some(l=>l.id===p.selectedLeaf)) {
+      p.selectedLeaf=(CONFIG.leaves[0]||{}).id || 'bai'; save();
+    }
     $('leafBox').classList.remove('hidden');
     $('leafRow').innerHTML=CONFIG.leaves.map(l=>`<div class="leaf ${p.selectedLeaf===l.id?'sel':''}" data-l="${l.id}">${l.emoji} ${l.name}</div>`).join('');
     document.querySelectorAll('.leaf').forEach(el=>el.onclick=()=>{ S.pending.selectedLeaf=el.dataset.l; save(); renderRaise(); });
