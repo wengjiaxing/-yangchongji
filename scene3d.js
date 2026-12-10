@@ -544,6 +544,10 @@
 
     var d = cam.w * 0.82;
     camDist = d;
+    // 雾距离跟随相机：焦点附近始终清晰，只有远处才渐隐入天空。
+    // 固定雾距在第三人称缩放下会失效——拉高后整片地面落进雾区被刷白。
+    scene.fog.near = d + 120;
+    scene.fog.far = Math.min(d + 900, 1360);
     camera.position.set(
       fx + d * Math.cos(PITCH) * Math.sin(azimuth),
       d * Math.sin(PITCH) + 9,
@@ -630,6 +634,36 @@
     });
   }
   window.renderHotspots = buildPins;
+
+  /* ---------- 覆盖 NPC 定位：3D 透视投影，钉在世界坐标上 ----------
+     index.html 的 updateNPCPositions() 用旧 2D 正交公式 (n.x-cam.x)*k，
+     在第三人称透视相机下完全错位（拖动时像跟着 UI 飘）。
+     这里改用与采集点同一套 camera.project，让像素小人真正站在地图位置上。 */
+  var _npcV = new THREE.Vector3();
+  window.updateNPCPositions = function () {
+    if (typeof NPCS === 'undefined') return;
+    var r = sceneEl.getBoundingClientRect();
+    if (!r.width) return;
+    var ids = ['npc1', 'npc2', 'npc3'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]), n = NPCS[i];
+      if (!el) continue;
+      if (!n) { el.style.display = 'none'; continue; }
+      // 像素小人站在地面，脚底锚点取世界 (x, 0, y)，整体抬高半身
+      _npcV.set(n.x, 18, n.y).project(camera);
+      var sx = (_npcV.x * .5 + .5) * r.width, sy = (-_npcV.y * .5 + .5) * r.height;
+      var vis = _npcV.z < 1 && sx > -60 && sx < r.width + 60 && sy > -60 && sy < r.height + 40;
+      el.style.display = vis ? 'block' : 'none';
+      if (!vis) continue;
+      // 透视缩放：近大远小，基准距离取 camDist，限制在合理范围
+      var dist = Math.sqrt(Math.pow(camera.position.x - n.x, 2) + Math.pow(camera.position.z - n.y, 2));
+      var sc = Math.max(.55, Math.min(1.7, (camDist || 300) / Math.max(1, dist)));
+      el.style.transformOrigin = 'left bottom';
+      el.style.left = sx + 'px';
+      el.style.top = sy + 'px';
+      el.style.transform = 'scale(' + sc.toFixed(3) + ')';
+    }
+  };
 
   /* ---------- 交互：拖拽平移（复用 index.html）、右键旋转、滚轮缩放 ---------- */
   cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -778,6 +812,7 @@
     pond.material.opacity = .86 + Math.sin(t * 1.2) * .04;
     renderer.render(scene, camera);
     positionPins();
+    if (typeof updateNPCPositions === 'function') updateNPCPositions();
   }
 
   /* ---------- 启动 ---------- */
