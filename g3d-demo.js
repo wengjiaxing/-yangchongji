@@ -21,7 +21,9 @@
   var hero3d = null, house3d = null;
   var heroAnkle = 0, walkT = 0, lastPos = null, lastFacing = -Math.PI / 2;  // 默认背对镜头
   var MODEL_HERO = 'assets/g3d/hero.glb';
-  var MODEL_HOUSE = 'assets/g3d/house.glb';
+  // 新版房子（house3 水彩素材生成，风格更接近绘本）；?house=old 回退旧石屋
+  var MODEL_HOUSE = new URLSearchParams(location.search).get('house') === 'old'
+    ? 'assets/g3d/house.glb' : 'assets/g3d/house_new.glb';
 
   // 把模型等比缩放到指定世界高度，并把脚底对齐到 y=0。
   // 用几何体顶点直接算包围盒：AI 模型的 skin/morph 会让 Box3.setFromObject 返回 NaN。

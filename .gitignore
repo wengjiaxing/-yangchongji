@@ -40,3 +40,6 @@ assets/vendor/*.png
 
 # 3D 模型 OBJ 附带的冗余 .bin（GLB 已含全部数据）
 assets/g3d/*.bin
+
+# 临时生成凭据（不入库）
+mm_token.tmp
