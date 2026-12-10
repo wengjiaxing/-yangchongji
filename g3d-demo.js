@@ -91,7 +91,9 @@
 
     // ---- 主角 3D：覆盖面片 hero ----
     loadGLB(MODEL_HERO, function (obj, anims) {
-      var d = fitModel(obj, 40);                 // 角色高约 40 世界单位（接近房子高度）
+      // 角色约为房子的 40%：房子 42 → 角色约 17。真人相对一层小屋约 1/2.5，避免"巨人"
+      var HERO_TARGET_H = 17;
+      var d = fitModel(obj, HERO_TARGET_H);
       // 不套 Group：直接操作模型本体，避免非标准原点导致的位移错位
       obj.rotation.y = -Math.PI / 2;   // 初始：背对镜头
       var baseRotY = obj.rotation.y;
@@ -152,7 +154,7 @@
         } else {
           if (moving) {
             walkT += 0.28;
-            model.position.y = hero3d.baseY + Math.abs(Math.sin(walkT)) * 1.6;
+            model.position.y = hero3d.baseY + Math.abs(Math.sin(walkT)) * 0.7;  // 起伏按身高比例缩小
           } else {
             model.position.y = hero3d.baseY;
           }
