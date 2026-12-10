@@ -105,6 +105,7 @@
 | 吉卜力围裙女孩 hero.png | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
 | 吉卜力水彩大树 tree.png | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
 | 吉卜力云层天空 sky.jpg | AI 生成 | 项目自有 | `assets/ghibli/`，`?ghibli=1` 样板 | 2026-12-10 |
+| 角色真背面/侧面 front/back/side.png | AI 生成（以正面图为参考图生图，保证同角色） | 项目自有 | `assets/ghibli/views/`，`tools/process-ghibli-views.js` 抠底+统一脚底 | 2026-12-10 |
 
 ### 已接入：角色8方向行走（2026-12-10）
 

@@ -49,6 +49,37 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
     await p.close();
   }
 
+  // 1b. 三视角：back/front/side 的帧像素应互不相同（真视角，不是单图镜像）
+  {
+    const {p,errs} = await open('?ghibli=1');
+    await new Promise(r=>setTimeout(r,600));   // 等三张视角图异步加载完
+    const s = await p.evaluate(() => {
+      const sc = window.__scene3d;
+      const df = sc.dirFrames;
+      // 取每个方向首帧的 canvas 像素签名（缩放采样后比较）
+      function sig(canvas) {
+        const t = document.createElement('canvas'); t.width=12; t.height=18;
+        const x = t.getContext('2d'); x.drawImage(canvas,0,0,12,18);
+        const d = x.getImageData(0,0,12,18).data;
+        let h=0; for(let i=0;i<d.length;i+=4) h=(h*31 + d[i]+d[i+1]*3+d[i+2]*7+d[i+3]*11)>>>0;
+        return h;
+      }
+      const keys = ['front','back','right'];
+      const sigs = {};
+      keys.forEach(k => { sigs[k] = df[k] && df[k][0] ? sig(df[k][0].image||df[k][0]) : null; });
+      const counts = {}; keys.forEach(k => counts[k] = df[k] ? df[k].length : 0);
+      return { sigs, counts, heroGh: !!(sc.hero && sc.hero.userData.ghibli) };
+    });
+    const {front,back,right} = s.sigs;
+    log('三视角: front≠back（真背面）', front!==null && back!==null && front!==back, JSON.stringify(s.sigs));
+    log('三视角: front≠right（真侧面）', front!==null && right!==null && front!==right);
+    log('三视角: back≠right', back!==null && right!==null && back!==right);
+    log('三视角: 各方向有行走帧', s.counts.front>=2 && s.counts.back>=2 && s.counts.right>=2, JSON.stringify(s.counts));
+    log('三视角: 角色仍水彩化', s.heroGh);
+    log('三视角: 0 运行错误', errs.length===0, errs.join('|'));
+    await p.close();
+  }
+
   // 2. 默认版：角色未替换、仍是像素版
   {
     const {p,errs}=await open('');

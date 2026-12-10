@@ -483,6 +483,19 @@
       img.src = 'assets/ghibli/' + key + '.png';
       ghibliReady.push(key);
     });
+    // 角色三视角（真实背面/侧面），加载齐后重建 8 方向帧
+    ['front', 'back', 'side'].forEach(function (view) {
+      var img = new Image();
+      img.onload = function () {
+        var tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        GH_VIEWS[view] = tex;
+        if (GH_VIEWS.front && GH_VIEWS.back && GH_VIEWS.side) rebuildGhibliHero();
+      };
+      img.onerror = function () { console.warn('[ghibli] hero view failed: ' + view); };
+      img.src = 'assets/ghibli/views/' + view + '.png';
+    });
   }
 
   /* ---------- 池塘 / 农田 ---------- */
@@ -635,25 +648,64 @@
   }
 
   /* ---------- 吉卜力素材替换（加载完调用） ---------- */
-  function ghibliHeroFrames(tex) {
-    var img = tex.image;
-    // 用一张图做 8 方向：正面原图、背面水平镜像、侧面用原图。
-    // 样板阶段目的是看风格，行走帧沿用程序化迈步逻辑。
-    function base(dir) {
+  // 8 方向用三张真实视角图（front/back/side）映射，斜向靠镜像补齐：
+  //   front=正面  frontR/frontL=正面镜像  right=右侧面  left=右侧面镜像
+  //   back=背面   backR/backL=背面镜像
+  // 三张图已统一高度、脚底对齐，切换方向不会忽高忽低。
+  var GH_VIEWS = { front: null, back: null, side: null };
+  function ghibliHeroBuild() {
+    var H0 = 200;
+    var ref = (GH_VIEWS.front || GH_VIEWS.back || GH_VIEWS.side ||
+      (GHIBLI_TEXTURES.hero ? { image: GHIBLI_TEXTURES.hero.image } : null));
+    if (!ref) return null;
+    // 统一画布宽高比取正面图；各视角按自身比例居中绘制，绝不拉伸变形
+    var aspect = (GH_VIEWS.front ? GH_VIEWS.front.image : ref.image).width /
+                 (GH_VIEWS.front ? GH_VIEWS.front.image : ref.image).height;
+    var W0 = Math.max(1, Math.round(H0 * aspect));
+    function makeSrc(img, mirror) {
       var c = document.createElement('canvas');
-      var scale = Math.min(1, 200 / img.height);
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
+      c.width = W0; c.height = H0;
       var x = c.getContext('2d', { willReadFrequently: true });
-      if (dir === 'back' || dir === 'backR' || dir === 'backL') {
-        x.translate(c.width, 0); x.scale(-1, 1);
-      }
-      x.drawImage(img, 0, 0, c.width, c.height);
+      var w = Math.max(1, Math.round(img.width * (H0 / img.height)));
+      var dx = Math.round((W0 - w) / 2);
+      x.save();
+      if (mirror) { x.translate(W0, 0); x.scale(-1, 1); }
+      x.drawImage(img, dx, 0, w, H0);
+      x.restore();
       return c;
     }
-    var out = {};
-    DIR_KEYS.forEach(function (k) { out[k] = makeWalkFrames(base(k)); });
-    return out;
+    var full = GH_VIEWS.front && GH_VIEWS.back && GH_VIEWS.side;
+    var SRC;
+    if (full) {
+      var f = GH_VIEWS.front.image, b = GH_VIEWS.back.image, s = GH_VIEWS.side.image;
+      SRC = {
+        front: makeSrc(f, false), frontR: makeSrc(f, true),  frontL: makeSrc(f, false),
+        right: makeSrc(s, false), left:   makeSrc(s, true),
+        back:  makeSrc(b, false), backR:  makeSrc(b, true),  backL: makeSrc(b, false)
+      };
+    } else {
+      // 三视角未齐：单图回退（背面方向做镜像），保证加载过程中也有角色
+      var img = ref.image, fb = {};
+      DIR_KEYS.forEach(function (k) { fb[k] = makeSrc(img, /^back/.test(k)); });
+      SRC = fb;
+    }
+    var frames = {};
+    DIR_KEYS.forEach(function (k) { frames[k] = makeWalkFrames(SRC[k]); });
+    return { frames: frames, aspect: aspect };
+  }
+  function rebuildGhibliHero() {
+    if (!GHIBLI) return;
+    var built = ghibliHeroBuild();
+    if (!built) return;
+    DIR_KEYS.forEach(function (k) { heroDirFrames[k] = built.frames[k]; });
+    var ch = 46;
+    hero.geometry.dispose();
+    hero.geometry = new THREE.PlaneGeometry(ch * built.aspect, ch);
+    hero.material.map = heroDirFrames[DIR_KEYS[heroDir]][0];
+    hero.material.alphaTest = .05;
+    hero.material.needsUpdate = true;
+    hero.userData.ghibli = true;
+    HERO_H = ch; HERO_ANKLE = ch / 2;
   }
   function applyGhibliTextures() {
     if (!GHIBLI) return;
@@ -685,20 +737,8 @@
         m.material.needsUpdate = true;
       });
     }
-    // 角色：hero.png 生成 8 方向帧
-    var rTex = GHIBLI_TEXTURES.hero;
-    if (rTex && !hero.userData.ghibli) {
-      var frames = ghibliHeroFrames(rTex);
-      DIR_KEYS.forEach(function (k) { heroDirFrames[k] = frames[k]; });
-      var ch = 46;   // 角色世界高度，略高于像素版，匹配水彩风
-      hero.geometry.dispose();
-      hero.geometry = new THREE.PlaneGeometry(ch * (rTex.image.width / rTex.image.height), ch);
-      hero.material.map = heroDirFrames[DIR_KEYS[heroDir]][0];
-      hero.material.alphaTest = .05;
-      hero.material.needsUpdate = true;
-      hero.userData.ghibli = true;
-      HERO_H = ch; HERO_ANKLE = ch / 2;
-    }
+    // 角色：先按已有视角建帧（单图回退），三视角齐后会自动再升级
+    if (GHIBLI_TEXTURES.hero || GH_VIEWS.front) rebuildGhibliHero();
   }
 
   var HERO_CFG = (window.CHARACTERS && window.CHARACTERS.hero) || { src: '', w: 32, h: 43 };
