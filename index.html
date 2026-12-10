@@ -1772,7 +1772,9 @@ function initCamera(){
   sc.dataset.cam='1';
   let drag=null;
   sc.addEventListener('pointerdown', e=>{
-    if(e.target.closest('.spotHot') || e.target.closest('.svTop') || e.target.closest('.svBody')) return;
+    // 场景内的 UI 控件不启动地图拖拽：setPointerCapture 会把后续 pointerup
+    // 重定向到 #scene，导致按钮的 click 永远不触发（用户反馈 UI 全失灵）。
+    if(e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin')) return;
     drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId};
     dragMoved=0; sc.classList.add('grabbing');
     const api=window.__scene3d;

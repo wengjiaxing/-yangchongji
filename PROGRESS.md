@@ -208,6 +208,20 @@
    - 验证 `tools/verify-weather3d.js`：雨/雾/晴/夜/平滑过渡全 PASS、0 错误；截图 `.shots/weather3d-{rain,fog,sun,night}.png` 视觉确认雨丝、雾蒙蒙、星空均到位。
 3. **回归**：`test-interactions.js`、`check-gameplay.js`、`verify-walk8.js`、`verify-camera-npc.js`、`verify-drag-codex.js`、`verify-edge-pins.js` 全绿 0 错误。
 
+### v1.10（2026-12-10）场景内 UI 失灵 + NPC 反向缩放 + 方向标上下颠倒
+用户反馈三个问题，逐一实测定位根因并修复：
+1. **主界面 UI 全部失灵**（用户："主界面的UI全部都失灵"）
+   - 根因：`index.html` `initCamera()` 给 `#scene` 绑的 `pointerdown` 无条件调 `sc.setPointerCapture(e.pointerId)`，把后续 `pointerup` 重定向到场景容器，导致场景内按钮（＋/－缩放、换天气）的 `click` 事件永远不触发。实测铁证：直接调 `zoomBy(0.86)` 生效（cam.w 340→292.4），但 `p.click('#zoomIn')` 无效。
+   - 修法：`pointerdown` 开头判断 `e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin')` 则直接 return，不启动拖拽也不捕获指针。
+2. **NPC 镜头拉高变大、降低变小**（用户："NPC 小人是 UI 层还是游戏内的"）
+   - NPC 是 DOM `.npc-pixel`（box-shadow 像素画），3D 里用 `Vector3.project` 定位。旧缩放 `sc=camDist/水平距离`，拉高时 camDist 增大而水平距离几乎不变 → NPC 越大，与场景 3D 近大远小相反。
+   - 修法：改用相机到 NPC 的真实视线深度（应用 `camera.matrixWorldInverse` 后的 `-z`），`sc=NPC_BASE_DEPTH(280)/viewDepth`，clamp 0.42~1.9。实测 cam.w 220→340→600→900 时 scale 1.599→1.027→0.579→0.42，与场景一致。
+3. **旋转镜头后方向标与实际位置不符**
+   - 根因：v1.9 方向公式 `dirY = -(wx·sinAz + wz·cosAz)` 多带负号，屏幕上下颠倒。
+   - 修法：相机在 `(fx+d·cosP·sinAz, ·, fz+d·cosP·cosAz)` 看向焦点，屏幕下方向世界向量是 `(sinAz, cosAz)`（靠近相机），故 `dirY = wx·sinAz + wz·cosAz`（去负号）。
+   - 验证：`tools/verify-three-fixes.js` 在 az=0/90°/180°/-60° 四个方位下方向标指向与实际一致；UI 点击、NPC 缩放全 PASS。
+4. **回归**：`test-interactions.js`、`check-gameplay.js`、`verify-walk8.js`、`verify-camera-npc.js`、`verify-drag-codex.js`、`verify-edge-pins.js`、`verify-weather3d.js` 全绿 0 错误。
+
 ## 四、当前状态（v0.5）
 
 | 项 | 状态 |

@@ -736,12 +736,14 @@
         if (inside) { el.style.display = 'none'; return; }
         // 屏幕外：用"采集点 - 相机焦点"的世界向量 + 镜头方位角换算屏幕方向。
         // 不用 project 后的 sx/sy（点在相机后方时 NDC 会翻转，方向会反）。
-        // 相机屏幕右方向世界向量=(cosAz,-sinAz)，屏幕上方向=-(sinAz,cosAz)。
+        // 相机位置=(fx+d·cosP·sinAz, ·, fz+d·cosP·cosAz)，看向焦点：
+        //   屏幕右方向世界向量=(cosAz,-sinAz)，屏幕下方向(靠近相机)=(sinAz,cosAz)。
+        // 旧版 dirY 多带一个负号，导致上下颠倒、转镜头后提示与实际位置相反。
         var wx = p.x - focusX, wz = p.y - focusZ;
         var dist = Math.sqrt(wx * wx + wz * wz);
         if (dist > EDGE_MAX_DIST) { el.style.display = 'none'; return; }
         var dirX = wx * ca - wz * sa;
-        var dirY = -(wx * sa + wz * ca);
+        var dirY = wx * sa + wz * ca;
         var L = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
         dirX /= L; dirY /= L;
         // 从屏幕中心朝该方向，求与内缩矩形边界的交点
@@ -766,6 +768,8 @@
      在第三人称透视相机下完全错位（拖动时像跟着 UI 飘）。
      这里改用与采集点同一套 camera.project，让像素小人真正站在地图位置上。 */
   var _npcV = new THREE.Vector3();
+  // NPC 透视缩放基准深度：默认镜头(cam.w=340)下相机到焦点约 280，取整数便于换算
+  var NPC_BASE_DEPTH = 280;
   window.updateNPCPositions = function () {
     if (typeof NPCS === 'undefined') return;
     var r = sceneEl.getBoundingClientRect();
@@ -781,9 +785,12 @@
       var vis = _npcV.z < 1 && sx > -60 && sx < r.width + 60 && sy > -60 && sy < r.height + 40;
       el.style.display = vis ? 'block' : 'none';
       if (!vis) continue;
-      // 透视缩放：近大远小，基准距离取 camDist，限制在合理范围
-      var dist = Math.sqrt(Math.pow(camera.position.x - n.x, 2) + Math.pow(camera.position.z - n.y, 2));
-      var sc = Math.max(.55, Math.min(1.7, (camDist || 300) / Math.max(1, dist)));
+      // 透视缩放：与场景 3D 物体一致地近大远小。
+      // 旧公式 camDist/水平距离 在拉高镜头时 camDist 变大、水平距离几乎不变 → NPC 反而变大。
+      // 改用相机到 NPC 的真实视线深度（应用相机逆矩阵后的 -z），拉高远则深度大、缩放小。
+      _npcV.set(n.x, 18, n.y).applyMatrix4(camera.matrixWorldInverse);
+      var viewDepth = Math.max(1, -_npcV.z);
+      var sc = Math.max(.42, Math.min(1.9, NPC_BASE_DEPTH / viewDepth));
       el.style.transformOrigin = 'left bottom';
       el.style.left = sx + 'px';
       el.style.top = sy + 'px';
