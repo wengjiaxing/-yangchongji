@@ -18,3 +18,8 @@ desktop.ini
 
 # 本地工作记忆（不进版本库）
 .workbuddy/
+
+# 本次跨设备同步的临时目录（下载中转 + v0.5 备份，不进版本库）
+_company_sync/
+_backup_v05/
+.shots/

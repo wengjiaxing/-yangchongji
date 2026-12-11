@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>养虫记 · 2.5D 方案拆解（来自视频号游戏）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#171512; color:#e8dcc8; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:1100px; margin:auto; padding:18px 16px 60px; }
+  h1 { font-size:22px; color:#f7e7c4; }
+  h1 small { display:block; font-size:12px; font-weight:500; color:#9d907a; margin-top:5px; }
+  h2 { font-size:16px; color:#f0d9a8; margin:28px 0 12px; border-left:3px solid #d9a441; padding-left:9px; }
+  p { font-size:13px; line-height:1.8; color:#cbbda4; }
+  .note { background:#241f19; border:1px solid #3b3327; border-radius:10px; padding:12px 14px; font-size:12px; line-height:1.85; color:#bdb096; }
+  .note b { color:#f0cf8e; }
+  /* 分层图 */
+  .layers { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
+  @media(max-width:720px){ .layers{grid-template-columns:repeat(2,1fr);} }
+  .layer { background:#241f19; border:1px solid #3b3327; border-radius:12px; padding:13px; }
+  .layer .num { font-size:11px; color:#d9a441; font-weight:800; letter-spacing:1px; }
+  .layer h3 { font-size:14px; color:#f7e7c4; margin:5px 0 8px; }
+  .layer p { font-size:11px; line-height:1.65; color:#bdb096; }
+  .layer .demo { height:76px; border-radius:8px; margin-bottom:9px; position:relative; overflow:hidden; background:#2e2a22; }
+  .layer canvas { width:100%; height:100%; display:block; }
+  /* 对照表 */
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:12px; }
+  th,td { border:1px solid #3b3327; padding:9px 10px; text-align:left; vertical-align:top; line-height:1.6; }
+  th { background:#2b251d; color:#f0cf8e; font-weight:700; }
+  td { color:#cbbda4; }
+  td .yes { color:#8fce7a; font-weight:700; }
+  /* 交互 demo */
+  #demoBox { border-radius:14px; overflow:hidden; border:1px solid #3b3327; position:relative; background:#0f0d0b; height:440px; margin-top:12px; }
+  #demoBox canvas { width:100%; height:100%; display:block; touch-action:none; }
+  #demoTag { position:absolute; top:10px; left:10px; background:rgba(20,16,12,.75); color:#ffe3ae;
+    padding:8px 11px; border-radius:9px; font-size:12px; font-weight:800; z-index:5; pointer-events:none; }
+  #demoTag small { display:block; font-size:10px; color:#c9b48a; font-weight:600; margin-top:3px; }
+  #demoBtns { position:absolute; bottom:10px; left:10px; right:10px; display:flex; flex-wrap:wrap; gap:6px; z-index:5; }
+  #demoBtns button { background:rgba(35,29,22,.85); border:1px solid #5a4d3a; color:#e8d9bb;
+    border-radius:8px; padding:7px 10px; font-size:11px; font-weight:700; cursor:pointer; }
+  #demoBtns button.on { background:#d9a441; color:#2b2113; border-color:#d9a441; }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .flow .step { background:#241f19; border:1px solid #3b3327; border-radius:9px; padding:9px 12px; font-size:12px; color:#e8dcc8; }
+  .flow .step b { color:#d9a441; }
+  .flow .arrow { color:#8c7d66; font-size:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>2.5D 方案拆解<small>来源：视频号「PokéBK」评测 · 3D 地面 + 面片建筑 + 2D 动作帧角色 · 分析对《养虫记》的可用性</small></h1>
+
+  <h2>一、这个游戏的渲染分层</h2>
+  <p>你观察到的分层很准确。它把「空间感」交给 3D，把「美术表现」交给 2D，各取所长：</p>
+  <div class="layers">
+    <div class="layer">
+      <div class="num">LAYER 1</div><h3>3D 地面 / 地形</h3>
+      <div class="demo"><canvas id="lc1"></canvas></div>
+      <p>真正的 3D 网格，有高低差、斜坡、可跳跃的垂直空间。玩家在 3D 坐标里移动，地形影响走位——这是割草玩法成立的关键。</p>
+    </div>
+    <div class="layer">
+      <div class="num">LAYER 2</div><h3>面片建筑（Billboard）</h3>
+      <div class="demo"><canvas id="lc2"></canvas></div>
+      <p>建筑是 2D 图片贴在 3D 空间的平面上，<b style="color:#f0cf8e">永远自动转向玩家</b>。用 2D 美术成本获得 3D 世界里的建筑，样式可以画很多。</p>
+    </div>
+    <div class="layer">
+      <div class="num">LAYER 3</div><h3>2D 动作帧角色</h3>
+      <div class="demo"><canvas id="lc3"></canvas></div>
+      <p>角色和怪物是 2D 精灵图（sprite sheet），带 8 个方向的走/攻/待机帧。动画表现力来自手绘帧，而不是 3D 骨骼。</p>
+    </div>
+    <div class="layer">
+      <div class="num">LAYER 4</div><h3>特效 / 粒子</h3>
+      <div class="demo"><canvas id="lc4"></canvas></div>
+      <p>大概率是 2D 精灵粒子（贴图 + 位置/缩放/透明度动画），挂在 3D 坐标上。升级、命中、拾取光效走这一层。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:12px">
+    <b>关键洞察：</b>「风格统一」这个困住我们好几轮的问题，在这个方案里被绕开了——因为<b>所有可见元素都是 2D 图</b>，风格由画师（或生成工具）一次定死，不存在「3D 模型和 2D 贴图对不上」的问题。3D 只剩地形，而地形是纯色/渐变，最容易统一。
+  </div>
+
+  <h2>二、我们项目能直接用哪些</h2>
+  <table>
+    <tr><th style="width:20%">视频游戏的分层</th><th style="width:34%">《养虫记》怎么用</th><th>价值</th></tr>
+    <tr>
+      <td>3D 地面</td>
+      <td>我们已经在做 3D 地形（起伏草地）。继续保留，用于可拖拽大地图的纵深感。</td>
+      <td><span class="yes">现成</span> · demo 已验证</td>
+    </tr>
+    <tr>
+      <td>面片建筑</td>
+      <td>把建筑从 3D 模型改成 billboard 面片——<b>直接复用之前调研的欧式 2D 素材</b>（Calciumtrice 半木结构、LimeZu 红瓦房），画多少种有多少种，彻底解决「建筑样式少」。</td>
+      <td><span class="yes">最大收益</span> · 救回全部 2D 素材</td>
+    </tr>
+    <tr>
+      <td>2D 动作帧角色</td>
+      <td>虫子/角色用 2D 序列帧（待机、爬行、采集、发现）。AI 生成或手绘都行，比 3D 骨骼动画便宜得多，且图鉴里能复用同一套图。</td>
+      <td><span class="yes">高</span> · 与图鉴共用素材</td>
+    </tr>
+    <tr>
+      <td>2D 精灵特效</td>
+      <td>我们已有的「品质光效」「获得表现」就是 2D 特效，照搬即可。升级结算、采集粒子也走这套。</td>
+      <td><span class="yes">现成</span> · 已有实现</td>
+    </tr>
+    <tr>
+      <td>8 方向帧</td>
+      <td>我们不一定需要 8 方向——休闲游戏视角固定，4 方向甚至 2 方向就够。省一半以上素材量。</td>
+      <td><span class="yes">按需裁剪</span></td>
+    </tr>
+  </table>
+
+  <h2>三、交互验证：面片建筑在 3D 地面上的效果</h2>
+  <p>下面这个 demo 用程序化画的「假 2D 建筑贴图」贴在 3D 地面上做 billboard。你可以旋转视角验证：建筑始终正对你，但地面是真的 3D。按钮切换只看某一层，方便你理解各层分工。</p>
+  <div id="demoBox">
+    <div id="demoTag"></div>
+    <div id="demoBtns">
+      <button class="on" data-show="all">全部叠加</button>
+      <button data-show="ground">只看地面</button>
+      <button data-show="bill">只看面片建筑</button>
+      <button data-show="char">只看 2D 角色</button>
+      <button data-show="spin">自动旋转视角</button>
+    </div>
+  </div>
+
+  <h2>四、落地建议</h2>
+  <div class="flow">
+    <div class="step"><b>1</b> 锁定 3D 地形</div><span class="arrow">→</span>
+    <div class="step"><b>2</b> 建筑改成 billboard（用 2D 素材）</div><span class="arrow">→</span>
+    <div class="step"><b>3</b> 虫子用 2D 动作帧</div><span class="arrow">→</span>
+    <div class="step"><b>4</b> 特效沿用现有 2D 系统</div>
+  </div>
+  <div class="note" style="margin-top:14px">
+    <b>需要注意的坑：</b>面片建筑在<b>俯视角度</b>下会"躺倒"露馅（因为它是竖着的平面）。解决方案：① 把相机俯角限制在 25°–45°（类似视频游戏）；② 或者给建筑加一个 3D 底座/侧面，做成"假立体"；③ 或者只绕 Y 轴转向玩家（cylindrical billboard），保持竖直。我们用的就是第 ③ 种。
+  </div>
+</div>
+
+<script src="assets/vendor/three/three.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  // ---- 小示意图 ----
+  function mini1(id){
+    var c=document.getElementById(id),x=c.getContext('2d');
+    c.width=240;c.height=76;
+    var g=x.createLinearGradient(0,0,0,76);g.addColorStop(0,'#7ea86a');g.addColorStop(1,'#4c6b42');
+    x.fillStyle=g;x.fillRect(0,0,240,76);
+    x.strokeStyle='rgba(255,255,255,.22)';x.lineWidth=1;
+    for(var i=0;i<8;i++){x.beginPath();x.moveTo(0,20+i*10);x.lineTo(240,10+i*11);x.stroke();}
+    x.fillStyle='#d9c49a';x.fillRect(0,52,240,8);
+  }
+  function mini2(id){
+    var c=document.getElementById(id),x=c.getContext('2d');c.width=240;c.height=76;
+    x.fillStyle='#2e2a22';x.fillRect(0,0,240,76);
+    x.fillStyle='#f3e5cd';x.fillRect(88,24,64,42);
+    x.fillStyle='#b9482d';x.beginPath();x.moveTo(80,26);x.lineTo(120,6);x.lineTo(160,26);x.closePath();x.fill();
+    x.fillStyle='#6d4728';x.fillRect(112,40,16,26);
+    x.fillStyle='#8fd0e8';x.fillRect(96,34,12,12);x.fillRect(132,34,12,12);
+    x.strokeStyle='#d9a441';x.lineWidth=2;x.beginPath();x.arc(120,45,52,0.15,0.75);x.stroke();
+    x.fillStyle='#d9a441';x.beginPath();x.moveTo(174,47);x.lineTo(184,43);x.lineTo(182,53);x.fill();
+  }
+  function mini3(id){
+    var c=document.getElementById(id),x=c.getContext('2d');c.width=240;c.height=76;
+    x.fillStyle='#2e2a22';x.fillRect(0,0,240,76);
+    for(var i=0;i<8;i++){
+      var ox=14+i*28,oy=28;
+      x.fillStyle=i%2?'#6fa85a':'#88c46c';
+      x.beginPath();x.ellipse(ox,oy,9,12,0,0,Math.PI*2);x.fill();
+      x.fillStyle='#2b3b24';x.fillRect(ox-4,oy-3,3,4);x.fillRect(ox+2,oy-3,3,4);
+      x.strokeStyle='#6fa85a';x.lineWidth=3;x.beginPath();x.moveTo(ox-4,oy+8);x.lineTo(ox-6,oy+15);x.moveTo(ox+4,oy+8);x.lineTo(ox+6,oy+15);x.stroke();
+    }
+    x.fillStyle='#d9a441';x.font='bold 11px sans-serif';x.fillText('8 方向 × 多帧',12,68);
+  }
+  function mini4(id){
+    var c=document.getElementById(id),x=c.getContext('2d');c.width=240;c.height=76;
+    x.fillStyle='#2e2a22';x.fillRect(0,0,240,76);
+    for(var i=0;i<16;i++){
+      var a=i/16*Math.PI*2,r=i%3===0?26:16,cx=120+Math.cos(a)*r,cy=38+Math.sin(a)*r*.45;
+      x.fillStyle=['#ffd36b','#ff8a5c','#fff0b8'][i%3];x.globalAlpha=.85;
+      x.beginPath();x.arc(cx,cy,i%3===0?4:2.5,0,Math.PI*2);x.fill();
+    }
+    x.globalAlpha=1;x.fillStyle='#d9a441';x.font='bold 11px sans-serif';x.fillText('精灵粒子',12,68);
+  }
+  mini1('lc1');mini2('lc2');mini3('lc3');mini4('lc4');
+
+  // ---- 交互 demo ----
+  var box=document.getElementById('demoBox'),tag=document.getElementById('demoTag');
+  var W=box.clientWidth||900,H=box.clientHeight||440;
+  var renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W,H);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;box.appendChild(renderer.domElement);
+  var scene=new THREE.Scene();scene.background=new THREE.Color(0xbfe3f5);scene.fog=new THREE.Fog(0xbfe3f5,30,70);
+  var cam=new THREE.PerspectiveCamera(42,W/H,.1,200);
+  var target=new THREE.Vector3(0,0,0),off=new THREE.Vector3(18,11,18),sph=new THREE.Spherical().setFromVector3(off);
+  function upCam(){cam.position.copy(target).add(off);cam.lookAt(target);}upCam();
+  var hemi=new THREE.HemisphereLight(0xd7efff,0x7a9a52,.9);scene.add(hemi);
+  var sun=new THREE.DirectionalLight(0xfff1d2,1.6);sun.position.set(18,26,12);sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;
+  sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.far=80;scene.add(sun);
+
+  // 3D 地面
+  var groundGroup=new THREE.Group();scene.add(groundGroup);
+  var gg=new THREE.PlaneGeometry(70,70,35,35);gg.rotateX(-Math.PI/2);
+  var gp=gg.attributes.position;
+  for(var i=0;i<gp.count;i++){
+    var x=gp.getX(i),z=gp.getZ(i),y=Math.sin(x*.22)*Math.cos(z*.2)*.35+Math.sin(x*.08+z*.12)*.25;
+    if(Math.abs(x)<14&&Math.abs(z)<14)y*=.2;gp.setY(i,y);
+  }
+  gg.computeVertexNormals();
+  var ground=new THREE.Mesh(gg,new THREE.MeshLambertMaterial({color:0x86b65a,flatShading:true}));
+  ground.receiveShadow=true;groundGroup.add(ground);
+  var pathMat=new THREE.MeshLambertMaterial({color:0xd9c49a,flatShading:true});
+  var pts=[[-25,8],[-14,5],[-5,2],[4,0],[13,-4],[25,-9]];
+  var curve=new THREE.CatmullRomCurve3(pts.map(function(p){return new THREE.Vector3(p[0],.05,p[1]);}));
+  var road=new THREE.Mesh(new THREE.TubeGeometry(curve,60,1.15,4,false),pathMat);
+  road.rotation.x=0;groundGroup.add(road);
+
+  // 生成建筑贴图（Canvas 2D 假素材）
+  function houseTexture(type){
+    var c=document.createElement('canvas');c.width=128;c.height=160;var x=c.getContext('2d');
+    var wall=['#f3e5cd','#f7d9b8','#e9e2cf'][type%3];
+    var roof=['#b9482d','#cf6a35','#8d4b32'][type%3];
+    x.clearRect(0,0,128,160);
+    // 墙
+    x.fillStyle=wall;x.fillRect(18,64,92,88);
+    x.fillStyle='#a69e8d';x.fillRect(14,148,100,12);
+    // 屋顶
+    x.fillStyle=roof;x.beginPath();x.moveTo(8,70);x.lineTo(64,18);x.lineTo(120,70);x.closePath();x.fill();
+    x.fillStyle='rgba(0,0,0,.14)';x.beginPath();x.moveTo(64,18);x.lineTo(120,70);x.lineTo(64,70);x.closePath();x.fill();
+    // 木梁
+    x.strokeStyle='#6d4728';x.lineWidth=5;
+    x.strokeRect(18,64,92,88);
+    x.beginPath();x.moveTo(64,64);x.lineTo(64,152);x.moveTo(18,104);x.lineTo(110,104);x.stroke();
+    x.lineWidth=3;x.beginPath();x.moveTo(22,68);x.lineTo(40,100);x.moveTo(106,68);x.lineTo(88,100);x.stroke();
+    // 门窗
+    x.fillStyle='#5c3a24';x.fillRect(54,112,20,36);
+    x.fillStyle='#8fd0e8';x.fillRect(26,80,18,18);x.fillRect(84,80,18,18);
+    x.fillStyle='#c9a86a';x.fillRect(24,98,22,5);x.fillRect(82,98,22,5);
+    x.fillStyle='#e4574e';x.fillRect(28,95,5,5);x.fillStyle='#f2c14e';x.fillRect(36,95,5,5);
+    var t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+  }
+  // Billboard 面片建筑
+  var billGroup=new THREE.Group();scene.add(billGroup);
+  var billList=[];
+  [[-11,2],[-5,-2],[4,-5],[12,-3],[10,7],[-8,9]].forEach(function(p,i){
+    var tex=houseTexture(i),h=4.2,w=h*128/160;
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+      new THREE.MeshLambertMaterial({map:tex,transparent:true,alphaTest:.3,side:THREE.DoubleSide}));
+    m.position.set(p[0],h/2,p[1]);m.castShadow=true;billGroup.add(m);billList.push(m);
+    // 3D 底座（防止"贴纸感"）
+    var base=new THREE.Mesh(new THREE.BoxGeometry(w*.75,.35,1.2),new THREE.MeshLambertMaterial({color:0xa69e8d,flatShading:true}));
+    base.position.set(p[0],.18,p[1]);base.castShadow=true;billGroup.add(base);
+  });
+  // 2D 角色（billboard sprite）
+  function bugTexture(){
+    var c=document.createElement('canvas');c.width=96;c.height=96;var x=c.getContext('2d');
+    x.clearRect(0,0,96,96);
+    x.fillStyle='#7cbf5a';x.beginPath();x.ellipse(48,52,22,28,0,0,Math.PI*2);x.fill();
+    x.fillStyle='#5f9e46';x.beginPath();x.ellipse(48,44,18,20,0,0,Math.PI*2);x.fill();
+    x.fillStyle='#2b3b24';x.beginPath();x.arc(40,36,5,0,Math.PI*2);x.arc(56,36,5,0,Math.PI*2);x.fill();
+    x.strokeStyle='#4c8a3c';x.lineWidth=4;
+    x.beginPath();x.moveTo(30,60);x.lineTo(14,72);x.moveTo(66,60);x.lineTo(82,72);
+    x.moveTo(34,42);x.lineTo(18,32);x.moveTo(62,42);x.lineTo(78,32);x.stroke();
+    x.fillStyle='#f2c14e';x.beginPath();x.arc(48,24,4,0,Math.PI*2);x.fill();
+    var t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+  }
+  var charGroup=new THREE.Group();scene.add(charGroup);
+  var bug=new THREE.Mesh(new THREE.PlaneGeometry(2,2),
+    new THREE.MeshLambertMaterial({map:bugTexture(),transparent:true,alphaTest:.3,side:THREE.DoubleSide}));
+  bug.position.set(0,1,0);charGroup.add(bug);
+  var bug2=bug.clone();bug2.position.set(6,1,3);bug2.scale.setScalar(.8);charGroup.add(bug2);
+
+  // 显示模式
+  var mode='all',spin=false;
+  document.querySelectorAll('#demoBtns button').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('#demoBtns button').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on');
+      var s=b.dataset.show;
+      if(s==='spin'){spin=!spin;b.classList.toggle('on',spin);return;}
+      mode=s;
+      groundGroup.visible=(s==='all'||s==='ground');
+      billGroup.visible=(s==='all'||s==='bill');
+      charGroup.visible=(s==='all'||s==='char');
+      tag.innerHTML=({all:'全部叠加<small>3D 地面 + 面片建筑 + 2D 角色</small>',
+        ground:'只看 3D 地面<small>有起伏、有纵深，但还没有美术内容</small>',
+        bill:'只看面片建筑<small>2D 图贴进 3D 空间，始终转向玩家</small>',
+        char:'只看 2D 角色<small>精灵帧贴在 3D 坐标上移动</small>'})[s];
+    };
+  });
+  tag.innerHTML='全部叠加<small>3D 地面 + 面片建筑 + 2D 角色</small>';
+
+  // 交互
+  var drag=false,rot=false,lx=0,ly=0,el=renderer.domElement;
+  el.addEventListener('contextmenu',function(e){e.preventDefault();});
+  el.addEventListener('pointerdown',function(e){drag=true;rot=(e.button===2);lx=e.clientX;ly=e.clientY;});
+  window.addEventListener('pointermove',function(e){
+    if(!drag)return;var dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+    if(rot){sph.setFromVector3(off);sph.theta-=dx*.006;sph.phi=THREE.MathUtils.clamp(sph.phi-dy*.006,.35,1.35);off.setFromSpherical(sph);}
+    else{
+      var right=new THREE.Vector3().crossVectors(cam.up,off).normalize();
+      var fwd=new THREE.Vector3().crossVectors(right,cam.up).normalize(),k=off.length()*.0016;
+      target.addScaledVector(right,-dx*k).addScaledVector(fwd,-dy*k);
+      target.x=THREE.MathUtils.clamp(target.x,-20,20);target.z=THREE.MathUtils.clamp(target.z,-20,20);
+    }
+    upCam();
+  });
+  window.addEventListener('pointerup',function(){drag=false;rot=false;});
+  el.addEventListener('wheel',function(e){e.preventDefault();off.multiplyScalar(e.deltaY>0?1.1:.9);
+    var l=off.length();if(l<9)off.setLength(9);if(l>45)off.setLength(45);upCam();},{passive:false});
+  window.addEventListener('resize',function(){W=box.clientWidth;H=box.clientHeight;cam.aspect=W/H;cam.updateProjectionMatrix();renderer.setSize(W,H);});
+
+  var clock=new THREE.Clock();
+  (function tick(){
+    requestAnimationFrame(tick);var t=clock.getElapsedTime();
+    if(spin){sph.setFromVector3(off);sph.theta+=.003;off.setFromSpherical(sph);upCam();}
+    // billboard：只绕 Y 轴转向相机（保持竖直）
+    billList.forEach(function(m){
+      m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z);
+    });
+    [bug,bug2].forEach(function(b,i){
+      b.rotation.y=Math.atan2(cam.position.x-b.position.x,cam.position.z-b.position.z);
+      b.position.y=1+Math.sin(t*3+i)*.08;
+    });
+    renderer.render(scene,cam);
+  })();
+})();
+</script>
+</body>
+</html>

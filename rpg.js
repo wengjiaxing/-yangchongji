@@ -1,0 +1,933 @@
+/* =====================================================================
+   养虫记 · RPG 系统（一期系统原型 · 占位素材版）
+   ---------------------------------------------------------------------
+   完全独立模块：自己的存档 key、自己的 UI、自己的战斗循环。
+   只通过 window.__scene3d 读玩家位置、往场景加 Three.js 实体。
+   不改动 scene3d.js / index.html 的既有逻辑（仅末尾引入一次）。
+
+   玩法（用户拍板版）：
+   - 城市矩形安全区（村子/镇上），进区所有战斗实体停战归位。
+   - 5 只出战宠编队跟随；玩家范围内有怪自动出击，攻击后回到玩家身边。
+   - 玩家无血条；5 只宠全倒=战败自动回城；野外补给点靠近全队复活。
+   - BOSS 死后掉宝宝；钓鱼式捕捉（移动光标 × 范围点击），星级越高越难。
+   - 宝宝栏 + 梦幻原版打书（随机覆盖）。
+   开关：?rpg=0 整体关闭回退旧玩法。
+
+   所有可调参数集中在下方【配置】区，改一行即全局生效（不写死在逻辑里）。
+   ===================================================================== */
+(function () {
+  'use strict';
+  var QP = new URLSearchParams(location.search);
+  if (QP.get('rpg') === '0') { window.__rpg = { disabled: true }; return; }
+  var THREE = window.THREE;
+  var T = 16;
+
+  /* ============================ 配置（单一真源） ============================ */
+  var KEY = 'yangchongji_rpg_v2';
+  var STAR_COLORS = ['#bdbdbd', '#4caf50', '#2196f3', '#9c27b0', '#ffc107', '#ff9800', '#e040fb'];
+  var STAR_NAMES  = ['一星', '二星', '三星', '四星', '五星', '六星', '七星'];
+  var RARITY_BONUS = { 1: 0, 2: 1, 3: 2 };
+  var BASE_STAR_W = [40, 28, 16, 9, 4, 2, 1];
+
+  // 出战编队：5 只宠相对玩家的偏移（世界单位），越靠前越贴身
+  var FORMATION = [
+    { x: -22, z: 18 }, { x: 22, z: 18 }, { x: -30, z: 30 }, { x: 30, z: 30 }, { x: 0, z: 40 }
+  ];
+  var TEAM_SIZE = 5;                 // 出战宠数量
+  var AGGRO_R = 16 * T;              // 玩家索敌半径（有怪进这个范围，宠出击）
+  var ATTACK_R = 5 * T;              // 宠攻击命中距离
+  var BOSS_ATK_R = 4 * T;            // BOSS 攻击宠的距离
+  var RETURN_EPS = 6;                // 回到编队位的容差
+  var FOLLOW_K = 5, CHASE_SPEED = 42, RETURN_SPEED = 52; // 跟随/出击/回位速度系数
+
+  // 城市矩形安全区（scene3d 世界坐标：村中心 26T,26T；镇中心 63T,29T）
+  var CITIES = [
+    { id: 'village', name: '村子', x1: 17 * T, z1: 17 * T, x2: 35 * T, z2: 35 * T },
+    { id: 'town',    name: '镇上', x1: 55 * T, z1: 21 * T, x2: 71 * T, z2: 37 * T }
+  ];
+  var HOME_CITY = { x: 26 * T, z: 26 * T };   // 战败回城落点（村中心）
+
+  // 野外补给点：靠近 → 全队复活。放在村/镇之间与野外道路旁，避开安全区
+  var SUPPLIES = [
+    { x: 44 * T, z: 26 * T, r: 4.5 * T, name: '田间补给站' },
+    { x: 20 * T, z: 44 * T, r: 4.5 * T, name: '池塘补给点' },
+    { x: 60 * T, z: 44 * T, r: 4.5 * T, name: '竹林补给点' }
+  ];
+
+  // 钓鱼式捕捉参数（按星级 1~7）
+  // 统一规则（用户拍板）：所有星级 tries=10 次机会；need=需命中数=星级+1（1★中2次，以此类推）
+  // speed=光标往返速度(条宽/秒)，zone=判定区宽度占比：星级越高越快越窄
+  var CAPTURE_TRIES = 10;            // 所有星级统一 10 次机会
+  // 速度/判定区梯度收敛到可玩区间：判定区经过时间(zone/speed)从 1★约0.64s 递减到 7★约0.16s，
+  // 保证高星仍"更快更窄更难"，但不再出现 50ms 低于人类反应极限的不可玩情况。
+  var CAPTURE = [
+    { need: 2, tries: CAPTURE_TRIES, speed: 0.50, zone: 0.32 }, // 1星：10 中 2
+    { need: 3, tries: CAPTURE_TRIES, speed: 0.62, zone: 0.30 }, // 2星：10 中 3
+    { need: 4, tries: CAPTURE_TRIES, speed: 0.74, zone: 0.28 }, // 3星：10 中 4
+    { need: 5, tries: CAPTURE_TRIES, speed: 0.86, zone: 0.26 }, // 4星：10 中 5
+    { need: 6, tries: CAPTURE_TRIES, speed: 0.98, zone: 0.24 }, // 5星：10 中 6
+    { need: 7, tries: CAPTURE_TRIES, speed: 1.10, zone: 0.22 }, // 6星：10 中 7
+    { need: 8, tries: CAPTURE_TRIES, speed: 1.22, zone: 0.20 }  // 7星彩虹：10 中 8（最严）
+  ];
+  // 判定容差：向判定区两侧各放宽 zone 宽度的 12%（±约 0.02~0.04 条宽）。
+  var HIT_TOLERANCE = 0.12;
+  // 反应延迟补偿（关键）：判定不能只看"点击处理器执行那一刻"的光标位置。
+  // 人看到绿区→手指按下有约 250~320ms 固有延迟，期间光标一直在移动：
+  // 绿区停留时间 1★约640ms、3★约378ms、7★约164ms，所以从3★开始按下去时早已出区 → 误判 Miss。
+  // 修法：记录光标最近 REACT_WINDOW 毫秒的轨迹，点击时若该窗口内"曾进入过绿区"即算命中，
+  // 精确对应"我看到它在范围内时按下了"。窗口按人类反应时间取值，不会让乱点也中（高星仍需卡准节奏）。
+  var _rwRaw = QP.get('react');      // ?react=0 可关闭回溯（对比修复前行为），默认 0.32s
+  var REACT_WINDOW = _rwRaw != null ? (parseFloat(_rwRaw) || 0) : 0.32;
+  var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id
+  // 商店：用主游戏金币（window.__wallet）购买捕捉道具，打通菜园赚钱→RPG花费的闭环
+  var SHOP = [
+    { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉宝宝必备，每次消耗 1 张' },
+    { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给宝宝打书，随机学一个新技能' },
+    { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
+  ];
+
+  // 虫池（占位：沿用配置里的虫种 id/name/shape/region/rarity）
+  var SPECIES = [
+    { id: 'cai_shui', name: '菜粉蝶', shape: 'butterfly', region: 'shui', rarity: 1 },
+    { id: 'jin_shan', name: '金凤蝶', shape: 'butterfly', region: 'shan', rarity: 2 },
+    { id: 'ting_shui', name: '红蜻蜓', shape: 'dragonfly', region: 'shui', rarity: 1 },
+    { id: 'yudai',    name: '玉带凤蝶', shape: 'butterfly', region: 'shui', rarity: 3 },
+    { id: 'yinghuo',  name: '萤火虫', shape: 'beetle', region: 'shui', rarity: 3 },
+    { id: 'dujiao',   name: '独角仙', shape: 'beetle', region: 'shan', rarity: 2 },
+    { id: 'huhu',     name: '中华虎凤蝶', shape: 'butterfly', region: 'shan', rarity: 3 },
+    { id: 'xishuai',  name: '蟋蟀', shape: 'cricket', region: 'tian', rarity: 2 },
+    { id: 'biwei',    name: '碧伟蜓', shape: 'dragonfly', region: 'all', rarity: 2 },
+    { id: 'qixing',   name: '七星瓢虫', shape: 'bug', region: 'tian', rarity: 1 },
+    { id: 'tanglang', name: '螳螂', shape: 'mantis', region: 'tian', rarity: 2 },
+    { id: 'meifeng',  name: '美凤蝶', shape: 'butterfly', region: 'tian', rarity: 3 }
+  ];
+  function elemOf(shape) {
+    if (shape === 'butterfly' || shape === 'moth') return 'wind';
+    if (shape === 'dragonfly' || shape === 'mayfly') return 'water';
+    if (shape === 'beetle' || shape === 'bug') return 'shell';
+    return 'leap'; // cricket / mantis / grasshopper
+  }
+  var ELEM_NAME = { wind: '飞行', water: '水生', shell: '甲壳', leap: '鸣跃' };
+  var ELEM_COLOR = { wind: '#7ec8e3', water: '#4a90e2', shell: '#c9a227', leap: '#8bc34a' };
+  // 四系相克环：water > shell > leap > wind > water
+  var BEATS = { water: 'shell', shell: 'leap', leap: 'wind', wind: 'water' };
+  var HOME_BONUS = { shui: 'water', shan: 'shell', tian: 'leap' };
+
+  var SKILLS = [
+    { id: 'pounce',  name: '扑击',   power: 12, elem: null },
+    { id: 'bite',    name: '啃咬',   power: 16, elem: null },
+    { id: 'wing',    name: '翅风',   power: 14, elem: 'wind' },
+    { id: 'surf',    name: '浪涌',   power: 15, elem: 'water' },
+    { id: 'shell',   name: '岩甲撞', power: 15, elem: 'shell' },
+    { id: 'chirp',   name: '鸣震',   power: 14, elem: 'leap' },
+    { id: 'glow',    name: '闪光',   power: 18, elem: null },
+    { id: 'sting',   name: '毒刺',   power: 17, elem: null },
+    { id: 'rush',    name: '疾冲',   power: 20, elem: null },
+    { id: 'guard',   name: '硬壳',   power: 8,  elem: null }
+  ];
+  var skillById = function (id) { return SKILLS.find(function (s) { return s.id === id; }) || SKILLS[0]; };
+
+  /* ============================ 存档 ============================ */
+  function freshSave() {
+    // 一期送 5 只不同星级宝宝，直接凑满编队可玩
+    var seeds = [
+      ['cai_shui', 3], ['ting_shui', 2], ['dujiao', 4], ['qixing', 1], ['yinghuo', 5]
+    ];
+    return {
+      pets: seeds.map(function (s, i) {
+        var sp = SPECIES.find(function (x) { return x.id === s[0]; });
+        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'], level: 1 };
+      }),
+      active: 1, uidSeq: seeds.length + 1,
+      items: { net: 8, book: 5, perfect: 1 },
+      bossKills: 0, captures: 0, defeats: 0
+    };
+  }
+  function loadSave() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      if (!raw || typeof raw !== 'object') return freshSave();
+      var d = freshSave();
+      raw.pets = Array.isArray(raw.pets) && raw.pets.length ? raw.pets : d.pets;
+      raw.items = Object.assign({}, d.items, raw.items || {});
+      raw.uidSeq = raw.uidSeq || raw.pets.length + 1;
+      raw.active = raw.active || raw.pets[0].uid;
+      raw.bossKills = raw.bossKills || 0;
+      raw.captures = raw.captures || 0;
+      raw.defeats = raw.defeats || 0;
+      return raw;
+    } catch (e) { return freshSave(); }
+  }
+  var G = loadSave();
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
+
+  /* ============================ 工具 ============================ */
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) {
+    var t = $('rpgToast');
+    if (!t) return;
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  function rollStar(sp) {
+    var w = BASE_STAR_W.slice();
+    var bonus = RARITY_BONUS[sp.rarity] || 0;
+    for (var i = 0; i < bonus; i++) {
+      for (var j = 0; j < w.length - 1; j++) { w[j + 1] += Math.ceil(w[j] * 0.25); w[j] = Math.floor(w[j] * 0.7); }
+    }
+    var total = w.reduce(function (a, b) { return a + b; }, 0);
+    var r = Math.random() * total;
+    for (var k = 0; k < w.length; k++) { r -= w[k]; if (r <= 0) return k + 1; }
+    return 1;
+  }
+  function petStat(pet) {
+    var star = pet.star || 3;
+    return { maxHp: 60 + star * 22 + (pet.level - 1) * 8, atk: 8 + star * 4 + (pet.level - 1) * 2, slot: star };
+  }
+  function dmgOf(pet, skill) {
+    var st = petStat(pet);
+    var elem = skill.elem || elemOf(pet.sid ? (SPECIES.find(function (s) { return s.id === pet.sid; }) || {}).shape : '');
+    var base = st.atk + skill.power;
+    var region = (window.S && window.S.region) || 'shui';
+    if (HOME_BONUS[region] === elem) base *= 1.3;
+    return Math.round(base * (0.85 + Math.random() * 0.3));
+  }
+  function inCity(x, z) {
+    return CITIES.some(function (c) { return x >= c.x1 && x <= c.x2 && z >= c.z1 && z <= c.z2; });
+  }
+  function cityName(x, z) {
+    var c = CITIES.find(function (c) { return x >= c.x1 && x <= c.x2 && z >= c.z1 && z <= c.z2; });
+    return c ? c.name : '';
+  }
+
+  /* ============================ 3D 实体 ============================ */
+  var scene = null, camera = null, api = null;
+  var pets3d = [], bosses = [], drops = [], floaters = [], supplyMeshes = [];
+  function makeBugTexture(shape, color) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    var x = c.getContext('2d');
+    x.fillStyle = color;
+    if (shape === 'butterfly' || shape === 'moth') {
+      x.beginPath(); x.ellipse(22, 30, 12, 16, -.4, 0, 7); x.ellipse(42, 30, 12, 16, .4, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.ellipse(22, 30, 5, 8, -.4, 0, 7); x.ellipse(42, 30, 5, 8, .4, 0, 7); x.fill();
+    } else if (shape === 'dragonfly' || shape === 'mayfly') {
+      x.strokeStyle = color; x.lineWidth = 3;
+      [[10, 20], [10, 44], [54, 20], [54, 44]].forEach(function (p) { x.beginPath(); x.moveTo(32, 32); x.lineTo(p[0], p[1]); x.stroke(); });
+      x.beginPath(); x.ellipse(32, 34, 5, 18, 0, 0, 7); x.fill();
+    } else {
+      x.beginPath(); x.ellipse(32, 34, 18, 14, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(30, 20, 4, 28);
+    }
+    var t = new THREE.CanvasTexture(c);
+    if (t.colorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  function makeBugMesh(shape, color, h, star) {
+    var g = new THREE.Group();
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(h, h),
+      new THREE.MeshLambertMaterial({ map: makeBugTexture(shape, color), transparent: true, alphaTest: .25, side: THREE.DoubleSide }));
+    m.position.y = h / 2; m.frustumCulled = false;
+    g.add(m);
+    if (star) {
+      var ring = new THREE.Mesh(new THREE.RingGeometry(h * 0.45, h * 0.58, 24),
+        new THREE.MeshBasicMaterial({ color: STAR_COLORS[star - 1], transparent: true, opacity: .85, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 1; g.add(ring);
+    }
+    scene.add(g);
+    return { group: g, body: m };
+  }
+  function makeSupplyMesh(s) {
+    var g = new THREE.Group();
+    var ring = new THREE.Mesh(new THREE.RingGeometry(s.r * .82, s.r, 40),
+      new THREE.MeshBasicMaterial({ color: '#4caf50', transparent: true, opacity: .45, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 2; g.add(ring);
+    var core = new THREE.Mesh(new THREE.RingGeometry(3, 5, 24),
+      new THREE.MeshBasicMaterial({ color: '#a5d6a7', transparent: true, opacity: .75, side: THREE.DoubleSide }));
+    core.rotation.x = -Math.PI / 2; core.position.y = 2.4; g.add(core);
+    g.position.set(s.x, 0, s.z); scene.add(g); return g;
+  }
+
+  /* ---------------- 队伍 ---------------- */
+  function teamPets() { return G.pets.slice(0, TEAM_SIZE); }
+  function syncTeamMeshes() {
+    var team = teamPets();
+    // 移除多余的（队伍缩小时）
+    while (pets3d.length > team.length) { var ex = pets3d.pop(); scene.remove(ex.vis.group); if (ex.bar) ex.bar.el.remove(); }
+    team.forEach(function (pet, i) {
+      var sp = SPECIES.find(function (s) { return s.id === pet.sid; }) || SPECIES[0];
+      var st = petStat(pet);
+      if (!pets3d[i] || pets3d[i].uid !== pet.uid) {
+        if (pets3d[i]) { scene.remove(pets3d[i].vis.group); if (pets3d[i].bar) pets3d[i].bar.el.remove(); }
+        pets3d[i] = { uid: pet.uid, slot: i, vis: makeBugMesh(sp.shape, ELEM_COLOR[elemOf(sp.shape)], 15, pet.star),
+                      hp: st.maxHp, maxHp: st.maxHp, atkCd: Math.random(), down: false, target: null, state: 'follow',
+                      tx: 0, tz: 0, phase: Math.random() * 6.28 };
+        var pp = api.getPlayer();
+        pets3d[i].vis.group.position.set(pp.x + FORMATION[i].x, 0, pp.z + FORMATION[i].z);
+      } else {
+        pets3d[i].slot = i; pets3d[i].maxHp = st.maxHp;
+      }
+    });
+  }
+  function petByUid(uid) { return G.pets.find(function (p) { return p.uid === uid; }); }
+  function popFloater(x, z, text, color) { floaters.push({ x: x, z: z, text: text, color: color, t: 0 }); }
+
+  /* ---------------- 刷新 / 战斗 ---------------- */
+  function spawnBoss() {
+    if (!api) return;
+    var sp = SPECIES[Math.floor(Math.random() * SPECIES.length)];
+    var star = rollStar(sp);
+    // 在玩家周围 12~16T 找非安全区点刷新，保证看得见又不进村
+    var pp = api.getPlayer();
+    var pt = null;
+    for (var tries = 0; tries < 12; tries++) {
+      var ang = Math.random() * Math.PI * 2, dist = (12 + Math.random() * 4) * T;
+      var c = { x: pp.x + Math.cos(ang) * dist, z: pp.z + Math.sin(ang) * dist };
+      if (!inCity(c.x, c.z) && c.x > 0 && c.z > 0 && c.x < 88 * T && c.z < 60 * T) { pt = c; break; }
+    }
+    if (!pt) pt = { x: pp.x + 14 * T, z: pp.z };
+    var hp = 55 + star * 30;
+    var vis = makeBugMesh(sp.shape, STAR_COLORS[star - 1], 20 + star * 2, star);
+    bosses.push({
+      sp: sp, star: star, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
+      atk: 5 + star * 3, home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
+      vis: vis, phase: Math.random() * 6.28, dead: false, respawn: 0, hitCd: 0
+    });
+  }
+  function nearestPet(x, z, onlyAlive) {
+    var best = null, bd = 1e9;
+    pets3d.forEach(function (p) {
+      if (onlyAlive && p.down) return;
+      var g = p.vis.group.position, dx = x - g.x, dz = z - g.z, d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = p; }
+    });
+    return best ? { pet: best, dist: Math.sqrt(bd) } : null;
+  }
+  function killBoss(b) {
+    b.dead = true; b.respawn = 18; b.vis.group.visible = false;
+    G.bossKills++; persist();
+    popFloater(b.x, b.z, '击败！', '#ffd54f');
+    var vis = makeBugMesh(b.sp.shape, STAR_COLORS[b.star - 1], 14, b.star);
+    vis.group.position.set(b.x + 6, 0, b.z + 6);
+    drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
+    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 宝宝出现了！靠近点捕捉');
+    renderPanel();
+  }
+  function reviveAll(reason) {
+    pets3d.forEach(function (p) {
+      p.hp = p.maxHp; p.down = false; p.target = null; p.state = 'follow';
+      p.vis.body.visible = true; p.vis.body.material.opacity = 1;
+    });
+    if (reason) toast(reason);
+  }
+  var last = 0, defeatCd = 0;
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!api || !scene) return;
+    var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
+    var p = api.getPlayer(), px = p.x, pz = p.z;
+    var safeNow = inCity(px, pz);
+    if (defeatCd > 0) defeatCd -= dt;
+
+    // 出战宠：跟随 / 出击 / 回位 状态机
+    pets3d.forEach(function (pet, i) {
+      var g = pet.vis.group.position;
+      // 倒地：留在原地、半透明、不战斗
+      if (pet.down) {
+        pet.vis.body.visible = true;
+        pet.vis.body.material.opacity = .28;
+        pet.vis.body.rotation.y += dt * .3;
+        return;
+      }
+      pet.vis.body.visible = true;
+      if (pet.vis.body.material.opacity !== 1) pet.vis.body.material.opacity = 1;
+      pet.atkCd -= dt;
+      var form = FORMATION[Math.min(i, FORMATION.length - 1)];
+      var hx = px + form.x, hz = pz + form.z;
+
+      if (safeNow) {
+        // 城市：停战归位
+        pet.target = null; pet.state = 'follow';
+      } else if (pet.state === 'chase' && (!pet.target || pet.target.dead)) {
+        pet.state = 'return'; pet.target = null;
+      } else if (pet.state === 'follow') {
+        // 找玩家范围内最近的活 BOSS
+        var best = null, bd = AGGRO_R * AGGRO_R;
+        bosses.forEach(function (b) {
+          if (b.dead) return;
+          var dx = px - b.x, dz = pz - b.z, d = dx * dx + dz * dz;
+          if (d < bd) { bd = d; best = b; }
+        });
+        if (best) { pet.target = best; pet.state = 'chase'; }
+      }
+
+      var dest;
+      if (pet.state === 'chase' && pet.target) {
+        var tb = pet.target;
+        var dx = tb.x - g.x, dz = tb.z - g.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
+        if (d > ATTACK_R) {
+          dest = { x: g.x + dx / d * CHASE_SPEED * dt, z: g.z + dz / d * CHASE_SPEED * dt };
+        } else if (pet.atkCd <= 0) {
+          pet.atkCd = 1.05;
+          var cfgPet = petByUid(pet.uid) || teamPets()[i];
+          var skill = skillById(cfgPet.skills && cfgPet.skills[0] || 'pounce');
+          var elemSkills = (cfgPet.skills || []).map(skillById).filter(function (s) { return s.elem; });
+          if (elemSkills.length) skill = elemSkills[Math.floor(Math.random() * elemSkills.length)];
+          var dmg = dmgOf(cfgPet, skill);
+          if (BEATS[skill.elem] === tb.elem) dmg = Math.round(dmg * 1.5);
+          tb.hp -= dmg;
+          popFloater(tb.x, tb.z, '-' + dmg, '#fff');
+          if (tb.hp <= 0) killBoss(tb);
+          pet.state = 'return'; pet.target = null;   // 打一下就回玩家身边
+        }
+      }
+      if (pet.state === 'return') {
+        var rdx = hx - g.x, rdz = hz - g.z, rd = Math.sqrt(rdx * rdx + rdz * rdz) || 1;
+        if (rd <= RETURN_EPS) { pet.state = 'follow'; dest = { x: hx, z: hz }; }
+        else dest = { x: g.x + rdx / rd * RETURN_SPEED * dt, z: g.z + rdz / rd * RETURN_SPEED * dt };
+      } else if (pet.state === 'follow' && !dest) {
+        dest = { x: g.x + (hx - g.x) * Math.min(1, dt * FOLLOW_K),
+                 z: g.z + (hz - g.z) * Math.min(1, dt * FOLLOW_K) };
+      }
+      if (dest) { g.x = dest.x; g.z = dest.z; }
+      pet.vis.body.rotation.y += dt * 2.2;
+      pet.vis.body.position.y = 15 / 2 + Math.sin(ts / 260 + pet.phase) * 1.2;
+    });
+
+    // BOSS：城市停战归位 / 野外索敌 / 攻击最近宠
+    bosses.forEach(function (b) {
+      if (b.dead) {
+        b.respawn -= dt;
+        if (b.respawn <= 0) {
+          b.dead = false; b.hp = b.maxHp; b.x = b.home.x; b.z = b.home.z;
+          b.star = rollStar(b.sp);
+          b.vis.group.visible = true;
+          b.vis.group.children[1] && (b.vis.group.children[1].material.color.set(STAR_COLORS[b.star - 1]));
+        }
+        return;
+      }
+      var dx = px - b.x, dz = pz - b.z, dist = Math.sqrt(dx * dx + dz * dz);
+      b.hitCd -= dt;
+      if (safeNow || dist > 34 * T) {
+        b.x += (b.home.x - b.x) * Math.min(1, dt * 2);
+        b.z += (b.home.z - b.z) * Math.min(1, dt * 2);
+        b.vis.group.visible = true;
+      } else if (dist < 18 * T) {
+        b.x += dx / dist * dt * 22; b.z += dz / dist * dt * 22;
+        var nearPet = nearestPet(b.x, b.z, true);
+        if (nearPet && nearPet.dist < BOSS_ATK_R && b.hitCd <= 0) {
+          b.hitCd = 1.5;
+          var dmg = Math.round(b.atk * (0.8 + Math.random() * 0.4));
+          nearPet.pet.hp -= dmg;
+          var pg = nearPet.pet.vis.group.position;
+          popFloater(pg.x, pg.z, '-' + dmg, '#e53935');
+          if (nearPet.pet.hp <= 0) {
+            nearPet.pet.hp = 0; nearPet.pet.down = true; nearPet.pet.target = null; nearPet.pet.state = 'follow';
+            toast(petByUid(nearPet.pet.uid).name + ' 倒下了！');
+          }
+        }
+      }
+      b.vis.group.position.x = b.x; b.vis.group.position.z = b.z;
+      b.vis.body.position.y = (20 + b.star * 2) / 2 + Math.sin(ts / 300 + b.phase) * 1.5;
+      b.vis.body.rotation.y += dt;
+    });
+
+    // 补给点：靠近 → 全队复活
+    supplyMeshes.forEach(function (m, i) {
+      m.children[0].rotation.z += dt * .3;
+      var s = SUPPLIES[i], dx = px - s.x, dz = pz - s.z;
+      if (dx * dx + dz * dz < s.r * s.r) {
+        var need = pets3d.some(function (q) { return q.down || q.hp < q.maxHp - 1; });
+        if (need) reviveAll('⛺ ' + s.name + '：全队复活！');
+      }
+    });
+
+    // 全队倒下 → 战败回城
+    if (!defeatCd && pets3d.length && pets3d.every(function (q) { return q.down; })) {
+      defeatCd = 3; G.defeats++; persist();
+      api.moveTo(HOME_CITY.x, HOME_CITY.z);
+      reviveAll('全队力竭，自动回城休整…');
+    }
+
+    // 掉落宝宝
+    drops.forEach(function (d) {
+      d.t += dt;
+      d.vis.body.rotation.y += dt * 1.5;
+      d.vis.body.position.y = 9 + Math.sin(d.t * 3) * 2;
+      var dx = px - d.x, dz = pz - d.z;
+      d.near = (dx * dx + dz * dz) < (5 * T) * (5 * T);
+    });
+
+    updateBars(ts);
+    updateFloaters(ts);
+  }
+
+  /* ---------------- 血条 + 飘字 ---------------- */
+  var fxLayer = null;
+  function ensureBar(ent) {
+    if (ent.bar || !fxLayer) return;
+    var el = document.createElement('div');
+    el.className = 'rpg-bar';
+    el.style.cssText = 'position:absolute;z-index:33;transform:translate(-50%,-50%);pointer-events:none;width:46px';
+    var label = document.createElement('div');
+    label.style.cssText = 'font:700 10px/1 sans-serif;text-shadow:0 1px 2px #000;text-align:center;color:#fff;margin-bottom:2px';
+    var track = document.createElement('div');
+    track.style.cssText = 'height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden';
+    var fill = document.createElement('div');
+    fill.style.cssText = 'height:100%;background:#e53935;width:100%';
+    track.appendChild(fill); el.appendChild(label); el.appendChild(track);
+    fxLayer.appendChild(el);
+    ent.bar = { el: el, fill: fill, label: label };
+  }
+  function updateBars(ts) {
+    if (!fxLayer || !camera) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    function place(ent, wx, wz, height, name, star, hp, maxHp, color) {
+      ensureBar(ent);
+      if (!ent.bar) return;
+      var v = new THREE.Vector3(wx, height, wz).project(camera);
+      if (v.z > 1) { ent.bar.el.style.display = 'none'; return; }
+      ent.bar.el.style.display = 'block';
+      ent.bar.el.style.left = ((v.x * .5 + .5) * W) + 'px';
+      ent.bar.el.style.top = ((-v.y * .5 + .5) * H) + 'px';
+      ent.bar.fill.style.width = Math.max(0, Math.round(hp / maxHp * 100)) + '%';
+      ent.bar.fill.style.background = color;
+      ent.bar.label.textContent = (star ? '★'.repeat(star) + ' ' : '') + name;
+    }
+    bosses.forEach(function (b) {
+      if (!b.bar && !b.dead) place(b, b.x, b.z, 26 + b.star * 2, b.sp.name, b.star, b.hp, b.maxHp, '#e53935');
+      else if (b.dead && b.bar) { b.bar.el.remove(); b.bar = null; }
+      else if (b.bar) place(b, b.x, b.z, 26 + b.star * 2, b.sp.name, b.star, b.hp, b.maxHp, '#e53935');
+    });
+    pets3d.forEach(function (p3) {
+      var cfg = petByUid(p3.uid) || {};
+      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, 22,
+            (cfg.name || '宠') + (p3.down ? '(倒)' : ''), 0, p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
+    });
+  }
+  function updateFloaters(ts) {
+    if (!fxLayer || !camera) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    floaters = floaters.filter(function (f) {
+      f.t += 0.016;
+      if (f.t > 1.1) { if (f.el) f.el.remove(); return false; }
+      if (!f.el) {
+        f.el = document.createElement('div'); f.el.className = 'rpg-float';
+        f.el.textContent = f.text; f.el.style.color = f.color; fxLayer.appendChild(f.el);
+      }
+      var v = new THREE.Vector3(f.x, 30 + f.t * 30, f.z).project(camera);
+      f.el.style.left = ((v.x * .5 + .5) * W) + 'px';
+      f.el.style.top = ((-v.y * .5 + .5) * H) + 'px';
+      f.el.style.opacity = String(Math.max(0, 1 - f.t));
+      return true;
+    });
+  }
+
+  /* ============================ 钓鱼式捕捉 ============================ */
+  var cap = null, capRaf = null;   // cap: {d, cfg, pos, dir, zoneX, hits, tries}
+  function openCapture(d) {
+    if (cap) return;
+    if (G.items[PERFECT_ITEM] > 0) {   // 100% 捕获道具：跳过小游戏直接成功
+      G.items[PERFECT_ITEM]--;
+      commitCapture(d, true, '✨ 必捕符生效！直接捕获');
+      return;
+    }
+    if (G.items.net <= 0) { toast('捕捉网用完了，去商店买！'); return; }
+    G.items.net--;
+    var cfg = CAPTURE[d.star - 1] || CAPTURE[0];
+    cap = { d: d, cfg: cfg, pos: 0, dir: 1, zoneX: randZone(cfg.zone), hits: 0, tries: 0, hist: [] };
+    $('rpgCapGame').classList.remove('hidden');
+    drawCap();
+    var lastT = 0;
+    function tick(ts) {
+      if (!cap) return;
+      var dt = Math.min(.05, (ts - lastT) / 1000 || .016); lastT = ts;
+      cap.pos += cap.dir * cap.cfg.speed * dt;
+      if (cap.pos >= 1) { cap.pos = 1; cap.dir = -1; }
+      if (cap.pos <= 0) { cap.pos = 0; cap.dir = 1; }
+      // 记录光标轨迹（时间戳+位置），供命中判定回溯反应延迟窗口用
+      cap.hist.push({ t: ts, p: cap.pos });
+      var cut = ts - REACT_WINDOW * 1000;
+      while (cap.hist.length && cap.hist[0].t < cut) cap.hist.shift();
+      drawCap();
+      capRaf = requestAnimationFrame(tick);
+    }
+    capRaf = requestAnimationFrame(tick);
+  }
+  function randZone(zoneW) { return 0.03 + Math.random() * (0.94 - zoneW); }
+  function drawCap() {
+    if (!cap) return;
+    var cfg = cap.cfg;
+    // 记录"用户看到的"光标位置：判定以最后一帧渲染值为准，避免点击事件排队期间光标已移动导致错位
+    cap.drawPos = cap.pos;
+    $('rpgCapCursor').style.left = (cap.pos * 100) + '%';
+    var z = $('rpgCapZone');
+    z.style.left = (cap.zoneX * 100) + '%';
+    z.style.width = (cfg.zone * 100) + '%';
+    $('rpgCapTitle').textContent = '捕捉 ' + '★'.repeat(cap.d.star) + ' ' + cap.d.sp.name + '宝宝';
+    $('rpgCapScore').textContent = '命中 ' + cap.hits + '/' + cfg.need + ' · 剩余机会 ' + (cfg.tries - cap.tries);
+    // 命中格
+    var cells = '';
+    for (var i = 0; i < cfg.need; i++) cells += '<span class="rpg-cap-cell ' + (i < cap.hits ? 'hit' : '') + '"></span>';
+    $('rpgCapCells').innerHTML = cells;
+  }
+  function hitCapture() {
+    if (!cap) return;
+    var tol = cap.cfg.zone * HIT_TOLERANCE;
+    var lo = cap.zoneX - tol, hi = cap.zoneX + cap.cfg.zone + tol;
+    // 判定分两步（解决"光标在范围内却点不到"）：
+    // 1) 点击瞬间的光标位置在区内 → 命中（原逻辑）；
+    // 2) 否则回溯反应窗口内的光标轨迹：只要最近 REACT_WINDOW 毫秒内"曾进入过绿区"也算命中，
+    //    补偿人眼看到→手指按下固有延迟（3星及以上绿区停留<400ms，延迟会让光标早已出区）。
+    var seen = (cap.drawPos != null) ? cap.drawPos : cap.pos;
+    var inZone = seen >= lo && seen <= hi;
+    if (!inZone && cap.hist && cap.hist.length) {
+      for (var i = cap.hist.length - 1; i >= 0; i--) {
+        var p = cap.hist[i].p;
+        if (p >= lo && p <= hi) { inZone = true; break; }
+      }
+    }
+    cap.tries++;
+    if (inZone) {
+      cap.hits++;
+      cap.zoneX = randZone(cap.cfg.zone);   // 命中后判定区换位置，增加难度和趣味
+      cap.hist.length = 0;                  // 换区后清空轨迹，避免旧区历史误判下一次
+      popFloater(cap.d.x, cap.d.z, '命中!', '#4caf50');
+    } else {
+      popFloater(cap.d.x, cap.d.z, 'Miss', '#e53935');
+    }
+    if (cap.hits >= cap.cfg.need) { commitCapture(cap.d, true); return; }
+    if (cap.tries >= cap.cfg.tries) { commitCapture(cap.d, false); return; }
+    drawCap();
+  }
+  function closeCap() {
+    if (capRaf) cancelAnimationFrame(capRaf);
+    capRaf = null; cap = null;
+    $('rpgCapGame').classList.add('hidden');
+  }
+  function commitCapture(d, success, overrideMsg) {
+    var idx = drops.indexOf(d);
+    if (idx >= 0) {
+      scene.remove(d.vis.group); drops.splice(idx, 1);
+      if (d.bar) d.bar.el.remove();
+    }
+    var capBtn = $('rpgCapture'); if (capBtn) capBtn.style.display = 'none';
+    if (success) {
+      var uid = G.uidSeq++;
+      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'], level: 1 });
+      G.captures++;
+      syncTeamMeshes();
+    }
+    persist(); renderPanel(); renderBag(); closeCap();
+    toast(overrideMsg || (success ? ('✨ 捕捉成功！' + '★'.repeat(d.star) + ' ' + d.sp.name + ' 已入栏') : '捕捉失败…宝宝逃走了'));
+  }
+  function doCapture() {
+    var d = drops.find(function (x) { return x.near; });
+    if (!d) { toast('先走近宝宝再捕捉'); return; }
+    openCapture(d);
+  }
+
+  /* ============================ UI ============================ */
+  function injectCSS() {
+    var css = '' +
+      '.rpg-btn{position:absolute;z-index:30;font:600 14px/1 var(--font-sans,sans-serif);cursor:pointer;border:0;border-radius:10px;padding:10px 14px;box-shadow:0 3px 10px rgba(0,0,0,.18)}' +
+      '.rpg-entry{right:16px;top:96px;background:#ffb02e;color:#5a3a00}' +
+      '.rpg-entry:hover{background:#ffc255}' +
+      '.rpg-shop-entry{right:16px;top:142px;background:#4caf50;color:#fff}' +
+      '.rpg-shop-entry:hover{background:#5ec45f}' +
+      '.rpg-bag-entry{right:16px;top:188px;background:#2196f3;color:#fff}' +
+      '.rpg-bag-entry:hover{background:#42a5f5}' +
+      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:64vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-shop.hidden,.rpg-bag.hidden{display:none}' +
+      '.rpg-shop-coin{font-weight:700;color:#e69100}' +
+      '.rpg-goods{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
+      '.rpg-goods-ic{font-size:22px;line-height:1}' +
+      '.rpg-goods-info{flex:1;min-width:0}' +
+      '.rpg-goods-info b{font-size:13px}' +
+      '.rpg-goods-info .rpg-mini{display:block}' +
+      '.rpg-buy{background:#ffb02e;color:#5a3a00;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}' +
+      '.rpg-buy:disabled{background:#e0e0e0;color:#999;cursor:not-allowed}' +
+      '.rpg-bag-item{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
+      '.rpg-bag-item .rpg-goods-ic{font-size:22px}' +
+      '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
+      '.rpg-bag-stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border,#eee)}' +
+      '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-panel.hidden{display:none}' +
+      '.rpg-panel h3{margin:0 0 8px;font-size:15px;font-weight:600}' +
+      '.rpg-pet{border:1px solid var(--border,#ddd);border-radius:10px;padding:8px;margin-bottom:8px}' +
+      '.rpg-pet.active{border-color:#ffb02e;background:rgba(255,176,46,.08)}' +
+      '.rpg-stars{letter-spacing:1px;font-size:12px}' +
+      '.rpg-skill{display:inline-block;background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;margin:3px 3px 0 0;font-size:11px}' +
+      '.rpg-mini{font-size:11px;color:var(--muted-foreground,#888)}' +
+      '.rpg-act{background:#4caf50;color:#fff;border:0;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer;margin-top:5px}' +
+      '.rpg-act.gray{background:#bbb}' +
+      '.rpg-act.book{background:#9c27b0}' +
+      '.rpg-capture{left:50%;bottom:120px;transform:translateX(-50%);background:#e91e63;color:#fff;font-size:15px;padding:12px 22px;display:none}' +
+      '.rpg-toast{position:absolute;z-index:50;left:50%;top:70px;transform:translateX(-50%);background:rgba(20,20,20,.85);color:#fff;border-radius:10px;padding:9px 16px;font:13px/1.4 sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;max-width:80vw;text-align:center}' +
+      '.rpg-toast.show{opacity:1}' +
+      '.rpg-float{position:absolute;z-index:35;font:700 15px/1 sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;transform:translate(-50%,-50%)}' +
+      '.rpg-capgame{position:absolute;z-index:60;left:50%;bottom:150px;transform:translateX(-50%);width:min(94vw,420px);background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:16px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.35);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-capgame.hidden{display:none}' +
+      '.rpg-cap-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}' +
+      '.rpg-cap-h b{font-size:14px}' +
+      '.rpg-cap-score{font-size:12px;color:var(--muted-foreground,#888)}' +
+      '.rpg-cap-track{position:relative;height:40px;background:var(--muted,#f0f0f0);border-radius:10px;overflow:hidden;margin:10px 0;cursor:pointer;border:1px solid var(--border,#ddd)}' +
+      '.rpg-cap-zone{position:absolute;top:0;bottom:0;background:rgba(76,175,80,.42);border-left:2px solid #4caf50;border-right:2px solid #4caf50}' +
+      '.rpg-cap-cursor{position:absolute;top:-2px;bottom:-2px;width:4px;background:#e91e63;transform:translateX(-50%);box-shadow:0 0 4px rgba(0,0,0,.3)}' +
+      '.rpg-cap-cells{display:flex;gap:4px;margin-bottom:10px}' +
+      '.rpg-cap-cell{width:18px;height:8px;border-radius:4px;background:var(--muted,#ddd)}' +
+      '.rpg-cap-cell.hit{background:#4caf50}' +
+      '.rpg-cap-hit{width:100%;background:#e91e63;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px;cursor:pointer}' +
+      '.rpg-cap-tip{font-size:11px;color:var(--muted-foreground,#888);text-align:center;margin-top:8px}';
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+  }
+  function buildUI() {
+    injectCSS();
+    var host = $('scene') || document.body;
+    // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
+    function togglePanel(id, render) {
+      ['rpgPanel', 'rpgShop', 'rpgBag'].forEach(function (x) {
+        if (x !== id && $(x)) $(x).classList.add('hidden');
+      });
+      var el = $(id), willShow = el.classList.contains('hidden');
+      el.classList.toggle('hidden');
+      if (willShow && render) render();
+    }
+
+    var entry = document.createElement('button');
+    entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry';
+    entry.onclick = function () { togglePanel('rpgPanel', renderPanel); };
+    host.appendChild(entry);
+
+    var panel = document.createElement('div');
+    panel.className = 'rpg-panel hidden'; panel.id = 'rpgPanel'; host.appendChild(panel);
+
+    var shopEntry = document.createElement('button');
+    shopEntry.className = 'rpg-btn rpg-shop-entry'; shopEntry.id = 'rpgShopEntry'; shopEntry.textContent = '🛒 商店';
+    shopEntry.onclick = function () { togglePanel('rpgShop', renderShop); };
+    host.appendChild(shopEntry);
+
+    var shop = document.createElement('div');
+    shop.className = 'rpg-shop hidden'; shop.id = 'rpgShop'; host.appendChild(shop);
+
+    var bagEntry = document.createElement('button');
+    bagEntry.className = 'rpg-btn rpg-bag-entry'; bagEntry.id = 'rpgBagEntry'; bagEntry.textContent = '🎒 背包';
+    bagEntry.onclick = function () { togglePanel('rpgBag', renderBag); };
+    host.appendChild(bagEntry);
+
+    var bag = document.createElement('div');
+    bag.className = 'rpg-bag hidden'; bag.id = 'rpgBag'; host.appendChild(bag);
+
+    var cap = document.createElement('button');
+    cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉宝宝';
+    cap.onclick = doCapture; host.appendChild(cap);
+
+    var toastEl = document.createElement('div');
+    toastEl.className = 'rpg-toast'; toastEl.id = 'rpgToast'; host.appendChild(toastEl);
+
+    var game = document.createElement('div');
+    game.className = 'rpg-capgame hidden'; game.id = 'rpgCapGame';
+    game.innerHTML =
+      '<div class="rpg-cap-h"><b id="rpgCapTitle">捕捉宝宝</b><span class="rpg-cap-score" id="rpgCapScore"></span></div>' +
+      '<div style="font-size:11px;color:var(--muted-foreground,#888)">光标进入绿色范围时点击，点早/点晚都算失误</div>' +
+      '<div class="rpg-cap-track" id="rpgCapTrack"><div class="rpg-cap-zone" id="rpgCapZone"></div><div class="rpg-cap-cursor" id="rpgCapCursor"></div></div>' +
+      '<div class="rpg-cap-cells" id="rpgCapCells"></div>' +
+      '<button class="rpg-cap-hit" id="rpgCapHit">点击捕捉</button>' +
+      '<div class="rpg-cap-tip">星级越高：光标越快 · 范围越窄 · 需命中越多</div>';
+    host.appendChild(game);
+    // pointerdown：按下即判定，避免 click 在移动端/触摸下的事件排队延迟导致光标已跑过判定区
+    $('rpgCapTrack').addEventListener('pointerdown', hitCapture);
+    $('rpgCapHit').addEventListener('pointerdown', hitCapture);
+
+    fxLayer = document.createElement('div');
+    fxLayer.style.cssText = 'position:absolute;inset:0;z-index:34;pointer-events:none';
+    host.appendChild(fxLayer);
+  }
+  function renderPanel() {
+    var p = $('rpgPanel'); if (!p) return;
+    var head = '<h3>🐾 宝宝栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>';
+    var team = teamPets();
+    var list = G.pets.map(function (x) {
+      var inTeam = team.indexOf(x) >= 0;
+      var elem = elemOf((SPECIES.find(function (s) { return s.id === x.sid; }) || {}).shape);
+      var st = petStat(x);
+      var skills = (x.skills || []).map(function (id) {
+        var sk = skillById(id);
+        return '<span class="rpg-skill">' + sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '') + '</span>';
+      }).join('');
+      return '<div class="rpg-pet ' + (inTeam ? 'active' : '') + '">' +
+        '<div><b>' + x.name + '</b> <span class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + '</span> ' +
+        '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
+        '<div>' + skills + '</div>' +
+        '<button class="rpg-act ' + (inTeam ? 'gray' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '出战中' : '上阵') + '</button> ' +
+        '<button class="rpg-act book" data-book="' + x.uid + '">打书 (-1)</button>' +
+        '</div>';
+    }).join('');
+    p.innerHTML = head + list + '<div class="rpg-mini">击败 ' + G.bossKills + ' · 捕获 ' + G.captures + ' · 战败 ' + G.defeats + ' · 出战 ' + team.length + '/' + TEAM_SIZE + '</div>';
+    p.querySelectorAll('[data-act]').forEach(function (b) {
+      b.onclick = function () { swapInTeam(+b.getAttribute('data-act')); };
+    });
+    p.querySelectorAll('[data-book]').forEach(function (b) {
+      b.onclick = function () { doBook(+b.getAttribute('data-book')); };
+    });
+    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 宝宝 ' + G.pets.length;
+  }
+  function getCoin() {
+    var w = window.__wallet;
+    return (w && typeof w.get === 'function') ? (w.get() || 0) : 0;
+  }
+  function renderShop() {
+    var s = $('rpgShop'); if (!s) return;
+    var coin = getCoin();
+    var head = '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
+      '<div class="rpg-mini" style="margin-bottom:10px">菜园卖菜赚金币，在这里换捕捉道具</div>';
+    var goods = SHOP.map(function (it) {
+      var own = (it.id === PERFECT_ITEM) ? (G.items[PERFECT_ITEM] || 0) : (G.items[it.id] || 0);
+      var can = coin >= it.price;
+      return '<div class="rpg-goods">' +
+        '<div class="rpg-goods-ic">' + it.icon + '</div>' +
+        '<div class="rpg-goods-info"><b>' + it.name + ' ×' + it.qty + '</b> ' +
+        '<span class="rpg-shop-coin">🪙' + it.price + '</span>' +
+        '<span class="rpg-mini">' + it.desc + ' · 持有 ' + own + '</span></div>' +
+        '<button class="rpg-buy" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>购买</button>' +
+        '</div>';
+    }).join('');
+    s.innerHTML = head + goods;
+    s.querySelectorAll('[data-buy]').forEach(function (b) {
+      b.onclick = function () { buyItem(b.getAttribute('data-buy')); };
+    });
+  }
+  function buyItem(id) {
+    var it = SHOP.find(function (x) { return x.id === id; });
+    if (!it) return;
+    var w = window.__wallet;
+    if (!w || typeof w.spend !== 'function') { toast('钱包未就绪，请从游戏入口打开'); return; }
+    if (!w.spend(it.price)) { toast('金币不够，去菜园卖菜赚金币吧'); return; }
+    G.items[id] = (G.items[id] || 0) + it.qty;
+    persist(); renderShop(); renderPanel(); renderBag();
+    toast('买到 ' + it.name + ' ×' + it.qty);
+  }
+  function renderBag() {
+    var s = $('rpgBag'); if (!s) return;
+    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>';
+    var items = SHOP.map(function (it) {
+      var own = G.items[it.id] || 0;
+      return '<div class="rpg-bag-item">' +
+        '<span class="rpg-goods-ic">' + it.icon + '</span>' +
+        '<div class="rpg-goods-info"><b>' + it.name + '</b>' +
+        '<span class="rpg-mini">' + it.desc + '</span></div>' +
+        '<span class="rpg-bag-qty">×' + own + '</span></div>';
+    }).join('');
+    var stats =
+      '<div style="margin-top:12px;font-size:12px">' +
+      '<div class="rpg-bag-stat"><span>宝宝数量</span><b>' + G.pets.length + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>出战编队</span><b>' + teamPets().length + '/' + TEAM_SIZE + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>击败 BOSS</span><b>' + G.bossKills + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>成功捕获</span><b>' + G.captures + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>战败回城</span><b>' + G.defeats + '</b></div>' +
+      '</div>';
+    s.innerHTML = head + items + stats;
+  }
+  function swapInTeam(uid) {
+    var i = G.pets.findIndex(function (x) { return x.uid === uid; });
+    if (i < 0 || i < TEAM_SIZE) return;   // 已在出战队
+    var t = G.pets.splice(i, 1)[0];
+    G.pets.splice(TEAM_SIZE - 1, 0, t);   // 换掉出战队最后一只的位置
+    persist(); syncTeamMeshes(); renderPanel(); toast(t.name + ' 已上阵');
+  }
+  function doBook(uid) {
+    if (G.items.book <= 0) { toast('技能书用完了'); return; }
+    var pet = G.pets.find(function (x) { return x.uid === uid; });
+    if (!pet) return;
+    G.items.book--;
+    var pool = SKILLS.filter(function (s) { return (pet.skills || []).indexOf(s.id) < 0; });
+    var pick = (pool.length ? pool : SKILLS)[Math.floor(Math.random() * (pool.length || SKILLS.length))];
+    var replaced = null;
+    if ((pet.skills || []).length >= petStat(pet).slot) {
+      var i = Math.floor(Math.random() * pet.skills.length);
+      replaced = skillById(pet.skills[i]).name;
+      pet.skills[i] = pick.id;
+    } else {
+      pet.skills = pet.skills || []; pet.skills.push(pick.id);
+    }
+    persist(); renderPanel(); renderBag();
+    toast(replaced ? ('打书成功！' + replaced + ' 被覆盖 → ' + pick.name) : ('学会新技能：' + pick.name));
+  }
+
+  /* ============================ 启动 ============================ */
+  function start() {
+    api = window.__scene3d;
+    if (!api) { setTimeout(start, 120); return; }
+    scene = api.scene; camera = api.camera;
+    buildUI();
+    syncTeamMeshes();
+    SUPPLIES.forEach(function (s) { supplyMeshes.push(makeSupplyMesh(s)); });
+    for (var i = 0; i < 4; i++) spawnBoss();
+    setInterval(function () {
+      if (!scene) return;
+      var alive = bosses.filter(function (b) { return !b.dead; }).length;
+      if (alive < 4 && bosses.length < 8) spawnBoss();
+    }, 6000);
+    setInterval(function () {
+      var capBtn = $('rpgCapture'); if (!capBtn) return;
+      var near = drops.some(function (d) { return d.near; });
+      capBtn.style.display = (near && !cap) ? 'block' : 'none';
+    }, 200);
+    setInterval(function () {
+      var main = $('mainScreen');
+      var vis = main && !main.classList.contains('hidden');
+      var e = $('rpgEntry'); if (e) e.style.display = vis ? 'block' : 'none';
+      if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); }
+    }, 500);
+    requestAnimationFrame(loop);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+
+  /* ---------------- 调试/自动化接口 ---------------- */
+  window.__rpg = {
+    getState: function () { return JSON.parse(JSON.stringify(G)); },
+    spawnBoss: spawnBoss,
+    killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
+    addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },
+    shopConfig: function () { return SHOP; },
+    buyItem: buyItem,
+    getCoin: getCoin,
+    renderBag: renderBag,
+    debugDrops: function () { return drops.map(function (d) { return { x: d.x, z: d.z, star: d.star, near: d.near }; }); },
+    debugBosses: function () { return bosses.map(function (b) { return { x: b.x, z: b.z, star: b.star, hp: b.hp, dead: b.dead }; }); },
+    debugPets: function () {
+      return pets3d.map(function (p) {
+        return { uid: p.uid, hp: Math.round(p.hp), maxHp: p.maxHp, down: p.down, state: p.state,
+                 x: Math.round(p.vis.group.position.x), z: Math.round(p.vis.group.position.z) };
+      });
+    },
+    debugCity: function (x, z) { return { inCity: inCity(x, z), name: cityName(x, z) }; },
+    // 测试钩子：让前 n 只宠倒下（n>=5 触发全灭回城）；-1 表示全部打残但留一口气
+    debugDown: function (n) {
+      if (n === -1) { pets3d.forEach(function (p) { p.hp = 1; }); return; }
+      pets3d.slice(0, Math.min(n, pets3d.length)).forEach(function (p) { p.hp = 0; p.down = true; p.target = null; });
+    },
+    captureAt: function (i) {
+      var d = drops[i || 0]; if (!d) return false;
+      var pp = api.getPlayer(); d.x = pp.x; d.z = pp.z; d.near = true; doCapture(); return true;
+    },
+    // 捕捉小游戏自动化：瞬间把光标移到判定区中心并点击 N 次
+    autoCapture: function () {
+      if (!cap) return false;
+      cap.pos = cap.zoneX + cap.cfg.zone / 2;
+      cap.drawPos = cap.pos;   // 判定基于渲染位置，测试钩子同步设置
+      hitCapture();
+      return true;
+    },
+    // 返回当前捕捉面板状态，用于验证判定边界
+    debugCap: function () {
+      if (!cap) return null;
+      return { star: cap.d.star, zoneX: cap.zoneX, zone: cap.cfg.zone,
+               need: cap.cfg.need, tries: cap.cfg.tries, hits: cap.hits,
+               triesUsed: cap.tries, pos: cap.pos, drawPos: cap.drawPos, tol: cap.cfg.zone * HIT_TOLERANCE,
+               reactWindow: REACT_WINDOW, histLen: cap.hist ? cap.hist.length : 0 };
+    },
+    config: function () { return { CITIES: CITIES, SUPPLIES: SUPPLIES, CAPTURE: CAPTURE,
+                                   TEAM_SIZE: TEAM_SIZE, FORMATION: FORMATION, HOME_CITY: HOME_CITY }; }
+  };
+})();

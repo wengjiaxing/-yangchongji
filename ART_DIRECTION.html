@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>《养虫记》欧式建筑素材选型 · 请拍板</title>
+<style>
+  :root{--bg:#f4f1e9;--paper:#fffdf8;--ink:#2f2a24;--sub:#7a7164;--line:#e6dfd2;--green:#5d7e5b;--gold:#c99a3c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:28px 18px 60px}
+  .page{max-width:1120px;margin:0 auto}
+  header{text-align:center;margin-bottom:24px}
+  header h1{font-size:26px;margin:0 0 6px}
+  header p{margin:0;color:var(--sub);font-size:14px}
+  .note{background:#fff8e9;border:1px solid #f0dcae;border-radius:12px;padding:14px 18px;margin-bottom:26px;font-size:14px;color:#6b5837}
+  .verdict{background:var(--paper);border:2px solid var(--green);border-radius:16px;padding:20px 24px;margin-bottom:28px}
+  .verdict h2{margin:0 0 8px;font-size:19px;color:var(--green)}
+  .verdict p{margin:6px 0;font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:20px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(80,70,50,.07);position:relative}
+  .card.best{border:2px solid var(--green)}
+  .ribbon{position:absolute;top:0;right:0;background:var(--green);color:#fff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:0 0 0 10px;z-index:2}
+  .ribbon.no{background:#b9b0a1}
+  .card h3{margin:0;padding:16px 18px 6px;font-size:17px}
+  .meta{padding:0 18px 10px;font-size:12px;color:var(--sub)}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 12px}
+  .tag{font-size:11px;padding:3px 8px;border-radius:20px;background:#efe9dc;color:#6d6354}
+  .tag.yes{background:#e4f0df;color:#4d7549}
+  .tag.warn{background:#f7e8d8;color:#a06b2e}
+  .tag.no{background:#f0e3e1;color:#a3544a}
+  .shot{background:#e9e5dc;padding:14px;display:flex;justify-content:center;align-items:center;min-height:250px;overflow:hidden}
+  .shot img{max-width:100%;max-height:340px;image-rendering:pixelated;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  .desc{padding:14px 18px 18px;font-size:13px;color:#544c41}
+  .desc b{color:var(--ink)}
+  .score{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--sub)}
+  .stars{color:var(--gold);letter-spacing:2px;font-size:15px}
+  .footer{margin-top:30px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+  .footer h2{margin:0 0 12px;font-size:19px}
+  .footer ol{padding-left:22px;font-size:14px}
+  .footer li{margin:8px 0}
+  code{background:#f0ede5;padding:2px 6px;border-radius:5px;font-size:12px}
+  .ask{background:var(--ink);color:#fff;border-radius:14px;padding:20px 24px;margin-top:20px}
+  .ask h2{margin:0 0 8px;color:#fff;font-size:19px}
+  .ask p{margin:6px 0;font-size:14px;opacity:.92}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>欧式建筑素材选型</h1>
+  <p>按你的要求重找：欧式建筑、样式要多。全部是真实素材画面，这页不改任何游戏代码。</p>
+</header>
+
+<div class="note">
+  <b>这次换了筛选标准：</b>不只看"好看"，更看<b>建筑种类和组合能力</b>。
+  之前那些只有 2~3 种固定小屋，根本撑不起一个村镇。下面这套是<b>模块化墙体</b>，能拼出十几种不同建筑。
+</div>
+
+<div class="verdict">
+  <h2>结论先说</h2>
+  <p class="big">最符合"欧式 + 样式多"的是 OpenGameArt 的 <i>Medieval Tileset</i>（作者 Calciumtrice）。</p>
+  <p>正统欧式半木结构（Oak + 白灰墙）、红瓦坡屋顶、石砌基座、带花箱的格子窗、烟囱、鹅卵石广场。
+  关键是它<b>不是给你几栋画死的房子</b>，而是给你墙体/屋顶/门窗模块，可以自由组合成不同建筑；
+  还附带商店、铁匠铺、酒馆的室内。</p>
+  <p><b>授权：</b>CC-BY 3.0 —— 可商用、可修改，<b>只需在游戏里署名作者</b>。文件在 OpenGameArt 能直接下载（我已验证连通）。</p>
+</div>
+
+<div class="grid">
+
+  <article class="card best">
+    <div class="ribbon">最推荐</div>
+    <h3>Medieval Tileset（Calciumtrice）</h3>
+    <div class="meta">OpenGameArt · 模块化半木结构 · CC-BY 3.0（署名可商用）</div>
+    <div class="tags"><span class="tag yes">欧式正统</span><span class="tag yes">可组合多建筑</span><span class="tag yes">含室内</span><span class="tag yes">我能直接下载</span></div>
+    <div class="shot"><img src=".shots/euro/medieval-house.png" alt="欧式半木结构房屋"></div>
+    <div class="desc"><b>看细节：</b>红瓦一片片有明暗、白墙木框是斜撑结构、窗户带花箱、石基有砖缝、
+      门前鹅卵石广场有碎石纹理、栅栏和井都是欧式样式。这不是方块拼的，是画出来的。</div>
+    <div class="score"><span class="stars">★★★★★</span> 欧式契合度</div>
+    <div class="shot" style="min-height:0;padding-top:0"><img src=".shots/euro/medieval-tilesheet.png" alt="模块化墙体图块表"></div>
+    <div class="desc" style="padding-top:6px"><b>这就是"样式多"的答案：</b>半木墙、石墙、红瓦、烟囱、花箱窗、木梯——不同组合就是不同房子。</div>
+  </article>
+
+  <article class="card">
+    <h3>同套素材 · 室内</h3>
+    <div class="meta">商店 / 铁匠铺 / 酒馆内景 · 同上授权</div>
+    <div class="tags"><span class="tag yes">细节丰富</span><span class="tag yes">风格统一</span></div>
+    <div class="shot"><img src=".shots/euro/medieval-interiors.png" alt="中世纪室内"></div>
+    <div class="desc">货架、铁匠炉与铁砧、酒馆长桌与木桶——如果以后要做"进店"玩法，同一套素材直接能用，风格不会分裂。</div>
+    <div class="score"><span class="stars">★★★★☆</span> 扩展潜力</div>
+  </article>
+
+  <article class="card">
+    <div class="ribbon no">视角不符</div>
+    <h3>都铎式建筑（Clint Bellanger）</h3>
+    <div class="meta">OpenGameArt · 等距视角 · GPL/CC-BY-SA</div>
+    <div class="tags"><span class="tag yes">欧式很正</span><span class="tag no">等距投影</span><span class="tag warn">授权复杂</span></div>
+    <div class="shot"><img src=".shots/euro/tudor-isometric.png" alt="都铎式等距建筑"></div>
+    <div class="desc">英国都铎式半木结构 + 红瓦，非常欧式。但它是<b>等距 2.5D 视角</b>（斜着看），和我们现在的俯视地图对不上，硬用会非常违和。</div>
+    <div class="score"><span class="stars">★★★</span> 仅供参考</div>
+  </article>
+
+  <article class="card">
+    <div class="ribbon no">样式太少</div>
+    <h3>LimeZu Serene Village（上一轮那个）</h3>
+    <div class="meta">你说"都不好看"的候选之一</div>
+    <div class="tags"><span class="tag yes">细腻</span><span class="tag no">建筑样式少</span><span class="tag no">偏日式</span></div>
+    <div class="shot"><img src=".shots/euro/limezu-serene.png" alt="Serene Village"></div>
+    <div class="desc">留着做对比：它确实细腻，但房子是红瓦/蓝瓦两三种换色，且偏日式绘本风，不是你要的欧式。补充：它的 revamped 版有 24 种房子，但在 itch.io 且授权限制多，拿不到。</div>
+    <div class="score"><span class="stars">★★</span> 已被你否决</div>
+  </article>
+
+  <article class="card">
+    <div class="ribbon no">横版</div>
+    <h3>OPP2017 Village</h3>
+    <div class="meta">OpenGameArt · 400+ 图块 · 公共领域</div>
+    <div class="tags"><span class="tag yes">数量多</span><span class="tag no">横版侧视</span></div>
+    <div class="shot"><img src=".shots/euro/opp-village.png" alt="OPP 村庄"></div>
+    <div class="desc">欧陆小镇立面画得不错，但它是<b>横版平台跳跃视角</b>，和俯视地图完全不同，无法用在我们的场景。</div>
+    <div class="score"><span class="stars">★</span> 不适用</div>
+  </article>
+
+</div>
+
+<div class="footer">
+  <h2>授权与范围（说清楚）</h2>
+  <ol>
+    <li><b>Medieval Tileset / Calciumtrice</b>：CC-BY 3.0，可商用可改，需署名。我已在 OpenGameArt 验证可下载，能直接接入。</li>
+    <li><b>它给的是模块，不是成品</b>：所以"建筑样式多"要靠我们组合——可以按规划拼出民居、教堂、酒馆、铁匠铺、粮仓、门房等不同建筑。这比贴 10 张固定图更灵活。</li>
+    <li><b>需要注意</b>：这套是"俯视偏斜"的画法（能看到墙面和屋顶），和当前渲染器的正俯视略有差异。接入时我会调整相机角度让两者协调。</li>
+    <li>宝可梦/重装机兵拆包图仍是版权雷区，坚决不用。</li>
+  </ol>
+</div>
+
+<div class="ask">
+  <h2>请你拍板</h2>
+  <p><b>选项 A：</b>就用 Calciumtrice 这套欧式半木结构，我把它接进来并重做整个村镇（地面、建筑、道路、道具一起换）。</p>
+  <p><b>选项 B：</b>你还想要别的感觉——比如"更童话的欧式村庄"或"更写实的中世纪"，告诉我关键词，我继续找。</p>
+  <p style="opacity:.75;font-size:12px">在你回复之前我不动游戏代码。看 prawo 侧面板里的图片，哪张让你觉得"这游戏我想玩"，就按那个方向走。</p>
+</div>
+
+</div>
+</body>
+</html>

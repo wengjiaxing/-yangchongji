@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>养虫记 · 美术风格对齐样张</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#1d1b19;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  #app { width:100%; height:100dvh; display:flex; flex-direction:column; }
+  #bar { flex:none; padding:10px 12px; background:#26231f; border-bottom:1px solid #3b352e;
+    display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+  #bar .title { color:#f5e6c8; font-size:13px; font-weight:800; margin-right:6px; white-space:nowrap; }
+  #bar .title small { display:block; font-size:10px; font-weight:500; color:#a89c88; margin-top:2px; }
+  .sbtn { border:1px solid #4a4238; background:#332e28; color:#d9cbb4; border-radius:9px;
+    padding:7px 11px; font-size:11px; font-weight:700; cursor:pointer; }
+  .sbtn.on { background:#e8c88f; color:#3b2d1d; border-color:#e8c88f; }
+  #stage { flex:1; position:relative; min-height:0; }
+  #stage canvas { display:block; width:100%; height:100%; touch-action:none; }
+  #info { flex:none; background:#26231f; border-top:1px solid #3b352e; padding:9px 12px 11px;
+    color:#d9cbb4; font-size:11px; line-height:1.6; }
+  #info b { color:#f5e6c8; font-size:12px; }
+  #info .sw { display:inline-block; width:12px; height:12px; border-radius:3px;
+    vertical-align:-2px; margin:0 2px 0 6px; border:1px solid rgba(255,255,255,.25); }
+  #hint { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); z-index:5;
+    background:rgba(20,16,12,.6); color:#fff2d8; padding:6px 12px; border-radius:16px;
+    font-size:10px; font-weight:600; pointer-events:none; white-space:nowrap; }
+  #tag { position:absolute; top:10px; left:10px; z-index:5; background:rgba(20,16,12,.68);
+    color:#ffe9bd; padding:8px 12px; border-radius:10px; font-size:13px; font-weight:800; }
+  #tag small { display:block; font-size:10px; font-weight:600; opacity:.75; margin-top:3px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div class="title">养虫记 · 风格样张<small>同一场景 · 4 套风格 · 选一个就能锁定</small></div>
+    <button class="sbtn on" data-s="fairy">① 童话明快</button>
+    <button class="sbtn" data-s="pastoral">② 治愈田园</button>
+    <button class="sbtn" data-s="medieval">③ 中世纪厚重</button>
+    <button class="sbtn" data-s="dusk">④ 黄昏奇想</button>
+  </div>
+  <div id="stage">
+    <div id="tag"></div>
+    <div id="hint">左键拖拽平移 · 右键拖拽旋转 · 滚轮缩放 · 点击上方切换风格</div>
+  </div>
+  <div id="info"></div>
+</div>
+<script src="assets/vendor/three/three.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  var S={
+    fairy:{ label:'① 童话明快', desc:'高饱和、明亮、圆润。像宝可梦村镇的 3D 化：一眼看懂、精神、有活力。适合休闲放置。',
+      sky:0xbfe3f5, fog:0xbfe3f5, hemiSky:0xd7efff, hemiGnd:0x7a9a52, hemi:0.85,
+      sun:0xfff1d2, sunI:1.7, fill:0.35, sunPos:[18,26,12],
+      grass:0x86b65a, grass2:0x79a950, grass3:0x93c167, path:0xe0cba1,
+      wall:[0xf3e5cd,0xf7d9b8,0xe9e2cf], timber:0x6d4728, timber2:0x835734,
+      roof:[0xc4502f,0xd87338,0xa05336], stone:0xa69e8d, stone2:0x8e8778,
+      leaves:[0x5f9e4a,0x74b456,0x4d8a42], trunk:0x6b4a31,
+      flower:[0xe4574e,0xf2c14e,0xd98fc0], water:0x6fb8d6 },
+    pastoral:{ label:'② 治愈田园', desc:'低饱和马卡龙色、柔和光影、奶油墙面。像《动物森友会》的安静村庄：温柔、慢节奏、想待着。',
+      sky:0xd8eef2, fog:0xd8eef2, hemiSky:0xf0fbfd, hemiGnd:0x9db885, hemi:1.0,
+      sun:0xfff4e2, sunI:1.25, fill:0.5, sunPos:[14,30,16],
+      grass:0x9fc884, grass2:0x92bd79, grass3:0xb0d397, path:0xead9b6,
+      wall:[0xfaf0dc,0xf7e2c8,0xf0ebd8], timber:0xa07a52, timber2:0xb18d63,
+      roof:[0xc9805e,0xd99a6a,0xb8825e], stone:0xc4bbab, stone2:0xa89e8e,
+      leaves:[0x82b56e,0x96c886,0x6fa25d], trunk:0x8d7054,
+      flower:[0xef9a9a,0xf5d685,0xc8a8d8], water:0x8ccfdc },
+    medieval:{ label:'③ 中世纪厚重', desc:'灰绿草地、石墙深木、暗红瓦、石路、硬阴影。像 FC 重装机兵的欧洲城镇：有分量、有故事。',
+      sky:0xa8b6b8, fog:0xa8b6b8, hemiSky:0xc6d0d2, hemiGnd:0x5a6755, hemi:0.6,
+      sun:0xffe0b0, sunI:1.85, fill:0.2, sunPos:[24,20,6],
+      grass:0x6f8b5d, grass2:0x647f54, grass3:0x7c9967, path:0xb0a68d,
+      wall:[0xd8cbb0,0xc9bba0,0xcfc8b4], timber:0x4a3423, timber2:0x5d442e,
+      roof:[0x8f3f2e,0xa55035,0x6d3b2d], stone:0x8b8679, stone2:0x6f6a5f,
+      leaves:[0x416e3c,0x4f8047,0x365d33], trunk:0x503a29,
+      flower:[0xc65c4f,0xd0ac5c,0xa878a8], water:0x548c9d },
+    dusk:{ label:'④ 黄昏奇想', desc:'橙紫天空、暖金长影、窗里点灯、树成剪影。像冒险故事的起点：有情绪、有悬念。',
+      sky:0xf0a878, fog:0xe8a074, hemiSky:0xffc9a0, hemiGnd:0x6a5a52, hemi:0.45,
+      sun:0xffad5c, sunI:1.3, fill:0.35, sunPos:[-22,14,10],
+      grass:0x6f8e58, grass2:0x648050, grass3:0x7d9b63, path:0xc4a480,
+      wall:[0xdcc8a8,0xe0c49c,0xd2cbb8], timber:0x5a3d2a, timber2:0x704b32,
+      roof:[0xa84b32,0xbb6338,0x83402f], stone:0x8d8478, stone2:0x71695e,
+      leaves:[0x3f6b3c,0x4d7c45,0x345a32], trunk:0x543a2a,
+      flower:[0xd76d62,0xe8b860,0xbe86b5], water:0x5a8fa8 }
+  };
+  var keys=Object.keys(S), cur='fairy';
+  var stage=document.getElementById('stage');
+  var tag=document.getElementById('tag'), info=document.getElementById('info');
+  var W=stage.clientWidth||900,H=stage.clientHeight||600;
+  var renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  renderer.setSize(W,H);
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  stage.appendChild(renderer.domElement);
+  var scene=new THREE.Scene();
+  var camera=new THREE.PerspectiveCamera(42,W/H,0.1,200);
+  var target=new THREE.Vector3(0,0,0);
+  var camOffset=new THREE.Vector3(20,18,20), sph=new THREE.Spherical().setFromVector3(camOffset);
+  function updateCam(){camera.position.copy(target).add(camOffset);camera.lookAt(target);} updateCam();
+  var hemi=new THREE.HemisphereLight(), sun=new THREE.DirectionalLight(), fill=new THREE.DirectionalLight();
+  sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.camera.left=-36;sun.shadow.camera.right=36;sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;
+  sun.shadow.camera.near=1;sun.shadow.camera.far=90;sun.shadow.bias=-0.0006;
+  scene.add(hemi);scene.add(sun);scene.add(fill);
+  function mat(c,o){return new THREE.MeshLambertMaterial(Object.assign({color:c,flatShading:true},o||{}));}
+  var M={}, allMat=[];
+  function mk(k,c,o){ var m=mat(c,o); M[k]=m; allMat.push(m); return m; }
+  ['grass','grass2','grass3','path','timber','timber2','stone','stone2','trunk','fence'].forEach(function(k){mk(k,0xffffff);});
+  ['wallA','wallB','wallC','roofA','roofB','roofC','leafA','leafB','leafC','flowerA','flowerB','flowerC'].forEach(function(k){mk(k,0xffffff);});
+  M.glass=mk('glass',0x8fd0e8,{emissive:0x143244,emissiveIntensity:0.25});
+  M.glassLit=mk('glassLit',0xffd98a,{emissive:0xffa726,emissiveIntensity:0.9});
+  M.door=mk('door',0x5c3a24); M.water=mk('water',0x6fb8d6,{transparent:true,opacity:0.88});
+  var windowMeshes=[];
+
+  // 地形
+  var geo=new THREE.PlaneGeometry(90,90,45,45); geo.rotateX(-Math.PI/2);
+  var gp=geo.attributes.position;
+  for(var i=0;i<gp.count;i++){
+    var x=gp.getX(i),z=gp.getZ(i),y=Math.sin(x*.21)*Math.cos(z*.18)*.28+Math.sin(x*.07+z*.11)*.22;
+    if(Math.abs(x)<18&&Math.abs(z)<18)y*=.18; gp.setY(i,y);
+  }
+  geo.computeVertexNormals();
+  var ground=new THREE.Mesh(geo,M.grass);ground.receiveShadow=true;scene.add(ground);
+  for(var i=0;i<70;i++){
+    var px=(Math.random()-.5)*80,pz=(Math.random()-.5)*80;
+    if(Math.abs(px)<16&&Math.abs(pz)<16)continue;
+    var patch=new THREE.Mesh(new THREE.CircleGeometry(1.2+Math.random()*3.5,7),Math.random()<.5?M.grass2:M.grass3);
+    patch.rotation.x=-Math.PI/2;patch.position.set(px,.035,pz);patch.receiveShadow=true;scene.add(patch);
+  }
+  // 石板路
+  function path(pts,width){
+    var curve=new THREE.CatmullRomCurve3(pts.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}));
+    var n=Math.floor(curve.getLength()/(width*.65));
+    var inst=new THREE.InstancedMesh(new THREE.CylinderGeometry(width*.62,width*.62,.09,6),M.path,n);
+    var d=new THREE.Object3D();
+    for(var i=0;i<n;i++){
+      var p=curve.getPoint(i/(n-1));
+      d.position.set(p.x+(Math.random()-.5)*width*.5,.05,p.z+(Math.random()-.5)*width*.5);
+      d.rotation.y=Math.random()*Math.PI;var s=.85+Math.random()*.35;d.scale.set(s,1,s);
+      d.updateMatrix();inst.setMatrixAt(i,d.matrix);
+    }
+    inst.receiveShadow=true;scene.add(inst);
+  }
+  path([[-30,10],[-18,6],[-8,3],[0,0],[9,-2],[20,-7],[32,-12]],1.5);
+  path([[2,0],[5,8],[10,16],[15,26]],1.0);
+  path([[-6,2],[-10,10],[-15,20]],1.0);
+  // 窗
+  function win(g,x,y,z,rot){
+    var f=new THREE.Mesh(new THREE.BoxGeometry(.72,.82,.12),M.timber);f.position.set(x,y,z);f.rotation.y=rot;g.add(f);
+    var gl=new THREE.Mesh(new THREE.PlaneGeometry(.56,.66),M.glass);
+    gl.position.set(x+Math.sin(rot)*.07,y,z+Math.cos(rot)*.07);gl.rotation.y=rot;g.add(gl);windowMeshes.push(gl);
+    var b=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.28),M.timber2);
+    b.position.set(x+Math.sin(rot)*.16,y-.5,z+Math.cos(rot)*.16);b.rotation.y=rot;g.add(b);
+    for(var k=0;k<3;k++){
+      var fl=new THREE.Mesh(new THREE.IcosahedronGeometry(.13,0),[M.flowerA,M.flowerB,M.flowerC][k]);
+      fl.position.set(x+Math.sin(rot)*.16+(k-1)*.2,y-.32,z+Math.cos(rot)*.16);g.add(fl);
+    }
+  }
+  // 房子
+  function house(x,z,w,d,h,ri,roofType,rot){
+    var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot||0;
+    var base=new THREE.Mesh(new THREE.BoxGeometry(w+.35,.42,d+.35),M.stone);
+    base.position.y=.21;base.castShadow=true;base.receiveShadow=true;g.add(base);
+    var wall=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),[M.wallA,M.wallB,M.wallC][ri%3]);
+    wall.position.y=.42+h/2;wall.castShadow=true;wall.receiveShadow=true;g.add(wall);
+    var top=.42+h,t=.16;
+    [[-w/2,-d/2],[w/2,-d/2],[-w/2,d/2],[w/2,d/2]].forEach(function(c){
+      var p=new THREE.Mesh(new THREE.BoxGeometry(t,h,t),M.timber);p.position.set(c[0],.42+h/2,c[1]);g.add(p);
+    });
+    var belt=new THREE.Mesh(new THREE.BoxGeometry(w+.06,t*.8,d+.06),M.timber);belt.position.y=.42+h*.52;g.add(belt);
+    [-1,1].forEach(function(sg){
+      var br=new THREE.Mesh(new THREE.BoxGeometry(t*.75,h*.55,t*.75),M.timber2);
+      br.position.set(sg*w*.28,.42+h*.76,d/2+.02);br.rotation.z=sg*.62;g.add(br);
+      var b2=br.clone();b2.position.z=-d/2-.02;g.add(b2);
+    });
+    var rh=1.5+ri*.18;
+    if(roofType==='gable'){
+      var ov=.32,hd=d/2+ov,sh=1.6+ri*.12,L=Math.sqrt(hd*hd+sh*sh),a=Math.atan2(sh,hd);
+      [-1,1].forEach(function(sg){
+        var s=new THREE.Mesh(new THREE.BoxGeometry(w+ov*2,.14,L),[M.roofA,M.roofB,M.roofC][ri%3]);
+        s.position.set(0,top+sh/2,sg*hd/2);s.rotation.x=sg*a;s.castShadow=true;g.add(s);
+      });
+      var shp=new THREE.Shape();shp.moveTo(-w/2-ov,0);shp.lineTo(w/2+ov,0);shp.lineTo(0,sh);shp.lineTo(-w/2-ov,0);
+      var tg=new THREE.ShapeGeometry(shp);
+      [-1,1].forEach(function(sg){
+        var tr=new THREE.Mesh(tg,[M.wallA,M.wallB,M.wallC][ri%3]);
+        tr.position.set(0,top+.015,sg*(d/2+.012));if(sg<0)tr.rotation.y=Math.PI;g.add(tr);
+      });
+      rh=sh;
+    }else{
+      var r=Math.max(w,d)*.79,rf=new THREE.Mesh(new THREE.ConeGeometry(r,rh,4),[M.roofA,M.roofB,M.roofC][ri%3]);
+      rf.rotation.y=Math.PI/4;rf.position.y=top+rh/2;rf.castShadow=true;g.add(rf);
+    }
+    var ev=new THREE.Mesh(new THREE.BoxGeometry(w+.5,.14,d+.5),M.timber2);ev.position.y=top+.04;g.add(ev);
+    var ch=new THREE.Mesh(new THREE.BoxGeometry(.55,1.5,.55),M.stone2);
+    ch.position.set(w*.26,top+rh*.55,-d*.18);ch.castShadow=true;g.add(ch);
+    var dr=new THREE.Mesh(new THREE.BoxGeometry(.9,1.5,.12),M.door);dr.position.set(0,.42+.75,d/2+.06);g.add(dr);
+    win(g,-w*.28,.42+h*.68,d/2+.07,0);win(g,w*.28,.42+h*.68,d/2+.07,0);
+    win(g,w*.3,.42+h*.62,.01,Math.PI/2);
+    scene.add(g);
+  }
+  [[-13,-7,4.2,3.6,2.8,0,'gable',.1],[-7,-9,3.4,3.2,2.4,1,'hip',0],[1,-10,5,4,3.2,2,'gable',0],
+   [10,-9,3.8,3.4,2.6,0,'hip',0],[16,-4,4.4,3.8,3,1,'gable',-.15],[9,8,3.6,3.2,2.5,2,'hip',Math.PI],
+   [-3,10,4.6,3.8,2.9,0,'gable',Math.PI],[-12,9,3.8,3.4,2.6,1,'hip',Math.PI],[-18,3,3.2,3,2.2,2,'gable',Math.PI/2]]
+   .forEach(function(h){house.apply(null,h);});
+  // 教堂
+  (function(){
+    var g=new THREE.Group();g.position.set(20,-19,0);
+    var b=new THREE.Mesh(new THREE.BoxGeometry(5.2,4.2,7),M.wallA);b.position.y=2.1;b.castShadow=true;g.add(b);
+    var eg=new THREE.Mesh(new THREE.BoxGeometry(5.7,.25,7.5),M.stone);eg.position.y=4.2;g.add(eg);
+    var hd=3.9,sh=2.3,L=Math.sqrt(hd*hd+sh*sh),a=Math.atan2(sh,hd);
+    [-1,1].forEach(function(sg){var s=new THREE.Mesh(new THREE.BoxGeometry(5.7,.16,L),M.roofC);
+      s.position.set(0,4.2+sh/2,sg*hd/2);s.rotation.x=sg*a;s.castShadow=true;g.add(s);});
+    var tw=new THREE.Mesh(new THREE.BoxGeometry(2.2,8,2.2),M.wallC);tw.position.set(0,4,2.2);tw.castShadow=true;g.add(tw);
+    var sp=new THREE.Mesh(new THREE.ConeGeometry(1.85,3.2,4),M.roofA);sp.rotation.y=Math.PI/4;sp.position.set(0,9.6,2.2);g.add(sp);
+    var cv=new THREE.Mesh(new THREE.BoxGeometry(.14,.9,.14),M.fence);cv.position.set(0,11.8,2.2);g.add(cv);
+    var ch=new THREE.Mesh(new THREE.BoxGeometry(.55,.14,.14),M.fence);ch.position.set(0,11.9,2.2);g.add(ch);
+    scene.add(g);
+  })();
+  // 树
+  function tree(x,z,s,t){
+    var g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);
+    var tr=new THREE.Mesh(new THREE.CylinderGeometry(.22,.34,2.2,6),M.trunk);tr.position.y=1.1;tr.castShadow=true;g.add(tr);
+    var lm=[M.leafA,M.leafB,M.leafC][t%3];
+    [[0,3,0,1.5],[1,2.7,.5,1.15],[-.9,2.75,-.4,1.2],[.2,3.9,-.3,1.15]].forEach(function(b){
+      var l=new THREE.Mesh(new THREE.IcosahedronGeometry(b[3],0),lm);l.position.set(b[0],b[1],b[2]);l.castShadow=true;g.add(l);
+    });
+    scene.add(g);
+  }
+  [[-22,-14,1.4,0],[-16,-18,1.1,1],[-8,-20,1.5,2],[1,-19,1.2,0],[10,-18,1.35,1],[20,-15,1.1,2],
+   [24,-6,1.5,0],[26,8,1.25,1],[19,17,1.4,2],[10,21,1.15,0],[0,20,1.5,1],[-9,19,1.2,2],
+   [-19,16,1.35,0],[-25,8,1.1,1],[-26,-3,1.4,2],[-2,-4,1.05,0],[14,3,1,1],[-15,13,1,2]].forEach(function(t){tree.apply(null,t);});
+  for(var i=0;i<90;i++){
+    var px=(Math.random()-.5)*62,pz=(Math.random()-.5)*62;
+    if(Math.abs(px)<2&&Math.abs(pz)<12)continue;
+    if(Math.abs(pz)<1&&Math.abs(px)<26)continue;
+    if(Math.random()<.72){
+      var b=new THREE.Mesh(new THREE.IcosahedronGeometry(.35+Math.random()*.4,0),M.leafB);
+      b.position.set(px,.3,pz);b.castShadow=true;scene.add(b);
+    }else{
+      var f=new THREE.Mesh(new THREE.IcosahedronGeometry(.12,0),[M.flowerA,M.flowerB,M.flowerC][i%3]);
+      f.position.set(px,.16,pz);scene.add(f);
+    }
+  }
+  // 水池 / 井 / 栅栏
+  var pond=new THREE.Mesh(new THREE.CircleGeometry(4.2,16),M.water);pond.rotation.x=-Math.PI/2;pond.position.set(-15,.06,15);scene.add(pond);
+  var ring=new THREE.Mesh(new THREE.RingGeometry(4.1,4.8,16),M.stone);ring.rotation.x=-Math.PI/2;ring.position.set(-15,.07,15);scene.add(ring);
+  (function(){
+    var g=new THREE.Group();g.position.set(5,0,3);
+    var b=new THREE.Mesh(new THREE.CylinderGeometry(1,1.1,.9,8),M.stone);b.position.y=.45;b.castShadow=true;g.add(b);
+    var tp=new THREE.Mesh(new THREE.TorusGeometry(.95,.14,6,10),M.stone2);tp.rotation.x=Math.PI/2;tp.position.y=.95;g.add(tp);
+    [-.8,.8].forEach(function(px){var p=new THREE.Mesh(new THREE.BoxGeometry(.16,2,.16),M.timber);p.position.set(px,1.5,0);g.add(p);});
+    var rf=new THREE.Mesh(new THREE.ConeGeometry(1.5,.8,4),M.roofA);rf.rotation.y=Math.PI/4;rf.position.y=2.75;g.add(rf);
+    scene.add(g);
+  })();
+  function fence(x,z,len,rot){
+    var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;var n=Math.floor(len/1.1);
+    for(var i=0;i<=n;i++){var p=new THREE.Mesh(new THREE.BoxGeometry(.13,.9,.13),M.fence);p.position.set(-len/2+i*(len/n),.45,0);g.add(p);}
+    [.35,.7].forEach(function(y){var r=new THREE.Mesh(new THREE.BoxGeometry(len,.09,.09),M.fence);r.position.y=y;g.add(r);});
+    scene.add(g);
+  }
+  fence(-9,3,9,0);fence(12,-2,8,Math.PI/2);fence(6,13,7,0);
+
+  function applyStyle(k){
+    cur=k;var s=S[k];
+    scene.background=new THREE.Color(s.sky);scene.fog=new THREE.Fog(s.sky,34,78);
+    hemi.color.set(s.hemiSky);hemi.groundColor.set(s.hemiGnd);hemi.intensity=s.hemi;
+    sun.color.set(s.sun);sun.intensity=s.sunI;sun.position.set.apply(sun.position,s.sunPos);
+    fill.color.set(0xbcd8ff);fill.intensity=s.fill;fill.position.set(-14,10,-16);
+    M.grass.color.set(s.grass);M.grass2.color.set(s.grass2);M.grass3.color.set(s.grass3);
+    M.path.color.set(s.path);M.timber.color.set(s.timber);M.timber2.color.set(s.timber2);
+    M.stone.color.set(s.stone);M.stone2.color.set(s.stone2);M.trunk.color.set(s.trunk);M.fence.color.set(s.timber);
+    ['wallA','wallB','wallC'].forEach(function(m,i){M[m].color.set(s.wall[i]);});
+    ['roofA','roofB','roofC'].forEach(function(m,i){M[m].color.set(s.roof[i]);});
+    ['leafA','leafB','leafC'].forEach(function(m,i){M[m].color.set(s.leaves[i]);});
+    ['flowerA','flowerB','flowerC'].forEach(function(m,i){M[m].color.set(s.flower[i]);});
+    M.water.color.set(s.water);
+    M.glass.color.set(k==='dusk'?0xffcf7a:s.sky);M.glass.emissive.set(k==='dusk'?0x8a4a10:0x143244);
+    M.glass.emissiveIntensity=k==='dusk'?0.7:0.25;
+    var lit=(k==='dusk');
+    windowMeshes.forEach(function(w){w.material=lit?M.glassLit:M.glass;});
+    tag.innerHTML=s.label+'<small>点击上方按钮切换对比</small>';
+    info.innerHTML='<b>'+s.label+'</b> — '+s.desc+'<br><span style="color:#a89c88">色板：</span>'+
+      ['grass','wall[0]','roof[0]','timber','sky'].map(function(p){
+        var v=p==='sky'?s.sky:p==='grass'?s.grass:p==='timber'?s.timber:p==='wall[0]'?s.wall[0]:s.roof[0];
+        return '<i class="sw" style="background:#'+v.toString(16).padStart(6,'0')+'"></i>#'+v.toString(16).padStart(6,'0');
+      }).join(' ')+' &nbsp;|&nbsp; 光照：'+s.sunI+' · 环境：'+s.hemi;
+    document.querySelectorAll('.sbtn').forEach(function(b){b.classList.toggle('on',b.dataset.s===k);});
+  }
+  document.querySelectorAll('.sbtn').forEach(function(b){b.onclick=function(){applyStyle(b.dataset.s);};});
+  var hashStyle=(location.hash||'').replace('#','');
+  applyStyle(S[hashStyle]?hashStyle:'fairy');
+
+  // 交互：平移 / 旋转 / 缩放
+  var dragging=false,rotating=false,lx=0,ly=0;
+  var el=renderer.domElement;
+  el.addEventListener('contextmenu',function(e){e.preventDefault();});
+  el.addEventListener('pointerdown',function(e){dragging=true;rotating=(e.button===2);lx=e.clientX;ly=e.clientY;});
+  window.addEventListener('pointermove',function(e){
+    if(!dragging)return;var dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+    if(rotating){
+      sph.setFromVector3(camOffset);sph.theta-=dx*.006;
+      sph.phi=THREE.MathUtils.clamp(sph.phi-dy*.006,.18,Math.PI/2-.03);
+      camOffset.setFromSpherical(sph);
+    }else{
+      var right=new THREE.Vector3().crossVectors(camera.up,camOffset).normalize();
+      var fwd=new THREE.Vector3().crossVectors(right,camera.up).normalize();
+      var k=camOffset.length()*.0016;
+      target.addScaledVector(right,-dx*k).addScaledVector(fwd,-dy*k);
+      target.x=THREE.MathUtils.clamp(target.x,-28,28);target.z=THREE.MathUtils.clamp(target.z,-28,28);
+    }
+    updateCam();
+  });
+  window.addEventListener('pointerup',function(){dragging=false;rotating=false;});
+  el.addEventListener('wheel',function(e){
+    e.preventDefault();camOffset.multiplyScalar(e.deltaY>0?1.1:.9);
+    var l=camOffset.length();if(l<10)camOffset.setLength(10);if(l>60)camOffset.setLength(60);
+    updateCam();
+  },{passive:false});
+  window.addEventListener('resize',function(){
+    W=stage.clientWidth;H=stage.clientHeight;camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H);
+  });
+  var clock=new THREE.Clock();
+  (function tick(){
+    requestAnimationFrame(tick);
+    pond.material.opacity=.84+Math.sin(clock.getElapsedTime()*1.2)*.04;
+    renderer.render(scene,camera);
+  })();
+})();
+</script>
+</body>
+</html>
