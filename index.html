@@ -797,7 +797,8 @@ const CONFIG = {
   ]
 };
 // 吉卜力样板模式：子场景插画改指向水彩版（默认版路径完全不变）
-if(new URLSearchParams(location.search).get('ghibli')!=='0'){
+const GHIBLI_MODE = new URLSearchParams(location.search).get('ghibli')!=='0';
+if(GHIBLI_MODE){
   CONFIG.spots.forEach(sp=>{ sp.art=sp.art.replace('assets/spots/','assets/ghibli/spots/'); });
 }
 
@@ -943,18 +944,41 @@ function pixelShadow(map,pal,scale=3){
   map.forEach((row,y)=>{ [...row].forEach((c,x)=>{ if(pal[c]) out.push(`${x*scale}px ${y*scale}px 0 ${pal[c]}`); }); });
   return out.join(',');
 }
+// 吉卜力模式：往 NPC 容器里放真实 <img> 立绘。
+// 不用 background：容器是 3px 占位，靠 z-index:7 盖在 canvas 上，
+// 背景图在这种窄容器里不渲染；实体 img 才能正常显示。
+function paintNPCGhibli(el, src, h){
+  el.style.boxShadow='none';
+  el.style.backgroundImage='none';
+  el.style.width='1px'; el.style.height=h+'px';
+  var img=el.querySelector('img');
+  if(!img){ img=document.createElement('img'); el.appendChild(img); }
+  img.src=src;
+  img.style.cssText='position:absolute;left:0;bottom:0;height:'+h+'px;width:auto;max-width:none;display:block;pointer-events:none';
+}
 function initNPCs(){
   const palKid={H:'#4a3524',S:'#f0c9a0',E:'#222',B:'#e4705a',P:'#4a6fa5',K:'#5a4030'};
   const palGrand={H:'#c9c9c9',S:'#e8bd95',E:'#222',G:'#8a6fa8',P:'#6a6a6a',K:'#4a4a4a'};
   const palDog={D:'#d9a441',E:'#222'};
   const n1=$('npc1'),n2=$('npc2'),n3=$('npc3');
-  n1.style.boxShadow=pixelShadow(HERO_HERO,palKid);
-  n2.style.boxShadow=pixelShadow(HERO_GRAND,palGrand);
-  n3.style.boxShadow=pixelShadow(HERO_DOG,palDog);
+  if(GHIBLI_MODE){
+    // 小孩 / 阿婆 / 白天狗，水彩立绘；高度与像素小人接近（约 36px 基准，由相机 scale 放大）
+    paintNPCGhibli(n1,'assets/ghibli/npc/npc_boy.png',36);
+    paintNPCGhibli(n2,'assets/ghibli/npc/npc_grandma.png',40);
+    paintNPCGhibli(n3,'assets/ghibli/npc/npc_dog.png',28);
+  }else{
+    n1.style.boxShadow=pixelShadow(HERO_HERO,palKid);
+    n2.style.boxShadow=pixelShadow(HERO_GRAND,palGrand);
+    n3.style.boxShadow=pixelShadow(HERO_DOG,palDog);
+  }
   // 位置由 updateNPCPositions() 按世界坐标换算（地图可拖拽，不能用百分比）
   [n1,n2,n3].forEach(el=>{ el.style.animation='none'; });
 }
 function setNPCPet(isNightTime){
+  if(GHIBLI_MODE){
+    paintNPCGhibli($('npc3'), isNightTime?'assets/ghibli/npc/npc_cat.png':'assets/ghibli/npc/npc_dog.png', isNightTime?32:28);
+    return;
+  }
   const palDog={D:'#d9a441',E:'#222'};
   const palCat={D:'#5a5a6a',E:'#ffd866'};
   $('npc3').style.boxShadow=pixelShadow(HERO_DOG, isNightTime?palCat:palDog);
@@ -1895,7 +1919,10 @@ const AREAS={
 const NPCS=[];
 function initNPCPositions(){
   if(NPCS.length) return;
-  const seeds=[[470,760,'kid'],[560,720,'grand'],[520,820,'dog']];
+  // 3D 场景世界坐标（T=16）：村庄在 (26T,26T) 附近，NPC 站在玩家镜头可见处。
+  // 旧值 [470,760] 是 2D 正交坐标，在 3D 透视相机下投影到视锥外，永远看不到。
+  const T3=16, V=26*T3;
+  const seeds=[[V-40,V+26,'kid'],[V+52,V+14,'grand'],[V+8,V+44,'dog']];
   seeds.forEach((s,i)=>{
     NPCS.push({x:s[0], y:s[1], tx:s[0]+40, ty:s[1]-30, t:0, kind:s[2]});
   });
