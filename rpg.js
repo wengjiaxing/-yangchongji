@@ -58,15 +58,20 @@
   // 统一规则（用户拍板）：所有星级 tries=10 次机会；need=需命中数=星级+1（1★中2次，以此类推）
   // speed=光标往返速度(条宽/秒)，zone=判定区宽度占比：星级越高越快越窄
   var CAPTURE_TRIES = 10;            // 所有星级统一 10 次机会
+  // 速度/判定区梯度收敛到可玩区间：判定区经过时间(zone/speed)从 1★约0.64s 递减到 7★约0.16s，
+  // 保证高星仍"更快更窄更难"，但不再出现 50ms 低于人类反应极限的不可玩情况。
   var CAPTURE = [
-    { need: 2, tries: CAPTURE_TRIES, speed: 0.55, zone: 0.34 }, // 1星：10 中 2
-    { need: 3, tries: CAPTURE_TRIES, speed: 0.70, zone: 0.28 }, // 2星：10 中 3
-    { need: 4, tries: CAPTURE_TRIES, speed: 0.90, zone: 0.23 }, // 3星：10 中 4
-    { need: 5, tries: CAPTURE_TRIES, speed: 1.10, zone: 0.19 }, // 4星：10 中 5
-    { need: 6, tries: CAPTURE_TRIES, speed: 1.35, zone: 0.16 }, // 5星：10 中 6
-    { need: 7, tries: CAPTURE_TRIES, speed: 1.65, zone: 0.13 }, // 6星：10 中 7
-    { need: 8, tries: CAPTURE_TRIES, speed: 2.00, zone: 0.10 }  // 7星彩虹：10 中 8（最严）
+    { need: 2, tries: CAPTURE_TRIES, speed: 0.50, zone: 0.32 }, // 1星：10 中 2
+    { need: 3, tries: CAPTURE_TRIES, speed: 0.62, zone: 0.30 }, // 2星：10 中 3
+    { need: 4, tries: CAPTURE_TRIES, speed: 0.74, zone: 0.28 }, // 3星：10 中 4
+    { need: 5, tries: CAPTURE_TRIES, speed: 0.86, zone: 0.26 }, // 4星：10 中 5
+    { need: 6, tries: CAPTURE_TRIES, speed: 0.98, zone: 0.24 }, // 5星：10 中 6
+    { need: 7, tries: CAPTURE_TRIES, speed: 1.10, zone: 0.22 }, // 6星：10 中 7
+    { need: 8, tries: CAPTURE_TRIES, speed: 1.22, zone: 0.20 }  // 7星彩虹：10 中 8（最严）
   ];
+  // 判定容差：向判定区两侧各放宽 zone 宽度的 12%（±约 0.02~0.04 条宽），
+  // 补偿"眼睛看到进区→手指按下"的反应延迟，避免擦边被判 Miss。
+  var HIT_TOLERANCE = 0.12;
   var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id（后续商店上架）
 
   // 虫池（占位：沿用配置里的虫种 id/name/shape/region/rarity）
@@ -536,6 +541,8 @@
   function drawCap() {
     if (!cap) return;
     var cfg = cap.cfg;
+    // 记录"用户看到的"光标位置：判定以最后一帧渲染值为准，避免点击事件排队期间光标已移动导致错位
+    cap.drawPos = cap.pos;
     $('rpgCapCursor').style.left = (cap.pos * 100) + '%';
     var z = $('rpgCapZone');
     z.style.left = (cap.zoneX * 100) + '%';
@@ -549,7 +556,10 @@
   }
   function hitCapture() {
     if (!cap) return;
-    var inZone = cap.pos >= cap.zoneX && cap.pos <= cap.zoneX + cap.cfg.zone;
+    // 用用户实际看到的光标位置判定，并放宽容差补偿反应延迟
+    var seen = (cap.drawPos != null) ? cap.drawPos : cap.pos;
+    var tol = cap.cfg.zone * HIT_TOLERANCE;
+    var inZone = seen >= (cap.zoneX - tol) && seen <= (cap.zoneX + cap.cfg.zone + tol);
     cap.tries++;
     if (inZone) {
       cap.hits++;
@@ -653,8 +663,9 @@
       '<button class="rpg-cap-hit" id="rpgCapHit">点击捕捉</button>' +
       '<div class="rpg-cap-tip">星级越高：光标越快 · 范围越窄 · 需命中越多</div>';
     host.appendChild(game);
-    $('rpgCapTrack').onclick = hitCapture;
-    $('rpgCapHit').onclick = hitCapture;
+    // pointerdown：按下即判定，避免 click 在移动端/触摸下的事件排队延迟导致光标已跑过判定区
+    $('rpgCapTrack').addEventListener('pointerdown', hitCapture);
+    $('rpgCapHit').addEventListener('pointerdown', hitCapture);
 
     fxLayer = document.createElement('div');
     fxLayer.style.cssText = 'position:absolute;inset:0;z-index:34;pointer-events:none';
@@ -773,8 +784,16 @@
     autoCapture: function () {
       if (!cap) return false;
       cap.pos = cap.zoneX + cap.cfg.zone / 2;
+      cap.drawPos = cap.pos;   // 判定基于渲染位置，测试钩子同步设置
       hitCapture();
       return true;
+    },
+    // 返回当前捕捉面板状态，用于验证判定边界
+    debugCap: function () {
+      if (!cap) return null;
+      return { star: cap.d.star, zoneX: cap.zoneX, zone: cap.cfg.zone,
+               need: cap.cfg.need, tries: cap.cfg.tries, hits: cap.hits,
+               triesUsed: cap.tries, pos: cap.pos, drawPos: cap.drawPos, tol: cap.cfg.zone * HIT_TOLERANCE };
     },
     config: function () { return { CITIES: CITIES, SUPPLIES: SUPPLIES, CAPTURE: CAPTURE,
                                    TEAM_SIZE: TEAM_SIZE, FORMATION: FORMATION, HOME_CITY: HOME_CITY }; }
