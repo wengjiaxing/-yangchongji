@@ -40,16 +40,18 @@
   // plane 尺寸受「近大远小」透视 + 立绘四周留白影响，其数值是屏幕视觉校准值，
   // 并不等于世界单位。这里保留既有视觉数值作为唯一真源，避免改动已调好的主场景。
   // 全量切换到真 3D 后，billboard 这组会废弃，统一使用上面的 world 值。
+  // 面片场景的视觉校准值（全量转真 3D 后废弃这组，统一用 world）。
+  // 主角/房子/教堂一律从 world 标准派生，保证与 g3d 样板、SCALE.md 完全一致。
   S.billboard = {
-    humanBase: 30, humanStep: 4,   // 房子 30+(i%3)*4，吉卜力 ×1.12
-    houseMul: 1.12,
+    humanBase: 38, humanStep: 2,   // 房 38/40/42，围绕标准 40 微变（不再 30/34/38 忽大忽小）
+    houseMul: 1.0,                 // 标准房高不再额外放大
     treeBase: 34, treeStep: 4, treeMul: 1.45,
     bambooBase: 42, bambooRand: 16,
     fernBase: 9, fernRand: 7,
     rockBase: 10, rockStep: 3,
     bug: 11,
-    hero: 46,                       // 吉卜力主角 plane 高
-    church: 52
+    hero: S.world.human,           // 主角 = 标准人高 16，与 g3d 样板一致（原写死 46）
+    church: S.world.church         // 教堂 = 标准地标 64（原写死 52）
   };
 
   global.SCALE = S;
