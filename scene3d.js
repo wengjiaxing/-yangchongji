@@ -47,6 +47,8 @@
      所有 billboard 视觉尺寸从 SCALE.billboard 取，禁止再写死。 */
   var SC = window.SCALE;
   var T = (SC && SC.UNIT) || 16, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
+  // 玩家移动手感：从 SCALE 单一真源读（原写死 210/3.2），调 SCALE.move 一处即可全局生效。
+  var MOVE = (SC && SC.move) || { stickSpeed: 88, clickStep: 1.8 };
   var BB = (SC && SC.billboard) || {};
   WORLD.w = WPX; WORLD.h = HPX;
   cam.w = 340; cam.minW = 220; cam.maxW = 900;
@@ -1228,7 +1230,7 @@
     var sa = stickAxis();
     if (sa.mag > 0.01) {
       moveTarget = null;                          // 摇杆接管，取消点击目标
-      var sspeed = 210 * dt * sa.mag;             // 满推 ≈ 210 世界单位/秒，轻推按比例变慢
+      var sspeed = MOVE.stickSpeed * dt * sa.mag; // 满推速度从 SCALE.move 读，轻推按比例变慢
       player.x = Math.max(0, Math.min(WPX, player.x + sa.x * sspeed));
       player.z = Math.max(0, Math.min(HPX, player.z + sa.z * sspeed));
       faceMove(sa.x, sa.z);                       // 按行进方向切 8 方向
@@ -1237,7 +1239,7 @@
     } else if (moveTarget) {
       var ddx = moveTarget.x - player.x, ddz = moveTarget.z - player.z;
       var dist = Math.sqrt(ddx * ddx + ddz * ddz);
-      var step = 3.2; // 每帧世界单位
+      var step = MOVE.clickStep; // 每帧世界单位，从 SCALE.move 读（距离短、走得慢）
       if (dist <= step) {
         player.x = moveTarget.x; player.z = moveTarget.z;
         moveTarget = null;
