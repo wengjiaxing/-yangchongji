@@ -78,7 +78,13 @@
   // 精确对应"我看到它在范围内时按下了"。窗口按人类反应时间取值，不会让乱点也中（高星仍需卡准节奏）。
   var _rwRaw = QP.get('react');      // ?react=0 可关闭回溯（对比修复前行为），默认 0.32s
   var REACT_WINDOW = _rwRaw != null ? (parseFloat(_rwRaw) || 0) : 0.32;
-  var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id（后续商店上架）
+  var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id
+  // 商店：用主游戏金币（window.__wallet）购买捕捉道具，打通菜园赚钱→RPG花费的闭环
+  var SHOP = [
+    { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉宝宝必备，每次消耗 1 张' },
+    { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给宝宝打书，随机学一个新技能' },
+    { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
+  ];
 
   // 虫池（占位：沿用配置里的虫种 id/name/shape/region/rarity）
   var SPECIES = [
@@ -626,6 +632,18 @@
       '.rpg-btn{position:absolute;z-index:30;font:600 14px/1 var(--font-sans,sans-serif);cursor:pointer;border:0;border-radius:10px;padding:10px 14px;box-shadow:0 3px 10px rgba(0,0,0,.18)}' +
       '.rpg-entry{right:16px;top:96px;background:#ffb02e;color:#5a3a00}' +
       '.rpg-entry:hover{background:#ffc255}' +
+      '.rpg-shop-entry{right:16px;top:142px;background:#4caf50;color:#fff}' +
+      '.rpg-shop-entry:hover{background:#5ec45f}' +
+      '.rpg-shop{position:absolute;z-index:40;right:16px;top:186px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-shop.hidden{display:none}' +
+      '.rpg-shop-coin{font-weight:700;color:#e69100}' +
+      '.rpg-goods{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
+      '.rpg-goods-ic{font-size:22px;line-height:1}' +
+      '.rpg-goods-info{flex:1;min-width:0}' +
+      '.rpg-goods-info b{font-size:13px}' +
+      '.rpg-goods-info .rpg-mini{display:block}' +
+      '.rpg-buy{background:#ffb02e;color:#5a3a00;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}' +
+      '.rpg-buy:disabled{background:#e0e0e0;color:#999;cursor:not-allowed}' +
       '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-panel.hidden{display:none}' +
       '.rpg-panel h3{margin:0 0 8px;font-size:15px;font-weight:600}' +
@@ -661,11 +679,25 @@
     var host = $('scene') || document.body;
     var entry = document.createElement('button');
     entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry';
-    entry.onclick = function () { var p = $('rpgPanel'); p.classList.toggle('hidden'); renderPanel(); };
+    entry.onclick = function () {
+      var shop = $('rpgShop'); if (shop) shop.classList.add('hidden');
+      var p = $('rpgPanel'); p.classList.toggle('hidden'); renderPanel();
+    };
     host.appendChild(entry);
 
     var panel = document.createElement('div');
     panel.className = 'rpg-panel hidden'; panel.id = 'rpgPanel'; host.appendChild(panel);
+
+    var shopEntry = document.createElement('button');
+    shopEntry.className = 'rpg-btn rpg-shop-entry'; shopEntry.id = 'rpgShopEntry'; shopEntry.textContent = '🛒 商店';
+    shopEntry.onclick = function () {
+      var p = $('rpgPanel'); if (p) p.classList.add('hidden');
+      var shop = $('rpgShop'); shop.classList.toggle('hidden'); renderShop();
+    };
+    host.appendChild(shopEntry);
+
+    var shop = document.createElement('div');
+    shop.className = 'rpg-shop hidden'; shop.id = 'rpgShop'; host.appendChild(shop);
 
     var cap = document.createElement('button');
     cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉宝宝';
@@ -720,6 +752,41 @@
       b.onclick = function () { doBook(+b.getAttribute('data-book')); };
     });
     var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 宝宝 ' + G.pets.length;
+  }
+  function getCoin() {
+    var w = window.__wallet;
+    return (w && typeof w.get === 'function') ? (w.get() || 0) : 0;
+  }
+  function renderShop() {
+    var s = $('rpgShop'); if (!s) return;
+    var coin = getCoin();
+    var head = '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
+      '<div class="rpg-mini" style="margin-bottom:10px">菜园卖菜赚金币，在这里换捕捉道具</div>';
+    var goods = SHOP.map(function (it) {
+      var own = (it.id === PERFECT_ITEM) ? (G.items[PERFECT_ITEM] || 0) : (G.items[it.id] || 0);
+      var can = coin >= it.price;
+      return '<div class="rpg-goods">' +
+        '<div class="rpg-goods-ic">' + it.icon + '</div>' +
+        '<div class="rpg-goods-info"><b>' + it.name + ' ×' + it.qty + '</b> ' +
+        '<span class="rpg-shop-coin">🪙' + it.price + '</span>' +
+        '<span class="rpg-mini">' + it.desc + ' · 持有 ' + own + '</span></div>' +
+        '<button class="rpg-buy" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>购买</button>' +
+        '</div>';
+    }).join('');
+    s.innerHTML = head + goods;
+    s.querySelectorAll('[data-buy]').forEach(function (b) {
+      b.onclick = function () { buyItem(b.getAttribute('data-buy')); };
+    });
+  }
+  function buyItem(id) {
+    var it = SHOP.find(function (x) { return x.id === id; });
+    if (!it) return;
+    var w = window.__wallet;
+    if (!w || typeof w.spend !== 'function') { toast('钱包未就绪，请从游戏入口打开'); return; }
+    if (!w.spend(it.price)) { toast('金币不够，去菜园卖菜赚金币吧'); return; }
+    G.items[id] = (G.items[id] || 0) + it.qty;
+    persist(); renderShop(); renderPanel();
+    toast('买到 ' + it.name + ' ×' + it.qty);
   }
   function swapInTeam(uid) {
     var i = G.pets.findIndex(function (x) { return x.uid === uid; });
@@ -782,7 +849,10 @@
     getState: function () { return JSON.parse(JSON.stringify(G)); },
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
-    addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); },
+    addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); },
+    shopConfig: function () { return SHOP; },
+    buyItem: buyItem,
+    getCoin: getCoin,
     debugDrops: function () { return drops.map(function (d) { return { x: d.x, z: d.z, star: d.star, near: d.near }; }); },
     debugBosses: function () { return bosses.map(function (b) { return { x: b.x, z: b.z, star: b.star, hp: b.hp, dead: b.dead }; }); },
     debugPets: function () {

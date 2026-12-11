@@ -849,6 +849,12 @@ function normalizeSave(raw){
   return s;
 }
 function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+// 钱包桥：供独立 rpg.js 模块读写金币（走内存 S，避免直接改 localStorage 被 save() 覆盖）
+window.__wallet = {
+  get: function(){ return S.coin; },
+  spend: function(n){ if(typeof n!=='number' || n<0 || S.coin<n) return false; S.coin-=n; save(); if(typeof renderMarket==='function') renderMarket(); return true; },
+  add: function(n){ S.coin+=(n||0); save(); if(typeof renderMarket==='function') renderMarket(); }
+};
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
 const rnd = n => Math.floor(Math.random()*n);
