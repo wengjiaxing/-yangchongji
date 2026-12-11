@@ -617,7 +617,7 @@
       G.captures++;
       syncTeamMeshes();
     }
-    persist(); renderPanel(); closeCap();
+    persist(); renderPanel(); renderBag(); closeCap();
     toast(overrideMsg || (success ? ('✨ 捕捉成功！' + '★'.repeat(d.star) + ' ' + d.sp.name + ' 已入栏') : '捕捉失败…宝宝逃走了'));
   }
   function doCapture() {
@@ -634,8 +634,10 @@
       '.rpg-entry:hover{background:#ffc255}' +
       '.rpg-shop-entry{right:16px;top:142px;background:#4caf50;color:#fff}' +
       '.rpg-shop-entry:hover{background:#5ec45f}' +
-      '.rpg-shop{position:absolute;z-index:40;right:16px;top:186px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
-      '.rpg-shop.hidden{display:none}' +
+      '.rpg-bag-entry{right:16px;top:188px;background:#2196f3;color:#fff}' +
+      '.rpg-bag-entry:hover{background:#42a5f5}' +
+      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:64vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-shop.hidden,.rpg-bag.hidden{display:none}' +
       '.rpg-shop-coin{font-weight:700;color:#e69100}' +
       '.rpg-goods{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
       '.rpg-goods-ic{font-size:22px;line-height:1}' +
@@ -644,6 +646,10 @@
       '.rpg-goods-info .rpg-mini{display:block}' +
       '.rpg-buy{background:#ffb02e;color:#5a3a00;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}' +
       '.rpg-buy:disabled{background:#e0e0e0;color:#999;cursor:not-allowed}' +
+      '.rpg-bag-item{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
+      '.rpg-bag-item .rpg-goods-ic{font-size:22px}' +
+      '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
+      '.rpg-bag-stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border,#eee)}' +
       '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-panel.hidden{display:none}' +
       '.rpg-panel h3{margin:0 0 8px;font-size:15px;font-weight:600}' +
@@ -677,12 +683,19 @@
   function buildUI() {
     injectCSS();
     var host = $('scene') || document.body;
+    // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
+    function togglePanel(id, render) {
+      ['rpgPanel', 'rpgShop', 'rpgBag'].forEach(function (x) {
+        if (x !== id && $(x)) $(x).classList.add('hidden');
+      });
+      var el = $(id), willShow = el.classList.contains('hidden');
+      el.classList.toggle('hidden');
+      if (willShow && render) render();
+    }
+
     var entry = document.createElement('button');
     entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry';
-    entry.onclick = function () {
-      var shop = $('rpgShop'); if (shop) shop.classList.add('hidden');
-      var p = $('rpgPanel'); p.classList.toggle('hidden'); renderPanel();
-    };
+    entry.onclick = function () { togglePanel('rpgPanel', renderPanel); };
     host.appendChild(entry);
 
     var panel = document.createElement('div');
@@ -690,14 +703,19 @@
 
     var shopEntry = document.createElement('button');
     shopEntry.className = 'rpg-btn rpg-shop-entry'; shopEntry.id = 'rpgShopEntry'; shopEntry.textContent = '🛒 商店';
-    shopEntry.onclick = function () {
-      var p = $('rpgPanel'); if (p) p.classList.add('hidden');
-      var shop = $('rpgShop'); shop.classList.toggle('hidden'); renderShop();
-    };
+    shopEntry.onclick = function () { togglePanel('rpgShop', renderShop); };
     host.appendChild(shopEntry);
 
     var shop = document.createElement('div');
     shop.className = 'rpg-shop hidden'; shop.id = 'rpgShop'; host.appendChild(shop);
+
+    var bagEntry = document.createElement('button');
+    bagEntry.className = 'rpg-btn rpg-bag-entry'; bagEntry.id = 'rpgBagEntry'; bagEntry.textContent = '🎒 背包';
+    bagEntry.onclick = function () { togglePanel('rpgBag', renderBag); };
+    host.appendChild(bagEntry);
+
+    var bag = document.createElement('div');
+    bag.className = 'rpg-bag hidden'; bag.id = 'rpgBag'; host.appendChild(bag);
 
     var cap = document.createElement('button');
     cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉宝宝';
@@ -785,8 +803,29 @@
     if (!w || typeof w.spend !== 'function') { toast('钱包未就绪，请从游戏入口打开'); return; }
     if (!w.spend(it.price)) { toast('金币不够，去菜园卖菜赚金币吧'); return; }
     G.items[id] = (G.items[id] || 0) + it.qty;
-    persist(); renderShop(); renderPanel();
+    persist(); renderShop(); renderPanel(); renderBag();
     toast('买到 ' + it.name + ' ×' + it.qty);
+  }
+  function renderBag() {
+    var s = $('rpgBag'); if (!s) return;
+    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>';
+    var items = SHOP.map(function (it) {
+      var own = G.items[it.id] || 0;
+      return '<div class="rpg-bag-item">' +
+        '<span class="rpg-goods-ic">' + it.icon + '</span>' +
+        '<div class="rpg-goods-info"><b>' + it.name + '</b>' +
+        '<span class="rpg-mini">' + it.desc + '</span></div>' +
+        '<span class="rpg-bag-qty">×' + own + '</span></div>';
+    }).join('');
+    var stats =
+      '<div style="margin-top:12px;font-size:12px">' +
+      '<div class="rpg-bag-stat"><span>宝宝数量</span><b>' + G.pets.length + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>出战编队</span><b>' + teamPets().length + '/' + TEAM_SIZE + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>击败 BOSS</span><b>' + G.bossKills + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>成功捕获</span><b>' + G.captures + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>战败回城</span><b>' + G.defeats + '</b></div>' +
+      '</div>';
+    s.innerHTML = head + items + stats;
   }
   function swapInTeam(uid) {
     var i = G.pets.findIndex(function (x) { return x.uid === uid; });
@@ -810,7 +849,7 @@
     } else {
       pet.skills = pet.skills || []; pet.skills.push(pick.id);
     }
-    persist(); renderPanel();
+    persist(); renderPanel(); renderBag();
     toast(replaced ? ('打书成功！' + replaced + ' 被覆盖 → ' + pick.name) : ('学会新技能：' + pick.name));
   }
 
@@ -849,10 +888,11 @@
     getState: function () { return JSON.parse(JSON.stringify(G)); },
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
-    addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); },
+    addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },
     shopConfig: function () { return SHOP; },
     buyItem: buyItem,
     getCoin: getCoin,
+    renderBag: renderBag,
     debugDrops: function () { return drops.map(function (d) { return { x: d.x, z: d.z, star: d.star, near: d.near }; }); },
     debugBosses: function () { return bosses.map(function (b) { return { x: b.x, z: b.z, star: b.star, hp: b.hp, dead: b.dead }; }); },
     debugPets: function () {
