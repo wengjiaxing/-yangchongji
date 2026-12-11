@@ -69,9 +69,15 @@
     { need: 7, tries: CAPTURE_TRIES, speed: 1.10, zone: 0.22 }, // 6星：10 中 7
     { need: 8, tries: CAPTURE_TRIES, speed: 1.22, zone: 0.20 }  // 7星彩虹：10 中 8（最严）
   ];
-  // 判定容差：向判定区两侧各放宽 zone 宽度的 12%（±约 0.02~0.04 条宽），
-  // 补偿"眼睛看到进区→手指按下"的反应延迟，避免擦边被判 Miss。
+  // 判定容差：向判定区两侧各放宽 zone 宽度的 12%（±约 0.02~0.04 条宽）。
   var HIT_TOLERANCE = 0.12;
+  // 反应延迟补偿（关键）：判定不能只看"点击处理器执行那一刻"的光标位置。
+  // 人看到绿区→手指按下有约 250~320ms 固有延迟，期间光标一直在移动：
+  // 绿区停留时间 1★约640ms、3★约378ms、7★约164ms，所以从3★开始按下去时早已出区 → 误判 Miss。
+  // 修法：记录光标最近 REACT_WINDOW 毫秒的轨迹，点击时若该窗口内"曾进入过绿区"即算命中，
+  // 精确对应"我看到它在范围内时按下了"。窗口按人类反应时间取值，不会让乱点也中（高星仍需卡准节奏）。
+  var _rwRaw = QP.get('react');      // ?react=0 可关闭回溯（对比修复前行为），默认 0.32s
+  var REACT_WINDOW = _rwRaw != null ? (parseFloat(_rwRaw) || 0) : 0.32;
   var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id（后续商店上架）
 
   // 虫池（占位：沿用配置里的虫种 id/name/shape/region/rarity）
@@ -522,7 +528,7 @@
     if (G.items.net <= 0) { toast('捕捉网用完了，去商店买！'); return; }
     G.items.net--;
     var cfg = CAPTURE[d.star - 1] || CAPTURE[0];
-    cap = { d: d, cfg: cfg, pos: 0, dir: 1, zoneX: randZone(cfg.zone), hits: 0, tries: 0 };
+    cap = { d: d, cfg: cfg, pos: 0, dir: 1, zoneX: randZone(cfg.zone), hits: 0, tries: 0, hist: [] };
     $('rpgCapGame').classList.remove('hidden');
     drawCap();
     var lastT = 0;
@@ -532,6 +538,10 @@
       cap.pos += cap.dir * cap.cfg.speed * dt;
       if (cap.pos >= 1) { cap.pos = 1; cap.dir = -1; }
       if (cap.pos <= 0) { cap.pos = 0; cap.dir = 1; }
+      // 记录光标轨迹（时间戳+位置），供命中判定回溯反应延迟窗口用
+      cap.hist.push({ t: ts, p: cap.pos });
+      var cut = ts - REACT_WINDOW * 1000;
+      while (cap.hist.length && cap.hist[0].t < cut) cap.hist.shift();
       drawCap();
       capRaf = requestAnimationFrame(tick);
     }
@@ -556,14 +566,25 @@
   }
   function hitCapture() {
     if (!cap) return;
-    // 用用户实际看到的光标位置判定，并放宽容差补偿反应延迟
-    var seen = (cap.drawPos != null) ? cap.drawPos : cap.pos;
     var tol = cap.cfg.zone * HIT_TOLERANCE;
-    var inZone = seen >= (cap.zoneX - tol) && seen <= (cap.zoneX + cap.cfg.zone + tol);
+    var lo = cap.zoneX - tol, hi = cap.zoneX + cap.cfg.zone + tol;
+    // 判定分两步（解决"光标在范围内却点不到"）：
+    // 1) 点击瞬间的光标位置在区内 → 命中（原逻辑）；
+    // 2) 否则回溯反应窗口内的光标轨迹：只要最近 REACT_WINDOW 毫秒内"曾进入过绿区"也算命中，
+    //    补偿人眼看到→手指按下固有延迟（3星及以上绿区停留<400ms，延迟会让光标早已出区）。
+    var seen = (cap.drawPos != null) ? cap.drawPos : cap.pos;
+    var inZone = seen >= lo && seen <= hi;
+    if (!inZone && cap.hist && cap.hist.length) {
+      for (var i = cap.hist.length - 1; i >= 0; i--) {
+        var p = cap.hist[i].p;
+        if (p >= lo && p <= hi) { inZone = true; break; }
+      }
+    }
     cap.tries++;
     if (inZone) {
       cap.hits++;
       cap.zoneX = randZone(cap.cfg.zone);   // 命中后判定区换位置，增加难度和趣味
+      cap.hist.length = 0;                  // 换区后清空轨迹，避免旧区历史误判下一次
       popFloater(cap.d.x, cap.d.z, '命中!', '#4caf50');
     } else {
       popFloater(cap.d.x, cap.d.z, 'Miss', '#e53935');
@@ -793,7 +814,8 @@
       if (!cap) return null;
       return { star: cap.d.star, zoneX: cap.zoneX, zone: cap.cfg.zone,
                need: cap.cfg.need, tries: cap.cfg.tries, hits: cap.hits,
-               triesUsed: cap.tries, pos: cap.pos, drawPos: cap.drawPos, tol: cap.cfg.zone * HIT_TOLERANCE };
+               triesUsed: cap.tries, pos: cap.pos, drawPos: cap.drawPos, tol: cap.cfg.zone * HIT_TOLERANCE,
+               reactWindow: REACT_WINDOW, histLen: cap.hist ? cap.hist.length : 0 };
     },
     config: function () { return { CITIES: CITIES, SUPPLIES: SUPPLIES, CAPTURE: CAPTURE,
                                    TEAM_SIZE: TEAM_SIZE, FORMATION: FORMATION, HOME_CITY: HOME_CITY }; }
