@@ -54,15 +54,18 @@
     { x: 60 * T, z: 44 * T, r: 4.5 * T, name: '竹林补给点' }
   ];
 
-  // 钓鱼式捕捉参数（按星级 1~7）。need=需命中数, tries=总机会, speed=光标往返速度(条宽/秒), zone=判定区宽度占比
+  // 钓鱼式捕捉参数（按星级 1~7）
+  // 统一规则（用户拍板）：所有星级 tries=10 次机会；need=需命中数=星级+1（1★中2次，以此类推）
+  // speed=光标往返速度(条宽/秒)，zone=判定区宽度占比：星级越高越快越窄
+  var CAPTURE_TRIES = 10;            // 所有星级统一 10 次机会
   var CAPTURE = [
-    { need: 2, tries: 4,  speed: 0.55, zone: 0.34 }, // 1星
-    { need: 3, tries: 5,  speed: 0.70, zone: 0.28 }, // 2星
-    { need: 3, tries: 6,  speed: 0.90, zone: 0.23 }, // 3星
-    { need: 4, tries: 7,  speed: 1.10, zone: 0.19 }, // 4星
-    { need: 5, tries: 8,  speed: 1.35, zone: 0.16 }, // 5星
-    { need: 6, tries: 9,  speed: 1.65, zone: 0.13 }, // 6星
-    { need: 7, tries: 10, speed: 2.00, zone: 0.10 }  // 7星彩虹：10 次机会命中 7 次（用户拍板）
+    { need: 2, tries: CAPTURE_TRIES, speed: 0.55, zone: 0.34 }, // 1星：10 中 2
+    { need: 3, tries: CAPTURE_TRIES, speed: 0.70, zone: 0.28 }, // 2星：10 中 3
+    { need: 4, tries: CAPTURE_TRIES, speed: 0.90, zone: 0.23 }, // 3星：10 中 4
+    { need: 5, tries: CAPTURE_TRIES, speed: 1.10, zone: 0.19 }, // 4星：10 中 5
+    { need: 6, tries: CAPTURE_TRIES, speed: 1.35, zone: 0.16 }, // 5星：10 中 6
+    { need: 7, tries: CAPTURE_TRIES, speed: 1.65, zone: 0.13 }, // 6星：10 中 7
+    { need: 8, tries: CAPTURE_TRIES, speed: 2.00, zone: 0.10 }  // 7星彩虹：10 中 8（最严）
   ];
   var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id（后续商店上架）
 
