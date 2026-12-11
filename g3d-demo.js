@@ -93,13 +93,13 @@
 
     // ---- 主角 3D：覆盖面片 hero ----
     loadGLB(MODEL_HERO, function (obj, anims) {
-      // 角色约为房子的 40%：房子 42 → 角色约 17。真人相对一层小屋约 1/2.5，避免"巨人"
-      var HERO_TARGET_H = 17;
+      // 高度统一从 SCALE 标准取（1 人高 = 16 世界单位），不再写死
+      var HERO_TARGET_H = (window.SCALE && SCALE.human) || 16;
       var d = fitModel(obj, HERO_TARGET_H);
       // 不套 Group：直接操作模型本体，避免非标准原点导致的位移错位
       obj.rotation.y = -Math.PI / 2;   // 初始：背对镜头
       var baseRotY = obj.rotation.y;
-      hero3d = { root: obj, model: obj, baseY: obj.position.y,
+      hero3d = { root: obj, model: obj, baseY: obj.position.y, targetH: HERO_TARGET_H,
                  baseRotY: baseRotY, anims: anims,
                  mixer: anims.length ? new THREE.AnimationMixer(obj) : null };
       obj.userData.g3d = 'hero';
@@ -112,7 +112,7 @@
 
     // ---- 第一栋房子 3D：覆盖对应面片 ----
     loadGLB(MODEL_HOUSE, function (obj, anims) {
-      var d = fitModel(obj, 42);                 // 房子高约 42 世界单位
+      var d = fitModel(obj, (window.SCALE && SCALE.house) || 40);   // 房子高度取标准 40
       var target = S.billboards && S.billboards[0];
       if (target) {
         obj.position.x = target.position.x;
@@ -156,7 +156,8 @@
         } else {
           if (moving) {
             walkT += 0.28;
-            model.position.y = hero3d.baseY + Math.abs(Math.sin(walkT)) * 0.7;  // 起伏按身高比例缩小
+            var bob = hero3d.targetH * 0.04;   // 起伏 = 身高 4%，随标准缩放自动适配
+            model.position.y = hero3d.baseY + Math.abs(Math.sin(walkT)) * bob;
           } else {
             model.position.y = hero3d.baseY;
           }

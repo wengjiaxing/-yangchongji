@@ -42,8 +42,12 @@
   }
   var GHIBLI_TEXTURES = {};
 
-  /* ---------- 世界尺寸：与旧版一致（88x60 瓦片 ×16px） ---------- */
-  var T = 16, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
+  /* ---------- 世界尺寸：与比例标准 SCALE 统一 ----------
+     T = SCALE.UNIT = 16：1 人高 = 1 格 = 16 世界单位（唯一真源，见 SCALE.md）。
+     所有 billboard 视觉尺寸从 SCALE.billboard 取，禁止再写死。 */
+  var SC = window.SCALE;
+  var T = (SC && SC.UNIT) || 16, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
+  var BB = (SC && SC.billboard) || {};
   WORLD.w = WPX; WORLD.h = HPX;
   cam.w = 340; cam.minW = 220; cam.maxW = 900;
 
@@ -335,11 +339,12 @@
     [9*T,45*T,1],[16*T,51*T,0]
   ];
   HOUSES.forEach(function (h, i) {
-    var m = addBillboard(houseTexture(h[2], i), h[0], h[1], 30 + (i % 3) * 4);
+    var bh = (BB.humanBase != null ? BB.humanBase : 30) + (i % 3) * (BB.humanStep != null ? BB.humanStep : 4);
+    var m = addBillboard(houseTexture(h[2], i), h[0], h[1], bh);
     m.userData.houseType = h[2];   // 0/1/2：吉卜力模式下分配不同建筑变体
   });
   // 教堂（镇上地标）
-  var church = addBillboard(churchTexture(), 72 * T, 24 * T, 52);
+  var church = addBillboard(churchTexture(), 72 * T, 24 * T, BB.church != null ? BB.church : 52);
   church.userData.houseType = 3;   // 教堂用独立变体
 
   /* ---------- 3D 树 / 灌木 ---------- */
@@ -424,22 +429,26 @@
     naturePlaced = true;
     // 竹林：替代低模竹竿，密集丛生
     for (var i = 0; i < 22; i++) {
-      natureBillboard('bamboo', (60 + Math.random() * 14) * T, (8 + Math.random() * 14) * T, 42 + Math.random() * 16);
+      natureBillboard('bamboo', (60 + Math.random() * 14) * T, (8 + Math.random() * 14) * T,
+        (BB.bambooBase != null ? BB.bambooBase : 42) + Math.random() * (BB.bambooRand != null ? BB.bambooRand : 16));
     }
     // 桂花树：原低模树位置 + 村口/镇上点缀，替换掉硬边树
     var treeSpots = TREES.concat([[17*T,26*T],[33*T,20*T],[45*T,27*T],[56*T,21*T],[71*T,31*T],[24*T,38*T],[38*T,15*T],[52*T,38*T]]);
     treeSpots.forEach(function (p, i) {
-      natureBillboard('osmanthus', p[0], p[1], 34 + (i % 4) * 4);
+      natureBillboard('osmanthus', p[0], p[1],
+        (BB.treeBase != null ? BB.treeBase : 34) + (i % 4) * (BB.treeStep != null ? BB.treeStep : 4));
     });
     // 蕨丛：散布在草地，避开石板路
     for (var i = 0, tries = 0; i < 46 && tries < 300; tries++) {
       var fx = Math.random() * WPX, fz = Math.random() * HPX;
       if (onRoad(fx, fz, 26)) continue;
-      natureBillboard('ferns', fx, fz, 9 + Math.random() * 7); i++;
+      natureBillboard('ferns', fx, fz,
+        (BB.fernBase != null ? BB.fernBase : 9) + Math.random() * (BB.fernRand != null ? BB.fernRand : 7)); i++;
     }
     // 岩石：塘边、田埂、竹林口
     [[30*T,41*T],[34*T,47*T],[9*T,42*T],[18*T,46*T],[58*T,12*T],[73*T,19*T],[48*T,8*T],[6*T,26*T]].forEach(function (p, i) {
-      natureBillboard('rocks', p[0], p[1], 10 + (i % 3) * 3);
+      natureBillboard('rocks', p[0], p[1],
+        (BB.rockBase != null ? BB.rockBase : 10) + (i % 3) * (BB.rockStep != null ? BB.rockStep : 3));
     });
   }
   NATURE_KEYS.forEach(function (key) {
@@ -553,7 +562,8 @@
   var bugs = [];
   for (var i = 0; i < 14; i++) {
     var kind = i % 3;
-    var m = new THREE.Mesh(new THREE.PlaneGeometry(11, 11),
+    var bugH = BB.bug != null ? BB.bug : 11;
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(bugH, bugH),
       new THREE.MeshLambertMaterial({ map: bugTexture(kind), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
     var home = { x: (10 + Math.random() * 68) * T, z: (8 + Math.random() * 46) * T };
     m.position.set(home.x, 16 + Math.random() * 14, home.z);
@@ -716,7 +726,7 @@
     var built = ghibliHeroBuild();
     if (!built) return;
     DIR_KEYS.forEach(function (k) { heroDirFrames[k] = built.frames[k]; });
-    var ch = 46;
+    var ch = BB.hero != null ? BB.hero : 46;
     hero.geometry.dispose();
     hero.geometry = new THREE.PlaneGeometry(ch * built.aspect, ch);
     hero.material.map = heroDirFrames[DIR_KEYS[heroDir]][0];
@@ -739,7 +749,7 @@
       billboards.forEach(function (m) {
         if (!m.userData.ghHouse) return;
         var tex = houseSet[m.userData.houseType] || GHIBLI_TEXTURES.house;
-        var h = m.userData.h * 1.12;   // 水彩小屋略放大，避免互相遮挡
+        var h = m.userData.h * (BB.houseMul != null ? BB.houseMul : 1.12);   // 水彩小屋略放大，避免互相遮挡
         m.geometry.dispose();
         m.geometry = new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h);
         m.position.y = h / 2 - 2;
@@ -753,7 +763,7 @@
     if (tTex) {
       billboards.forEach(function (m) {
         if (m.userData.natureKey !== 'osmanthus') return;
-        var h = m.userData.h * 1.45;
+        var h = m.userData.h * (BB.treeMul != null ? BB.treeMul : 1.45);
         m.geometry.dispose();
         m.geometry = new THREE.PlaneGeometry(h * (tTex.image.width / tTex.image.height), h);
         m.position.y = h / 2;
@@ -1009,6 +1019,7 @@
      在第三人称透视相机下完全错位（拖动时像跟着 UI 飘）。
      这里改用与采集点同一套 camera.project，让像素小人真正站在地图位置上。 */
   var _npcV = new THREE.Vector3();
+  var NPC_ANCHOR_Y = (SC && SC.human) || 16;   // NPC 脚底锚点抬升 = 1 人高，从标准取
   // NPC 透视缩放基准深度：默认镜头(cam.w=340)下相机到焦点约 280，取整数便于换算
   var NPC_BASE_DEPTH = 280;
   window.updateNPCPositions = function () {
@@ -1021,7 +1032,7 @@
       if (!el) continue;
       if (!n) { el.style.display = 'none'; continue; }
       // 像素小人站在地面，脚底锚点取世界 (x, 0, y)，整体抬高半身
-      _npcV.set(n.x, 18, n.y).project(camera);
+      _npcV.set(n.x, NPC_ANCHOR_Y, n.y).project(camera);
       var sx = (_npcV.x * .5 + .5) * r.width, sy = (-_npcV.y * .5 + .5) * r.height;
       var vis = _npcV.z < 1 && sx > -60 && sx < r.width + 60 && sy > -60 && sy < r.height + 40;
       el.style.display = vis ? 'block' : 'none';
@@ -1029,7 +1040,7 @@
       // 透视缩放：与场景 3D 物体一致地近大远小。
       // 旧公式 camDist/水平距离 在拉高镜头时 camDist 变大、水平距离几乎不变 → NPC 反而变大。
       // 改用相机到 NPC 的真实视线深度（应用相机逆矩阵后的 -z），拉高远则深度大、缩放小。
-      _npcV.set(n.x, 18, n.y).applyMatrix4(camera.matrixWorldInverse);
+      _npcV.set(n.x, NPC_ANCHOR_Y, n.y).applyMatrix4(camera.matrixWorldInverse);
       var viewDepth = Math.max(1, -_npcV.z);
       var sc = Math.max(.42, Math.min(1.9, NPC_BASE_DEPTH / viewDepth));
       el.style.transformOrigin = 'left bottom';
