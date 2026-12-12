@@ -39,7 +39,7 @@ for k in ['house', 'hero', 'tree']:
 for k in ['house1', 'house2', 'house3']:
     IMG.add('assets/ghibli/houses/' + k + '.png')
 for k in ['front', 'back', 'side']:
-    IMG.add('assets/ghibli/views/' + k + '.png')
+    IMG.add('assets/characters/views/' + k + '.png')
 for k in ['npc_boy', 'npc_grandma', 'npc_dog', 'npc_cat']:
     IMG.add('assets/ghibli/npc/' + k + '.png')
 for k in ['caiyuan', 'daotian', 'laoqiang', 'chitang', 'guanmu']:

@@ -26,13 +26,57 @@
   var KEY = 'yangchongji_rpg_v2';
   var STAR_COLORS = ['#bdbdbd', '#4caf50', '#2196f3', '#9c27b0', '#ffc107', '#ff9800', '#e040fb'];
   var STAR_NAMES  = ['一星', '二星', '三星', '四星', '五星', '六星', '七星'];
+
+  /* ---- 星级 UI：只用 1 个五角星，5 个角各代表 1 星（用户拍板） ----
+     1白 / 2绿 / 3蓝 / 4紫 / 5橙（5角全亮、中心空）
+     6星：整颗实心变黄；7星：整颗实心变彩色（每角一色）            */
+  var STAR_UI = ['#ffffff', '#4caf50', '#42a5f5', '#ab47bc', '#ff9800', '#ffeb3b'];
+  var STAR_RAINBOW = ['#e53935', '#ff9800', '#ffeb3b', '#4caf50', '#2196f3'];
+  var _starGeo = (function () {
+    function pt(R, deg) {
+      var a = deg * Math.PI / 180;
+      return [(12 + R * Math.cos(a)).toFixed(2), (12 + R * Math.sin(a)).toFixed(2)];
+    }
+    var out = [], inn = [], i;
+    for (i = 0; i < 5; i++) { out.push(pt(10, -90 + i * 72)); inn.push(pt(3.82, -90 + 36 + i * 72)); }
+    var s = function (p) { return p[0] + ',' + p[1]; };
+    var outline = 'M' + out.map(function (p, k) { return s(p) + 'L' + s(inn[k]); }).join('') + 'Z';
+    var triangles = [];
+    for (i = 0; i < 5; i++) triangles.push('M' + s(out[i]) + 'L' + s(inn[(i + 4) % 5]) + 'L' + s(inn[i]) + 'Z');
+    return { outline: outline, triangles: triangles };
+  })();
+  function starGlyph(n, size) {
+    n = Math.max(1, Math.min(7, n | 0));
+    var sz = size || 15, inner = '', i;
+    if (n >= 7) {
+      for (i = 0; i < 5; i++) inner += '<path d="' + _starGeo.triangles[i] + '" fill="' + STAR_RAINBOW[i] + '"/>';
+      inner += '<path d="' + _starGeo.outline + '" fill="#ffeb3b" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>';
+    } else if (n === 6) {
+      inner = '<path d="' + _starGeo.outline + '" fill="' + STAR_UI[5] + '" stroke="rgba(0,0,0,.35)" stroke-width="1.6" stroke-linejoin="round"/>';
+    } else {
+      var col = STAR_UI[n - 1];
+      for (i = 0; i < n; i++) inner += '<path d="' + _starGeo.triangles[i] + '" fill="' + col + '"/>';
+      // 深色描边打底，保证 1 星白色在浅色面板上也看得见
+      inner += '<path d="' + _starGeo.outline + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2.6" stroke-linejoin="round"/>' +
+               '<path d="' + _starGeo.outline + '" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-linejoin="round"/>';
+    }
+    return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz +
+           '" style="vertical-align:-2px;flex:none" aria-label="' + n + '星">' + inner + '</svg>';
+  }
   var RARITY_BONUS = { 1: 0, 2: 1, 3: 2 };
   var BASE_STAR_W = [40, 28, 16, 9, 4, 2, 1];
 
-  // 出战编队：5 只宠相对玩家的偏移（世界单位），越靠前越贴身
+  // 出战编队：不再固定斜排，改为围绕玩家缓慢旋转的环形队形（用户拍板）
   var FORMATION = [
     { x: -34, z: 16 }, { x: 34, z: 16 }, { x: -46, z: 36 }, { x: 46, z: 36 }, { x: 0, z: 54 }
-  ];
+  ]; // 旧队形保留仅供调试 API 兼容，实际已不用
+  var ORBIT_R = 40;                  // 环绕半径（世界单位，约 2.5 格）
+  var ORBIT_SPEED = 0.00022;         // 弧度/毫秒：约 28 秒转一圈
+  // 第 i 只幻兽在 t 时刻相对玩家的环绕位置（均匀分布 + 整体缓慢旋转）
+  function orbitPos(i, total, t, px, pz) {
+    var a = (i / Math.max(1, total)) * Math.PI * 2 + t * ORBIT_SPEED;
+    return { x: px + Math.cos(a) * ORBIT_R, z: pz + Math.sin(a) * ORBIT_R };
+  }
   var TEAM_SIZE = 5;                 // 出战宠数量
   var AGGRO_R = 16 * T;              // 玩家索敌半径（有怪进这个范围，宠出击）
   var ATTACK_R = 5 * T;              // 宠攻击命中距离
@@ -274,7 +318,8 @@
                       hp: st.maxHp, maxHp: st.maxHp, atkCd: Math.random(), down: false, target: null, state: 'follow',
                       tx: 0, tz: 0, phase: Math.random() * 6.28 };
         var pp = api.getPlayer();
-        pets3d[i].vis.group.position.set(pp.x + FORMATION[i].x, 0, pp.z + FORMATION[i].z);
+        var op = orbitPos(i, team.length, performance.now(), pp.x, pp.z);
+        pets3d[i].vis.group.position.set(op.x, 0, op.z);
       } else {
         pets3d[i].slot = i; pets3d[i].maxHp = st.maxHp;
       }
@@ -365,8 +410,9 @@
       pet.vis.body.visible = true;
       if (pet.vis.body.material.opacity !== 1) pet.vis.body.material.opacity = 1;
       pet.atkCd -= dt;
-      var form = FORMATION[Math.min(i, FORMATION.length - 1)];
-      var hx = px + form.x, hz = pz + form.z;
+      // 归位点 = 环绕玩家的当前位置（随整体旋转）
+      var form = orbitPos(i, pets3d.length, ts, px, pz);
+      var hx = form.x, hz = form.z;
 
       if (safeNow) {
         // 城市：停战归位
@@ -514,79 +560,48 @@
   function updateBars(ts) {
     if (!fxLayer || !camera) return;
     var W = window.innerWidth, H = window.innerHeight;
-    var items = [];   // 本帧所有可见标签，先收集再统一做碰撞避让
     function place(ent, wx, wz, height, name, star, level, hp, maxHp, color) {
       ensureBar(ent);
       if (!ent.bar) return;
       var v = new THREE.Vector3(wx, height, wz).project(camera);
-      // 视野外 / 相机背后隐藏：v.z>1 在远裁剪外，v.z<-1 在相机背后；|x|,|y|>1 在屏幕外
-      if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) {
-        ent.bar.el.style.display = 'none';
-        return;
-      }
-      ent.bar.el.style.display = 'block';
+      var isPet = ent.__barKind === 'pet';
+      // 用户要求：每只幻兽标签都要显示（重叠没关系），不再因避让或视野裁剪隐藏。
+      // BOSS 仅在超出远裁剪时隐藏，避免屏幕边缘出现没有实体的标签。
+      if (!isPet && v.z > 1) { ent.bar.el.style.display = 'none'; return; }
+      var el = ent.bar.el;
+      el.style.display = 'block';
       ent.bar.fill.style.width = Math.max(0, Math.round(hp / maxHp * 100)) + '%';
       ent.bar.fill.style.background = color;
-      var stars = star ? '★'.repeat(star) : '';
-      ent.bar.label.textContent = (stars ? stars + ' ' : '') + name + (level ? ' Lv.' + level : '');
+      // 一个五角星按星级拆角填充 + 名字 + 等级
+      var html = starGlyph(star, 13) + '<span style="vertical-align:middle">' +
+                 esc(name) + (level ? ' Lv.' + level : '') + '</span>';
+      if (ent.bar.labelHTML !== html) { ent.bar.label.innerHTML = html; ent.bar.labelHTML = html; }
       ent.bar.hpText.textContent = '❤' + Math.max(0, Math.round(hp)) + '/' + Math.round(maxHp);
-      // 标签尺寸：宽=内容宽(shrink-to-fit)，高=实际高度，锚点 translate(-50%,-100%)
-      var el = ent.bar.el;
+      // 投影坐标异常兜底；整块标签夹在屏幕内，不再互相顶开（允许重叠）
+      var cx = (v.x * .5 + .5) * W, by = (-v.y * .5 + .5) * H;
+      if (!isFinite(cx)) cx = W / 2;
+      if (!isFinite(by)) by = H / 2;
       var bw = el.offsetWidth || 80, bh = el.offsetHeight || 32;
-      items.push({
-        el: el,
-        // 矩形（以锚点为中心X、底边为Y）
-        cx: (v.x * .5 + .5) * W, by: (-v.y * .5 + .5) * H,
-        w: bw, h: bh, depth: v.z, kind: ent.__barKind || 'pet'
-      });
+      var x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, cx));
+      var bottom = Math.max(bh + 4, Math.min(H - 4, by));
+      el.style.left = x + 'px';
+      el.style.top = bottom + 'px'; // 锚点=底边（translate -100%）
     }
     bosses.forEach(function (b) {
       var bh = 34 + b.star * 2;
-      if (!b.bar && !b.dead) { b.__barKind = 'boss'; place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935'); }
+      b.__barKind = 'boss';
+      if (!b.bar && !b.dead) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
       else if (b.dead && b.bar) { b.bar.el.remove(); b.bar = null; }
-      else if (b.bar) { b.__barKind = 'boss'; place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935'); }
+      else if (b.bar) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
     });
     pets3d.forEach(function (p3) {
       var cfg = petByUid(p3.uid) || {};
       p3.__barKind = 'pet';
-      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, 32,
+      // 相邻幻兽轻微一高一低错开，纯视觉错落，不做遮挡隐藏
+      var labelH = 32 + (p3.slot % 2) * 11;
+      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, labelH,
             (cfg.name || '宠') + (p3.down ? '(倒)' : ''), cfg.star || 0, cfg.level || 1,
             p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
-    });
-
-    // 碰撞避让：BOSS 优先保持原位；跟随幻兽按屏幕 X 从左到右确定性放置，
-    // 与原位标签冲突就抬到所有冲突标签的最高顶边之上，彻底消除叠字。
-    items.sort(function (a, b) {
-      if (a.kind !== b.kind) return a.kind === 'boss' ? -1 : 1;
-      return a.cx - b.cx;   // 从左到右
-    });
-    var placed = [];
-    items.forEach(function (it) {
-      // 水平夹在屏内：标签宽随文字变化，保证整块不被左右边缘裁掉
-      var x = Math.max(it.w / 2 + 5, Math.min(W - it.w / 2 - 5, it.cx));
-      var top = it.by - it.h;
-      var isBoss = it.kind === 'boss';
-      // BOSS 不参与被抬（位置最准），但仍占位供跟随宠避让
-      if (!isBoss) {
-        for (var guard = 0; guard < 12; guard++) {
-          var minTop = Infinity;
-          for (var j = 0; j < placed.length; j++) {
-            var p = placed[j];
-            var overlapX = Math.abs(x - p.x) < (it.w + p.w) / 2 + 4;
-            var topP = p.by - p.h;
-            var overlapY = !(top >= p.by + 2 || top + it.h <= topP - 2);
-            if (overlapX && overlapY && topP < minTop) minTop = topP;
-          }
-          if (minTop === Infinity) break;
-          var newTop = minTop - it.h - 3;   // 抬到最高冲突标签之上
-          if (newTop >= top) break;         // 无法再改善，退出
-          top = newTop;
-          if (top < 4) { top = 4; break; }  // 不超出屏幕顶部
-        }
-      }
-      it.el.style.left = x + 'px';
-      it.el.style.top = (top + it.h) + 'px'; // 锚点=底边
-      placed.push({ x: x, by: top + it.h, h: it.h, w: it.w });
     });
   }
   function updateFloaters(ts) {
@@ -620,6 +635,7 @@
     G.items.net--;
     var cfg = CAPTURE[d.star - 1] || CAPTURE[0];
     cap = { d: d, cfg: cfg, pos: 0, dir: 1, zoneX: randZone(cfg.zone), hits: 0, tries: 0, hist: [] };
+    $('rpgCapTitle').innerHTML = '捕捉 ' + starGlyph(d.star, 16) + ' ' + esc(d.sp.name) + '幻兽';
     $('rpgCapGame').classList.remove('hidden');
     drawCap();
     var lastT = 0;
@@ -648,7 +664,6 @@
     var z = $('rpgCapZone');
     z.style.left = (cap.zoneX * 100) + '%';
     z.style.width = (cfg.zone * 100) + '%';
-    $('rpgCapTitle').textContent = '捕捉 ' + '★'.repeat(cap.d.star) + ' ' + cap.d.sp.name + '幻兽';
     $('rpgCapScore').textContent = '命中 ' + cap.hits + '/' + cfg.need + ' · 剩余机会 ' + (cfg.tries - cap.tries);
     // 命中格
     var cells = '';
@@ -741,7 +756,8 @@
       '.rpg-panel h3{margin:0 0 8px;font-size:15px;font-weight:600}' +
       '.rpg-pet{border:1px solid var(--border,#ddd);border-radius:10px;padding:8px;margin-bottom:8px}' +
       '.rpg-pet.active{border-color:#ffb02e;background:rgba(255,176,46,.08)}' +
-      '.rpg-stars{letter-spacing:1px;font-size:12px}' +
+      '.rpg-stars{letter-spacing:0;font-size:12px;white-space:nowrap}' +
+      '.rpg-stars svg{vertical-align:-3px}' +
       '.rpg-skill{display:inline-block;background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;margin:3px 3px 0 0;font-size:11px}' +
       '.rpg-mini{font-size:11px;color:var(--muted-foreground,#888)}' +
       '.rpg-act{background:#4caf50;color:#fff;border:0;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer;margin-top:5px}' +
@@ -877,7 +893,7 @@
       }).join('');
       return '<div class="rpg-pet ' + (inTeam ? 'active' : '') + '">' +
         '<div><b class="rpg-name" data-detail="' + x.uid + '">' + esc(x.name) + '</b> ' +
-        '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + '</span> ' +
+        '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + starGlyph(x.star, 16) + '</span> ' +
         '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
         '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
         '<div class="rpg-mini">血量 ' + hp.hp + ' / ' + hp.max + '</div>' +
@@ -929,7 +945,7 @@
     var inTeam = !!x.active;
     box.innerHTML =
       '<h3>🐾 ' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '</span></h3>' +
-      '<div class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + '</span></div>' +
+      '<div class="rpg-stars">' + starGlyph(x.star, 20) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + '</span></div>' +
       '<div class="rpg-detail-row"><span>元素系别</span><b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b></div>' +
       '<div class="rpg-detail-row"><span>出战状态</span><b>' + (inTeam ? '出战中' : '待命') + '</b></div>' +
       '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + ' / ' + hp.max + '</b></span>' +
@@ -1094,6 +1110,13 @@
       });
     },
     debugCity: function (x, z) { return { inCity: inCity(x, z), name: cityName(x, z) }; },
+    // 测试钩子：查看环绕队形在任意时刻的位置，以及任意星级的五角星 SVG
+    debugOrbit: function (t) {
+      var pp = api.getPlayer(), out = [];
+      for (var i = 0; i < TEAM_SIZE; i++) out.push(orbitPos(i, TEAM_SIZE, t || 0, pp.x, pp.z));
+      return out;
+    },
+    debugStar: function (n) { return starGlyph(n, 20); },
     // 测试钩子：让前 n 只宠倒下（n>=5 触发全灭回城）；-1 表示全部打残但留一口气
     debugDown: function (n) {
       if (n === -1) { pets3d.forEach(function (p) { p.hp = 1; }); return; }
