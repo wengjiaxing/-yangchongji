@@ -320,7 +320,57 @@
     POINT_KEYS.forEach(function (k) { used += (pts[k] || 0); });
     return Math.max(0, clampLv(pet.level) * 5 - used);
   }
-  // 玩家加点：delta=+1 分配一点，delta=-1 退回一点改投别处
+  /* ---- 加点草稿：面板上 +/− 只改草稿，不写存档、不改属性；点「确定加点」才正式生效 ----
+     用户拍板：加完必须点确定才生效；确定后已生效的点不能退回来。 */
+  var allocDraft = null;   // { uid: 幻兽uid, points: { 体质: n, ... } }
+  function draftPoints(pet) {
+    if (!allocDraft || allocDraft.uid !== pet.uid) {
+      var base = petPoints(pet), copy = {};
+      POINT_KEYS.forEach(function (k) { copy[k] = base[k] || 0; });
+      allocDraft = { uid: pet.uid, points: copy };
+    }
+    return allocDraft.points;
+  }
+  function draftFree(pet) {
+    var pts = draftPoints(pet), used = 0;
+    POINT_KEYS.forEach(function (k) { used += (pts[k] || 0); });
+    return Math.max(0, clampLv(pet.level) * 5 - used);
+  }
+  function draftDirty(pet) {
+    var d = draftPoints(pet), b = petPoints(pet);
+    return POINT_KEYS.some(function (k) { return (d[k] || 0) !== (b[k] || 0); });
+  }
+  function changeDraft(uid, key, delta) {
+    var pet = petByUid(uid);
+    if (!pet || POINT_KEYS.indexOf(key) < 0) return false;
+    var pts = draftPoints(pet), base = petPoints(pet);
+    if (delta > 0) {
+      if (draftFree(pet) <= 0) { toast('没有可分配的属性点了，升级后再来'); return false; }
+      pts[key] = (pts[key] || 0) + 1;
+    } else {
+      var v = pts[key] || 0;
+      if (v <= 0) return false;
+      // 已确认生效的点数不许退；只有本次尚未确定的加点可以撤回重投
+      if (v <= (base[key] || 0)) { toast('已生效的属性点不能退，升级后再分配'); return false; }
+      pts[key] = v - 1;
+    }
+    return true;
+  }
+  function commitDraft(uid) {
+    var pet = petByUid(uid);
+    if (!pet || !allocDraft || allocDraft.uid !== uid) return false;
+    if (!draftDirty(pet)) { toast('还没有待确认的加点'); return false; }
+    var draft = draftPoints(pet), base = petPoints(pet), used = 0;
+    POINT_KEYS.forEach(function (k) { used += draft[k] || 0; });
+    if (used > clampLv(pet.level) * 5) { toast('属性点超出上限，请重新分配'); allocDraft = null; return false; }
+    POINT_KEYS.forEach(function (k) { base[k] = draft[k] || 0; });
+    persist();
+    allocDraft = null;
+    syncPetHpAfterAlloc(pet);
+    toast('加点已确定，属性正式生效');
+    return true;
+  }
+  // 玩家加点底层（系统/调试直接生效用；面板 UI 走草稿 + 确定）
   function allocatePoint(uid, key, delta) {
     var pet = petByUid(uid);
     if (!pet || POINT_KEYS.indexOf(key) < 0) return false;
@@ -333,14 +383,17 @@
       pts[key]--;
     }
     persist();
-    // 属性变了，同步场景实体的血量上限（按原血量比例缩放）
-    var p3 = pets3d.find(function (q) { return q.uid === uid; });
+    syncPetHpAfterAlloc(pet);
+    return true;
+  }
+  // 属性变了，同步场景实体血量上限（按原血量比例缩放）
+  function syncPetHpAfterAlloc(pet) {
+    var p3 = pets3d.find(function (q) { return q.uid === pet.uid; });
     if (p3) {
       var ns = petStat(pet), ratio = p3.maxHp ? p3.hp / p3.maxHp : 1;
       p3.maxHp = ns.maxHp; p3.hp = Math.max(1, Math.round(ns.maxHp * ratio));
       if (p3.hp >= ns.maxHp) p3.down = false;
     }
-    return true;
   }
   function petStat(pet) {
     var star = Math.max(1, Math.min(7, pet.star || 3));
@@ -988,6 +1041,9 @@
       '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
       '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}' +
       '.rpg-free{color:#c62828;font-weight:800}' +
+      // 加点确认按钮：嵌在属性点标题行右侧，不额外占面板高度
+      '.rpg-confirm{position:absolute;right:0;top:-4px;font-size:10px;font-weight:800;line-height:1.4;padding:2px 9px;border-radius:9px;border:1px solid #c9a227;background:#e9e0cc;color:#8d8065;cursor:default;box-shadow:none}' +
+      '.rpg-confirm.on{background:linear-gradient(180deg,#ffe082,#ffb300);color:#4a2600;cursor:pointer;box-shadow:0 2px 8px rgba(201,162,39,.55)}' +
       // 技能图标格子（梦幻式）：横排方块图标，点/长按弹悬浮框
       '.rpg-skill-bar{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}' +
       '.rpg-skill-ico{position:relative;width:40px;height:40px;border-radius:9px;border:2px solid #c9a227;background:radial-gradient(circle at 50% 35%,#fffdf5,#f3e2bd);display:flex;align-items:center;justify-content:center;font-size:23px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .12s;user-select:none;-webkit-user-select:none;touch-action:manipulation}' +
@@ -1134,6 +1190,7 @@
   }
   function closeDetail() {
     detailUid = null;
+    allocDraft = null;   // 未点「确定加点」的草稿直接丢弃，不写存档
     var mask = $('rpgDetailMask'), box = $('rpgDetail');
     if (mask) mask.classList.add('hidden');
     if (box) box.classList.add('hidden');
@@ -1158,11 +1215,11 @@
     var need = expNeed(x.level || 1), cur = x.exp || 0;
     var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
     // 五维属性点（玩家自由分配）
-    var pts = st.points, free = freePoints(x);
+    var pts = draftPoints(x), base = petPoints(x), free = draftFree(x), dirty = draftDirty(x);
     var allocRows = POINT_KEYS.map(function (k) {
-      var v = pts[k] || 0;
+      var v = pts[k] || 0, locked = v <= (base[k] || 0);
       return '<div class="rpg-alloc-row"><span class="n">' + POINT_NAME[k] + '</span>' +
-        '<button data-alloc="' + k + '" data-d="-1"' + (v <= 0 ? ' disabled' : '') + '>−</button>' +
+        '<button data-alloc="' + k + '" data-d="-1"' + (locked ? ' disabled' : '') + ' title="' + (locked ? '已生效的点不能退' : '撤回本次加点') + '">−</button>' +
         '<span class="v">' + v + '</span>' +
         '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
     }).join('');
@@ -1195,7 +1252,8 @@
       '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b></span><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
       '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
       '<div class="rpg-sec-title">面板</div>' + panelRows +
-      '<div class="rpg-sec-title">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级得5点）</span></div>' +
+      '<div class="rpg-sec-title" style="position:relative;padding-right:78px">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级5点）</span>' +
+        '<button id="rpgAllocConfirm" class="rpg-confirm' + (dirty ? ' on' : '') + '"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button></div>' +
       '<div class="rpg-alloc-grid">' + allocRows + '</div>' +
       '<div class="rpg-sec-title">🎯 技能 <span class="rpg-mini" style="font-weight:400">（点图标看详情）</span></div>' +
       '<div class="rpg-skill-bar">' + skillList + '</div>' +
@@ -1245,9 +1303,13 @@
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
     $('rpgNameBtn').onclick = function () { $('rpgNameRow').classList.remove('hidden'); };
+    var confirmBtn = $('rpgAllocConfirm');
+    if (confirmBtn) confirmBtn.onclick = function () {
+      if (commitDraft(x.uid)) renderDetail();
+    };
     box.querySelectorAll('[data-alloc]').forEach(function (b) {
       b.onclick = function () {
-        if (allocatePoint(x.uid, b.getAttribute('data-alloc'), parseInt(b.getAttribute('data-d'), 10))) renderDetail();
+        if (changeDraft(x.uid, b.getAttribute('data-alloc'), parseInt(b.getAttribute('data-d'), 10))) renderDetail();
       };
     });
     $('rpgNameSave').onclick = function () {
@@ -1441,6 +1503,25 @@
       var pet = G.pets.find(function (x) { return x.uid === uid; });
       return { ok: ok, alloc: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
                free: pet ? freePoints(pet) : null };
+    },
+    // 加点草稿探针：验证「+/- 不改正式属性，点确定才生效」
+    debugDraft: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      return { draft: JSON.parse(JSON.stringify(draftPoints(pet))), live: JSON.parse(JSON.stringify(petPoints(pet))),
+               dirty: draftDirty(pet), free: draftFree(pet), atk: petStat(pet).atk };
+    },
+    debugDraftChange: function (uid, key, delta) {
+      var ok = changeDraft(uid, key, delta);
+      var pet = G.pets.find(function (x) { return x.uid === uid; });
+      return { ok: ok, draft: pet ? JSON.parse(JSON.stringify(draftPoints(pet))) : null,
+               live: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
+               dirty: pet ? draftDirty(pet) : null, atk: pet ? petStat(pet).atk : null };
+    },
+    debugDraftCommit: function (uid) {
+      var ok = commitDraft(uid);
+      var pet = G.pets.find(function (x) { return x.uid === uid; });
+      return { ok: ok, live: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
+               free: pet ? freePoints(pet) : null, atk: pet ? petStat(pet).atk : null };
     },
     // 测试钩子：让前 n 只宠倒下（n>=5 触发全灭回城）；-1 表示全部打残但留一口气
     debugDown: function (n) {
