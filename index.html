@@ -4448,8 +4448,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     });
     return q;
   }
-  // 五维属性点：L×5 按系别比例分配
-  function petPoints(pet) {
+  // 五维属性点：按系别比例自动分配 L×5 点（仅用于新宠初始化 / 旧存档迁移，之后玩家自行分配）
+  function autoPoints(pet) {
     var L = clampLv(pet.level), trend = POINT_TREND[petElem(pet)] || POINT_TREND.leap;
     var total = L * 5, sum = trend.reduce(function (a, b) { return a + b; }, 0), assigned = 0;
     var pts = {};
@@ -4458,6 +4458,39 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       else { pts[k] = Math.round(total * trend[i] / sum); assigned += pts[k]; }
     });
     return pts;
+  }
+  // 五维属性点：优先读玩家分配结果 pet.alloc；旧存档首次访问时按当前等级自动分配并固化（数值不变）
+  function petPoints(pet) {
+    if (!pet.alloc || typeof pet.alloc !== 'object') pet.alloc = autoPoints(pet);
+    return pet.alloc;
+  }
+  // 剩余可自由分配点数 = 当前等级应得总点数 − 已分配点数
+  function freePoints(pet) {
+    var pts = petPoints(pet), used = 0;
+    POINT_KEYS.forEach(function (k) { used += (pts[k] || 0); });
+    return Math.max(0, clampLv(pet.level) * 5 - used);
+  }
+  // 玩家加点：delta=+1 分配一点，delta=-1 退回一点改投别处
+  function allocatePoint(uid, key, delta) {
+    var pet = petByUid(uid);
+    if (!pet || POINT_KEYS.indexOf(key) < 0) return false;
+    var pts = petPoints(pet);
+    if (delta > 0) {
+      if (freePoints(pet) <= 0) { toast('没有可分配的属性点了，升级后再来'); return false; }
+      pts[key] = (pts[key] || 0) + 1;
+    } else {
+      if ((pts[key] || 0) <= 0) return false;
+      pts[key]--;
+    }
+    persist();
+    // 属性变了，同步场景实体的血量上限（按原血量比例缩放）
+    var p3 = pets3d.find(function (q) { return q.uid === uid; });
+    if (p3) {
+      var ns = petStat(pet), ratio = p3.maxHp ? p3.hp / p3.maxHp : 1;
+      p3.maxHp = ns.maxHp; p3.hp = Math.max(1, Math.round(ns.maxHp * ratio));
+      if (p3.hp >= ns.maxHp) p3.down = false;
+    }
+    return true;
   }
   function petStat(pet) {
     var star = Math.max(1, Math.min(7, pet.star || 3));
@@ -4486,6 +4519,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   function expNeed(level) { return Math.round(100 * Math.pow(level, 1.5) + 100 * level); }
   function addExp(pet, amount) {
     if (pet.level >= MAX_LEVEL) return 0;
+    // 升级前先把当前等级的自动分配固化为 alloc，这样每升 1 级新增的 5 点才真正变成可自由分配的点
+    petPoints(pet);
     pet.exp = (pet.exp || 0) + amount;
     var ups = 0;
     while (pet.level < MAX_LEVEL && pet.exp >= expNeed(pet.level)) {
@@ -5077,16 +5112,28 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
       '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
       '.rpg-detail-mask.hidden{display:none}' +
-      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,380px);max-height:calc(100% - 32px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:16px;padding:18px;padding-bottom:24px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:13px/1.6 var(--font-sans,sans-serif)}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:calc(100% - 20px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:12px 14px 14px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:12px/1.4 var(--font-sans,sans-serif)}' +
       '.rpg-detail.hidden{display:none}' +
-      '.rpg-detail h3{margin:0 0 2px;font-size:18px}' +
-      '.rpg-detail .rpg-stars{font-size:15px;color:#ffb02e}' +
-      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--border,#eee);font-size:12px}' +
+      '.rpg-x{position:absolute;top:7px;right:9px;width:26px;height:26px;line-height:24px;text-align:center;border:0;border-radius:50%;background:var(--muted,#f0f0f0);color:var(--foreground,#222);font-size:18px;font-weight:700;cursor:pointer;padding:0;z-index:2}' +
+      '.rpg-detail h3{margin:0 28px 1px 0;font-size:16px}' +
+      '.rpg-detail .rpg-stars{font-size:14px;color:#ffb02e;line-height:1.2}' +
+      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--border,#eee);font-size:11px}' +
       '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:600}' +
-      '.rpg-detail-hp{margin-top:12px;font-size:12px}' +
-      '.rpg-detail-hp .rpg-hpbar{height:14px;margin:6px 0}' +
-      '.rpg-detail-btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}' +
-      '.rpg-detail-btns button{flex:1;min-width:72px;padding:9px 6px;border:0;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer}' +
+      '.rpg-detail-hp{margin-top:6px;font-size:11px}' +
+      '.rpg-detail-hp .rpg-hpbar{height:11px;margin:3px 0}' +
+      '.rpg-detail-hp .rpg-expbar{margin:3px 0}' +
+      '.rpg-sec-title{font-size:10px;font-weight:700;color:var(--muted-foreground,#888);margin:6px 0 2px;border-bottom:1px solid var(--border,#eee)}' +
+      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}' +
+      '.rpg-stat-tag{background:var(--muted,#f0f0f0);border-radius:5px;padding:2px 5px;font-size:10px;white-space:nowrap}' +
+      '.rpg-alloc-row{display:flex;align-items:center;gap:4px;font-size:11px;padding:2px 0}' +
+      '.rpg-alloc-row .n{flex:0 0 42px;color:var(--muted-foreground,#666)}' +
+      '.rpg-alloc-row .v{flex:0 0 24px;text-align:center;font-weight:700}' +
+      '.rpg-alloc-row button{flex:0 0 22px;height:22px;line-height:20px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--muted,#f5f5f5);color:var(--foreground,#222);font-size:14px;cursor:pointer;padding:0}' +
+      '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
+      '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}' +
+      '.rpg-free{color:#7e57c2;font-weight:700}' +
+      '.rpg-detail-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}' +
+      '.rpg-detail-btns button{flex:1;min-width:64px;padding:7px 4px;border:0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer}' +
       '.rpg-btn-red{background:#e53935;color:#fff}' +
       '.rpg-btn-off{background:#ffb02e;color:#5a3a00}' +
       '.rpg-btn-close{background:var(--muted,#eee);color:var(--foreground,#222)}' +
@@ -5239,42 +5286,57 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var isMax = (x.level || 1) >= MAX_LEVEL;
     var need = expNeed(x.level || 1), cur = x.exp || 0;
     var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
-    // 五维属性点
-    var pts = st.points;
-    var ptsLine = POINT_KEYS.map(function (k) {
-      return '<span class="rpg-stat-tag">' + POINT_NAME[k] + ' <b>' + pts[k] + '</b></span>';
+    // 五维属性点（玩家自由分配）
+    var pts = st.points, free = freePoints(x);
+    var allocRows = POINT_KEYS.map(function (k) {
+      var v = pts[k] || 0;
+      return '<div class="rpg-alloc-row"><span class="n">' + POINT_NAME[k] + '</span>' +
+        '<button data-alloc="' + k + '" data-d="-1"' + (v <= 0 ? ' disabled' : '') + '>−</button>' +
+        '<span class="v">' + v + '</span>' +
+        '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
     }).join('');
-    // 五项资质
+    // 五项资质（横排紧凑）
     var qLine = Object.keys(QUALITY_NAME).map(function (k) {
-      return '<div class="rpg-detail-row"><span>' + QUALITY_NAME[k] + '</span><b>' + st.quality[k] + '</b></div>';
+      return '<span class="rpg-stat-tag">' + QUALITY_NAME[k].replace('资质', '') + ' <b>' + st.quality[k] + '</b></span>';
     }).join('');
+    // 面板六项（两列网格）
+    var panelRows =
+      '<div class="rpg-alloc-grid">' +
+      '<span class="rpg-detail-row"><span>⚔伤害</span><b>' + st.atk + '</b></span>' +
+      '<span class="rpg-detail-row"><span>🛡防御</span><b>' + st.def + '</b></span>' +
+      '<span class="rpg-detail-row"><span>💫灵力</span><b>' + st.spi + '</b></span>' +
+      '<span class="rpg-detail-row"><span>💨速度</span><b>' + st.spd + '</b></span>' +
+      '<span class="rpg-detail-row"><span>🔮魔法</span><b>' + st.mp + '</b></span>' +
+      '<span class="rpg-detail-row"><span>🎯技能</span><b>' + (x.skills || []).length + '/' + st.slot + '</b></span>' +
+      '</div>';
     box.innerHTML =
+      '<button class="rpg-x" id="rpgDetailX" title="关闭">×</button>' +
       '<h3>🐾 ' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
-      '<div class="rpg-stars">' + starGlyph(x.star, 20) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + '</span></div>' +
-      '<div class="rpg-detail-row"><span>元素系别</span><b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b></div>' +
-      '<div class="rpg-detail-row"><span>出战状态</span><b>' + (inTeam ? '出战中' : '待命') + '</b></div>' +
+      '<div class="rpg-stars">' + starGlyph(x.star, 16) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战中' : '待命') + '</span></div>' +
       '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + ' / ' + hp.max + '</b></span>' +
         '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div></div>' +
       '<div class="rpg-detail-hp"><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + ' / ' + need) + '</b></span>' +
         '<div class="rpg-expbar"><i style="width:' + expPct + '%"></i></div></div>' +
-      '<div class="rpg-sec-title">资质（梦幻式）</div>' + qLine +
-      '<div class="rpg-sec-title">属性点（每级5点·自动分配）</div><div class="rpg-stat-line">' + ptsLine + '</div>' +
-      '<div class="rpg-sec-title">面板</div>' +
-      '<div class="rpg-detail-row"><span>⚔️ 伤害</span><b>' + st.atk + '</b></div>' +
-      '<div class="rpg-detail-row"><span>🛡️ 防御</span><b>' + st.def + '</b></div>' +
-      '<div class="rpg-detail-row"><span>💫 灵力(法伤)</span><b>' + st.spi + '</b></div>' +
-      '<div class="rpg-detail-row"><span>💨 速度</span><b>' + st.spd + '</b></div>' +
-      '<div class="rpg-detail-row"><span>🔮 魔法</span><b>' + st.mp + '</b></div>' +
-      '<div class="rpg-detail-row"><span>🎯 技能 ' + (x.skills || []).length + '/' + st.slot + '</span><b>' + esc(skills) + '</b></div>' +
-      '<div class="rpg-detail-row"><span>名字</span><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>' +
+      '<div class="rpg-sec-title">资质</div><div class="rpg-stat-line">' + qLine + '</div>' +
+      '<div class="rpg-sec-title">面板</div>' + panelRows +
+      '<div class="rpg-sec-title">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级得5点）</span></div>' +
+      '<div class="rpg-alloc-grid">' + allocRows + '</div>' +
       '<div class="rpg-detail-btns">' +
         '<button id="rpgDetailTeam" class="' + (inTeam ? 'rpg-btn-red' : 'rpg-btn-off') + '">' + (inTeam ? '下阵' : '上阵') + '</button>' +
         '<button id="rpgDetailBook" class="rpg-act book">打书 (-1)</button>' +
-        '<button id="rpgDetailClose" class="rpg-btn-close">关闭</button>' +
-      '</div>';
-    $('rpgDetailClose').onclick = closeDetail;
+        '<button id="rpgNameBtn" class="rpg-btn-close">改名</button>' +
+      '</div>' +
+      '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>' +
+      '<div class="rpg-mini" style="margin-top:4px">🎯 ' + esc(skills) + '</div>';
+    $('rpgDetailX').onclick = closeDetail;
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
+    $('rpgNameBtn').onclick = function () { $('rpgNameRow').classList.remove('hidden'); };
+    box.querySelectorAll('[data-alloc]').forEach(function (b) {
+      b.onclick = function () {
+        if (allocatePoint(x.uid, b.getAttribute('data-alloc'), parseInt(b.getAttribute('data-d'), 10))) renderDetail();
+      };
+    });
     $('rpgNameSave').onclick = function () {
       var v = ($('rpgNameInput').value || '').trim();
       if (!v) { toast('名字不能为空'); return; }
@@ -5442,7 +5504,19 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     debugGrantExp: function (uid, n) {
       var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
       var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
-      return { before: before, after: pet.level, ups: ups, exp: pet.exp };
+      return { before: before, after: pet.level, ups: ups, exp: pet.exp, free: freePoints(pet) };
+    },
+    debugPoints: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      var st = petStat(pet);
+      return { level: pet.level, alloc: JSON.parse(JSON.stringify(st.points)), free: freePoints(pet),
+               maxHp: st.maxHp, atk: st.atk, def: st.def, spd: st.spd };
+    },
+    debugAllocate: function (uid, key, delta) {
+      var ok = allocatePoint(uid, key, delta);
+      var pet = G.pets.find(function (x) { return x.uid === uid; });
+      return { ok: ok, alloc: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
+               free: pet ? freePoints(pet) : null };
     },
     // 测试钩子：让前 n 只宠倒下（n>=5 触发全灭回城）；-1 表示全部打残但留一口气
     debugDown: function (n) {
