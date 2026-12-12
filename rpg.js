@@ -86,20 +86,20 @@
     { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
   ];
 
-  // 虫池（占位：沿用配置里的虫种 id/name/shape/region/rarity）
+  // 虫池：emoji 与主游戏孵化揭晓用的美术完全一致，怪物/幻兽直接用这套图
   var SPECIES = [
-    { id: 'cai_shui', name: '菜粉蝶', shape: 'butterfly', region: 'shui', rarity: 1 },
-    { id: 'jin_shan', name: '金凤蝶', shape: 'butterfly', region: 'shan', rarity: 2 },
-    { id: 'ting_shui', name: '红蜻蜓', shape: 'dragonfly', region: 'shui', rarity: 1 },
-    { id: 'yudai',    name: '玉带凤蝶', shape: 'butterfly', region: 'shui', rarity: 3 },
-    { id: 'yinghuo',  name: '萤火虫', shape: 'beetle', region: 'shui', rarity: 3 },
-    { id: 'dujiao',   name: '独角仙', shape: 'beetle', region: 'shan', rarity: 2 },
-    { id: 'huhu',     name: '中华虎凤蝶', shape: 'butterfly', region: 'shan', rarity: 3 },
-    { id: 'xishuai',  name: '蟋蟀', shape: 'cricket', region: 'tian', rarity: 2 },
-    { id: 'biwei',    name: '碧伟蜓', shape: 'dragonfly', region: 'all', rarity: 2 },
-    { id: 'qixing',   name: '七星瓢虫', shape: 'bug', region: 'tian', rarity: 1 },
-    { id: 'tanglang', name: '螳螂', shape: 'mantis', region: 'tian', rarity: 2 },
-    { id: 'meifeng',  name: '美凤蝶', shape: 'butterfly', region: 'tian', rarity: 3 }
+    { id: 'cai_shui', name: '菜粉蝶', shape: 'butterfly', region: 'shui', rarity: 1, emoji: '🦋' },
+    { id: 'jin_shan', name: '金凤蝶', shape: 'butterfly', region: 'shan', rarity: 2, emoji: '🦋' },
+    { id: 'ting_shui', name: '红蜻蜓', shape: 'dragonfly', region: 'shui', rarity: 1, emoji: '🪰' },
+    { id: 'yudai',    name: '玉带凤蝶', shape: 'butterfly', region: 'shui', rarity: 3, emoji: '🦋' },
+    { id: 'yinghuo',  name: '萤火虫', shape: 'beetle', region: 'shui', rarity: 3, emoji: '✨' },
+    { id: 'dujiao',   name: '独角仙', shape: 'beetle', region: 'shan', rarity: 2, emoji: '🪲' },
+    { id: 'huhu',     name: '中华虎凤蝶', shape: 'butterfly', region: 'shan', rarity: 3, emoji: '🦋' },
+    { id: 'xishuai',  name: '蟋蟀', shape: 'cricket', region: 'tian', rarity: 2, emoji: '🦗' },
+    { id: 'biwei',    name: '碧伟蜓', shape: 'dragonfly', region: 'all', rarity: 2, emoji: '🪰' },
+    { id: 'qixing',   name: '七星瓢虫', shape: 'bug', region: 'tian', rarity: 1, emoji: '🐞' },
+    { id: 'tanglang', name: '螳螂', shape: 'mantis', region: 'tian', rarity: 2, emoji: '🦗' },
+    { id: 'meifeng',  name: '美凤蝶', shape: 'butterfly', region: 'tian', rarity: 3, emoji: '🦋' }
   ];
   function elemOf(shape) {
     if (shape === 'butterfly' || shape === 'moth') return 'wind';
@@ -206,29 +206,30 @@
   /* ============================ 3D 实体 ============================ */
   var scene = null, camera = null, api = null;
   var pets3d = [], bosses = [], drops = [], floaters = [], supplyMeshes = [];
-  function makeBugTexture(shape, color) {
-    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  function makeBugTexture(emoji, color) {
+    // 直接用孵化揭晓那套 emoji 当美术：canvas 画大 emoji，各设备系统自带彩色字体
+    var S = 128;
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
     var x = c.getContext('2d');
-    x.fillStyle = color;
-    if (shape === 'butterfly' || shape === 'moth') {
-      x.beginPath(); x.ellipse(22, 30, 12, 16, -.4, 0, 7); x.ellipse(42, 30, 12, 16, .4, 0, 7); x.fill();
-      x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.ellipse(22, 30, 5, 8, -.4, 0, 7); x.ellipse(42, 30, 5, 8, .4, 0, 7); x.fill();
-    } else if (shape === 'dragonfly' || shape === 'mayfly') {
-      x.strokeStyle = color; x.lineWidth = 3;
-      [[10, 20], [10, 44], [54, 20], [54, 44]].forEach(function (p) { x.beginPath(); x.moveTo(32, 32); x.lineTo(p[0], p[1]); x.stroke(); });
-      x.beginPath(); x.ellipse(32, 34, 5, 18, 0, 0, 7); x.fill();
-    } else {
-      x.beginPath(); x.ellipse(32, 34, 18, 14, 0, 0, 7); x.fill();
-      x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(30, 20, 4, 28);
+    x.clearRect(0, 0, S, S);
+    // 星级光晕底色（低透明），让虫在场景里更醒目
+    if (color) {
+      var grd = x.createRadialGradient(S/2, S/2, 8, S/2, S/2, S/2);
+      grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalAlpha = .26; x.fillStyle = grd;
+      x.beginPath(); x.arc(S/2, S/2, S/2, 0, 6.2832); x.fill(); x.globalAlpha = 1;
     }
+    x.font = '96px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(emoji || '🦋', S/2, S/2 + 6);
     var t = new THREE.CanvasTexture(c);
     if (t.colorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
-  function makeBugMesh(shape, color, h, star) {
+  function makeBugMesh(sp, color, h, star) {
     var g = new THREE.Group();
     var m = new THREE.Mesh(new THREE.PlaneGeometry(h, h),
-      new THREE.MeshLambertMaterial({ map: makeBugTexture(shape, color), transparent: true, alphaTest: .25, side: THREE.DoubleSide }));
+      new THREE.MeshBasicMaterial({ map: makeBugTexture(sp.emoji, color), transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: false }));
     m.position.y = h / 2; m.frustumCulled = false;
     g.add(m);
     if (star) {
@@ -237,7 +238,14 @@
       ring.rotation.x = -Math.PI / 2; ring.position.y = 1; g.add(ring);
     }
     scene.add(g);
-    return { group: g, body: m };
+    return { group: g, body: m, size: h };
+  }
+  // 让竖直虫面片始终正对相机（billboard）：否则俯视 3D 相机下平面转到侧面会变成一条线看不见
+  function faceCamera(mesh) {
+    if (!camera || !mesh) return;
+    var cp = camera.position;
+    var gp = mesh.parent ? mesh.parent.position : mesh.position;
+    mesh.rotation.y = Math.atan2(cp.x - gp.x, cp.z - gp.z);
   }
   function makeSupplyMesh(s) {
     var g = new THREE.Group();
@@ -262,7 +270,7 @@
       var st = petStat(pet);
       if (!pets3d[i] || pets3d[i].uid !== pet.uid) {
         if (pets3d[i]) { scene.remove(pets3d[i].vis.group); if (pets3d[i].bar) pets3d[i].bar.el.remove(); }
-        pets3d[i] = { uid: pet.uid, slot: i, vis: makeBugMesh(sp.shape, ELEM_COLOR[elemOf(sp.shape)], 15, pet.star),
+        pets3d[i] = { uid: pet.uid, slot: i, vis: makeBugMesh(sp, ELEM_COLOR[elemOf(sp.shape)], 18, pet.star),
                       hp: st.maxHp, maxHp: st.maxHp, atkCd: Math.random(), down: false, target: null, state: 'follow',
                       tx: 0, tz: 0, phase: Math.random() * 6.28 };
         var pp = api.getPlayer();
@@ -301,7 +309,8 @@
     }
     if (!pt) pt = { x: pp.x + 14 * T, z: pp.z };
     var hp = 55 + star * 30;
-    var vis = makeBugMesh(sp.shape, STAR_COLORS[star - 1], 20 + star * 2, star);
+    // 怪物本身就是昆虫（孵化美术），加大尺寸让它一眼看得见
+    var vis = makeBugMesh(sp, STAR_COLORS[star - 1], 30 + star * 3, star);
     bosses.push({
       sp: sp, star: star, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
       atk: 5 + star * 3, home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
@@ -321,7 +330,7 @@
     b.dead = true; b.respawn = 18; b.vis.group.visible = false;
     G.bossKills++; persist();
     popFloater(b.x, b.z, '击败！', '#ffd54f');
-    var vis = makeBugMesh(b.sp.shape, STAR_COLORS[b.star - 1], 14, b.star);
+    var vis = makeBugMesh(b.sp, STAR_COLORS[b.star - 1], 22, b.star);
     vis.group.position.set(b.x + 6, 0, b.z + 6);
     drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
     toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 幻兽出现了！靠近点捕捉');
@@ -350,7 +359,7 @@
       if (pet.down) {
         pet.vis.body.visible = true;
         pet.vis.body.material.opacity = .28;
-        pet.vis.body.rotation.y += dt * .3;
+        faceCamera(pet.vis.body);
         return;
       }
       pet.vis.body.visible = true;
@@ -404,8 +413,8 @@
                  z: g.z + (hz - g.z) * Math.min(1, dt * FOLLOW_K) };
       }
       if (dest) { g.x = dest.x; g.z = dest.z; }
-      pet.vis.body.rotation.y += dt * 2.2;
-      pet.vis.body.position.y = 15 / 2 + Math.sin(ts / 260 + pet.phase) * 1.2;
+      faceCamera(pet.vis.body);
+      pet.vis.body.position.y = pet.vis.size / 2 + Math.sin(ts / 260 + pet.phase) * 1.2;
     });
 
     // BOSS：城市停战归位 / 野外索敌 / 攻击最近宠
@@ -442,8 +451,8 @@
         }
       }
       b.vis.group.position.x = b.x; b.vis.group.position.z = b.z;
-      b.vis.body.position.y = (20 + b.star * 2) / 2 + Math.sin(ts / 300 + b.phase) * 1.5;
-      b.vis.body.rotation.y += dt;
+      b.vis.body.position.y = b.vis.size / 2 + Math.sin(ts / 300 + b.phase) * 1.5;
+      faceCamera(b.vis.body);
     });
 
     // 补给点：靠近 → 全队复活
@@ -466,8 +475,8 @@
     // 掉落幻兽
     drops.forEach(function (d) {
       d.t += dt;
-      d.vis.body.rotation.y += dt * 1.5;
-      d.vis.body.position.y = 9 + Math.sin(d.t * 3) * 2;
+      faceCamera(d.vis.body);
+      d.vis.body.position.y = d.vis.size / 2 + Math.sin(d.t * 3) * 2;
       var dx = px - d.x, dz = pz - d.z;
       d.near = (dx * dx + dz * dz) < (5 * T) * (5 * T);
     });
