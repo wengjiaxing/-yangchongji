@@ -259,6 +259,12 @@
   var POINT_KEYS = ['body', 'magic', 'strength', 'stamina', 'agile'];
   var POINT_NAME = { body: '体质', magic: '魔力', strength: '力量', stamina: '耐力', agile: '敏捷' };
   var QUALITY_NAME = { hp: '体力资质', mp: '法力资质', atk: '攻击资质', def: '防御资质', spd: '速度资质' };
+  // 资质满值：该项在所有系别里的最高倾向 × 7星档位 × 个体上限，用来画"差多少满"的进度条
+  function qualityCap(k) {
+    var maxTrend = 0;
+    Object.keys(QUALITY_TREND).forEach(function (e) { maxTrend = Math.max(maxTrend, QUALITY_TREND[e][k]); });
+    return Math.round(QUALITY_BASE[k] * maxTrend * (0.60 + 7 * 0.08) * 1.04);
+  }
   function clampLv(n) { return Math.max(1, Math.min(MAX_LEVEL, Math.round(n || 1))); }
   function petElem(pet) {
     var sp = SPECIES.find(function (s) { return s.id === (pet && pet.sid); }) || SPECIES[0];
@@ -942,23 +948,30 @@
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
       '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
       '.rpg-detail-mask.hidden{display:none}' +
-      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:calc(100% - 20px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:12px 14px 14px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:12px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:calc(100% - 8px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:12px 14px 12px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:12px/1.4 var(--font-sans,sans-serif)}' +
       '.rpg-detail.hidden{display:none}' +
       '.rpg-x{position:absolute;top:7px;right:9px;width:26px;height:26px;line-height:24px;text-align:center;border:0;border-radius:50%;background:var(--muted,#f0f0f0);color:var(--foreground,#222);font-size:18px;font-weight:700;cursor:pointer;padding:0;z-index:2}' +
-      '.rpg-detail h3{margin:0 28px 1px 0;font-size:16px}' +
-      '.rpg-detail .rpg-stars{font-size:14px;color:#ffb02e;line-height:1.2}' +
-      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--border,#eee);font-size:11px}' +
+      '.rpg-dhead{display:flex;align-items:center;gap:9px;margin:0 26px 3px 0}' +
+      '.rpg-portrait{flex:0 0 46px;width:46px;height:46px;border-radius:10px;border:1px solid var(--border,#ddd);background:var(--muted,#f4f4f4);display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1}' +
+      '.rpg-dhead h3{margin:0;font-size:15px}' +
+      '.rpg-detail .rpg-stars{font-size:13px;color:#ffb02e;line-height:1.2}' +
+      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:1px 0;border-bottom:1px dashed var(--border,#eee);font-size:11px}' +
       '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:600}' +
-      '.rpg-detail-hp{margin-top:6px;font-size:11px}' +
-      '.rpg-detail-hp .rpg-hpbar{height:11px;margin:3px 0}' +
-      '.rpg-detail-hp .rpg-expbar{margin:3px 0}' +
-      '.rpg-sec-title{font-size:10px;font-weight:700;color:var(--muted-foreground,#888);margin:6px 0 2px;border-bottom:1px solid var(--border,#eee)}' +
+      '.rpg-detail-hp{margin-top:3px;font-size:10px}' +
+      '.rpg-detail-hp .rpg-hpbar{height:6px;margin:2px 0}' +
+      '.rpg-detail-hp .rpg-expbar{height:4px;margin:1px 0 2px}' +
+      '.rpg-sec-title{font-size:10px;font-weight:700;color:var(--muted-foreground,#888);margin:4px 0 1px;border-bottom:1px solid var(--border,#eee)}' +
       '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}' +
-      '.rpg-stat-tag{background:var(--muted,#f0f0f0);border-radius:5px;padding:2px 5px;font-size:10px;white-space:nowrap}' +
-      '.rpg-alloc-row{display:flex;align-items:center;gap:4px;font-size:11px;padding:2px 0}' +
+      '.rpg-qgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:2px 0}' +
+      '.rpg-qitem{font-size:10px;line-height:1.3}' +
+      '.rpg-qitem .qt{display:flex;justify-content:space-between}' +
+      '.rpg-qitem .qt b{color:var(--foreground,#222)}' +
+      '.rpg-qbar{height:4px;background:rgba(0,0,0,.10);border-radius:4px;overflow:hidden;margin-top:0}' +
+      '.rpg-qbar>i{display:block;height:100%;border-radius:4px}' +
+      '.rpg-alloc-row{display:flex;align-items:center;gap:4px;font-size:11px;padding:1px 0}' +
       '.rpg-alloc-row .n{flex:0 0 42px;color:var(--muted-foreground,#666)}' +
       '.rpg-alloc-row .v{flex:0 0 24px;text-align:center;font-weight:700}' +
-      '.rpg-alloc-row button{flex:0 0 22px;height:22px;line-height:20px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--muted,#f5f5f5);color:var(--foreground,#222);font-size:14px;cursor:pointer;padding:0}' +
+      '.rpg-alloc-row button{flex:0 0 20px;height:20px;line-height:18px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--muted,#f5f5f5);color:var(--foreground,#222);font-size:13px;cursor:pointer;padding:0}' +
       '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
       '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}' +
       '.rpg-free{color:#7e57c2;font-weight:700}' +
@@ -1125,9 +1138,14 @@
         '<span class="v">' + v + '</span>' +
         '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
     }).join('');
-    // 五项资质（横排紧凑）
+    // 五项资质：每项带进度条展示距离满值还差多少
+    function qColor(p) { return p >= 99 ? '#ffb02e' : p >= 80 ? '#43a047' : p >= 60 ? '#8bc34a' : p >= 40 ? '#ffc107' : '#ef5350'; }
     var qLine = Object.keys(QUALITY_NAME).map(function (k) {
-      return '<span class="rpg-stat-tag">' + QUALITY_NAME[k].replace('资质', '') + ' <b>' + st.quality[k] + '</b></span>';
+      var val = st.quality[k], cap = qualityCap(k);
+      var p = Math.max(2, Math.min(100, Math.round(val / cap * 100)));
+      return '<div class="rpg-qitem"><div class="qt"><span>' + QUALITY_NAME[k].replace('资质', '') +
+        '</span><span><b>' + val + '</b><span class="rpg-mini">/' + cap + '</span></span></div>' +
+        '<div class="rpg-qbar"><i style="width:' + p + '%;background:' + qColor(p) + '"></i></div></div>';
     }).join('');
     // 面板六项（两列网格）
     var panelRows =
@@ -1141,13 +1159,15 @@
       '</div>';
     box.innerHTML =
       '<button class="rpg-x" id="rpgDetailX" title="关闭">×</button>' +
-      '<h3>🐾 ' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
-      '<div class="rpg-stars">' + starGlyph(x.star, 16) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战中' : '待命') + '</span></div>' +
-      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + ' / ' + hp.max + '</b></span>' +
-        '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div></div>' +
-      '<div class="rpg-detail-hp"><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + ' / ' + need) + '</b></span>' +
+      '<div class="rpg-dhead">' +
+        '<div class="rpg-portrait" style="background:' + ELEM_COLOR[elem] + '22">' + (sp.emoji || '🦋') + '</div>' +
+        '<div><h3>' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
+        '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
+      '</div>' +
+      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b> &nbsp; ✨ 经验 <b>' + (isMax ? '满级' : cur + '/' + need) + '</b></span>' +
+        '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
         '<div class="rpg-expbar"><i style="width:' + expPct + '%"></i></div></div>' +
-      '<div class="rpg-sec-title">资质</div><div class="rpg-stat-line">' + qLine + '</div>' +
+      '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
       '<div class="rpg-sec-title">面板</div>' + panelRows +
       '<div class="rpg-sec-title">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级得5点）</span></div>' +
       '<div class="rpg-alloc-grid">' + allocRows + '</div>' +
