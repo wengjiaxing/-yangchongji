@@ -4329,17 +4329,18 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   var BEATS = { water: 'shell', shell: 'leap', leap: 'wind', wind: 'water' };
   var HOME_BONUS = { shui: 'water', shan: 'shell', tian: 'leap' };
 
+  // 技能：type 物理(吃伤害)/法术(吃灵力)；elem 决定系别加成，技能书随机获得
   var SKILLS = [
-    { id: 'pounce',  name: '扑击',   power: 12, elem: null },
-    { id: 'bite',    name: '啃咬',   power: 16, elem: null },
-    { id: 'wing',    name: '翅风',   power: 14, elem: 'wind' },
-    { id: 'surf',    name: '浪涌',   power: 15, elem: 'water' },
-    { id: 'shell',   name: '岩甲撞', power: 15, elem: 'shell' },
-    { id: 'chirp',   name: '鸣震',   power: 14, elem: 'leap' },
-    { id: 'glow',    name: '闪光',   power: 18, elem: null },
-    { id: 'sting',   name: '毒刺',   power: 17, elem: null },
-    { id: 'rush',    name: '疾冲',   power: 20, elem: null },
-    { id: 'guard',   name: '硬壳',   power: 8,  elem: null }
+    { id: 'pounce', name: '扑击',   power: 12, elem: null,   type: '物理', desc: '基础扑击，无属性加成，稳定输出。' },
+    { id: 'bite',   name: '啃咬',   power: 16, elem: null,  type: '物理', desc: '用力咬击，威力比扑击更高，无属性加成。' },
+    { id: 'wing',   name: '翅风',   power: 14, elem: 'wind',  type: '法术', desc: '扇起风刃，风系法术，靠灵力打出伤害，在野外风系场地加成。' },
+    { id: 'surf',   name: '浪涌',   power: 15, elem: 'water', type: '法术', desc: '涌出水浪，水系法术，靠灵力打出伤害，在水乡作战加成。' },
+    { id: 'shell',  name: '岩甲撞', power: 15, elem: 'shell', type: '法术', desc: '以硬壳冲撞，甲壳系法术，山林地区加成。' },
+    { id: 'chirp',   name: '鸣震',   power: 14, elem: 'leap',  type: '法术', desc: '高频鸣叫震击，跳跃系法术，在田间地头加成。' },
+    { id: 'glow',    name: '闪光',   power: 18, elem: null, type: '法术', desc: '强光爆闪，无属性法术，威力较高，靠灵力输出。' },
+    { id: 'sting',   name: '毒刺',   power: 17, elem: null,  type: '物理', desc: '毒针突刺，无属性物理攻击，威力较高。' },
+    { id: 'rush',    name: '疾冲',   power: 20, elem: null,  type: '物理', desc: '全速冲刺，无属性物理攻击，威力最高。' },
+    { id: 'guard',   name: '硬壳',   power: 8,  elem: null,  type: '物理', desc: '缩入硬壳反击，威力低但稳，无属性加成。' }
   ];
   var skillById = function (id) { return SKILLS.find(function (s) { return s.id === id; }) || SKILLS[0]; };
 
@@ -4698,6 +4699,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
     toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 幻兽出现了！靠近点捕捉');
     renderPanel();
+    // 经验/等级变了：属性面板若开着，同步刷新，避免显示停在旧值让人误以为"经验满了不升级"
+    if (detailUid != null) renderDetail();
   }
   function reviveAll(reason) {
     pets3d.forEach(function (p) {
@@ -5118,16 +5121,16 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
       '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
       '.rpg-detail-mask.hidden{display:none}' +
-      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:calc(100% - 8px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:12px 14px 12px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:12px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:calc(100% - 8px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:9px 14px 8px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:12px/1.4 var(--font-sans,sans-serif)}' +
       '.rpg-detail.hidden{display:none}' +
       '.rpg-x{position:absolute;top:7px;right:9px;width:26px;height:26px;line-height:24px;text-align:center;border:0;border-radius:50%;background:var(--muted,#f0f0f0);color:var(--foreground,#222);font-size:18px;font-weight:700;cursor:pointer;padding:0;z-index:2}' +
       '.rpg-dhead{display:flex;align-items:center;gap:9px;margin:0 26px 3px 0}' +
-      '.rpg-portrait{flex:0 0 46px;width:46px;height:46px;border-radius:10px;border:1px solid var(--border,#ddd);background:var(--muted,#f4f4f4);display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1}' +
+      '.rpg-portrait{flex:0 0 40px;width:40px;height:40px;border-radius:9px;border:1px solid var(--border,#ddd);background:var(--muted,#f4f4f4);display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1}' +
       '.rpg-dhead h3{margin:0;font-size:15px}' +
       '.rpg-detail .rpg-stars{font-size:13px;color:#ffb02e;line-height:1.2}' +
       '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:1px 0;border-bottom:1px dashed var(--border,#eee);font-size:11px}' +
       '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:600}' +
-      '.rpg-detail-hp{margin-top:3px;font-size:10px}' +
+      '.rpg-detail-hp{margin-top:2px;font-size:10px;line-height:1.3}' +
       '.rpg-detail-hp .rpg-hpbar{height:6px;margin:2px 0}' +
       '.rpg-detail-hp .rpg-expbar{height:4px;margin:1px 0 2px}' +
       '.rpg-sec-title{font-size:10px;font-weight:700;color:var(--muted-foreground,#888);margin:4px 0 1px;border-bottom:1px solid var(--border,#eee)}' +
@@ -5145,7 +5148,13 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
       '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}' +
       '.rpg-free{color:#7e57c2;font-weight:700}' +
-      '.rpg-detail-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}' +
+      '.rpg-skill-list{margin:1px 0;display:flex;flex-direction:column;gap:2px;max-height:50px;overflow:auto;-webkit-overflow-scrolling:touch}' +
+      '.rpg-skill-item{background:var(--muted,#f5f5f5);border-radius:6px;padding:2px 6px}' +
+      '.rpg-skill-h{display:flex;align-items:center;gap:5px;font-size:11px;line-height:1.3;flex-wrap:wrap}' +
+      '.rpg-skill-h b{color:var(--foreground,#222)}' +
+      '.rpg-skill-tag{font-size:10px;background:var(--card,#fff);border:1px solid var(--border,#e0e0e0);border-radius:4px;padding:0 4px;line-height:1.3}' +
+      '.rpg-skill-desc{font-size:10px;color:var(--muted-foreground,#777);line-height:1.3;margin-top:0}' +
+      '.rpg-detail-btns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}' +
       '.rpg-detail-btns button{flex:1;min-width:64px;padding:7px 4px;border:0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer}' +
       '.rpg-btn-red{background:#e53935;color:#fff}' +
       '.rpg-btn-off{background:#ffb02e;color:#5a3a00}' +
@@ -5246,9 +5255,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         '<div><b class="rpg-name" data-detail="' + x.uid + '">' + esc(x.name) + '</b> ' +
         '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + starGlyph(x.star, 16) + '</span> ' +
         '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
-        '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
         '<div class="rpg-mini">❤ ' + hp.hp + '/' + hp.max + '　⚔ ' + st.atk + '　🛡 ' + st.def + '</div>' +
-        '<div class="rpg-expbar"><i style="width:' + expPct + '%"></i></div>' +
         '<div class="rpg-mini">' + (isMax ? '等级已满 ' + MAX_LEVEL : 'EXP ' + cur + '/' + need) + ' · 成长 ' + st.growth.toFixed(2) + '</div>' +
         '<div>' + skills + '</div>' +
         '<button class="rpg-act ' + (inTeam ? 'red' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '下阵' : '上阵') + '</button> ' +
@@ -5291,10 +5298,17 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var st = petStat(x);
     var hp = petHp(x);
     var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
-    var skills = (x.skills || []).map(function (id) {
+    // 技能详情：名称 + 物理/法术 + 属性系 + 威力 + 描述
+    var skillList = (x.skills || []).map(function (id) {
       var sk = skillById(id);
-      return sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '');
-    }).join(' / ') || '（暂无技能）';
+      var typeColor = sk.type === '法术' ? '#7e57c2' : '#e65100';
+      var elemTag = sk.elem ? '<span style="color:' + ELEM_COLOR[sk.elem] + '">' + ELEM_NAME[sk.elem] + '</span>' : '无';
+      return '<div class="rpg-skill-item"><div class="rpg-skill-h"><b>' + esc(sk.name) + '</b>' +
+        '<span class="rpg-skill-tag" style="color:' + typeColor + '">' + (sk.type || (sk.elem ? '法术' : '物理')) + '</span>' +
+        '<span class="rpg-skill-tag">' + elemTag + '</span>' +
+        '<span class="rpg-skill-tag">威力 ' + sk.power + '</span></div>' +
+        '<div class="rpg-skill-desc">' + esc(sk.desc || '') + '</div></div>';
+    }).join('') || '<div class="rpg-mini">（暂无技能，打书可获得）</div>';
     var inTeam = !!x.active;
     var isMax = (x.level || 1) >= MAX_LEVEL;
     var need = expNeed(x.level || 1), cur = x.exp || 0;
@@ -5334,9 +5348,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         '<div><h3>' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
         '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
       '</div>' +
-      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b> &nbsp; ✨ 经验 <b>' + (isMax ? '满级' : cur + '/' + need) + '</b></span>' +
-        '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="rpg-expbar"><i style="width:' + expPct + '%"></i></div></div>' +
+      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b> &nbsp; ✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
       '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
       '<div class="rpg-sec-title">面板</div>' + panelRows +
       '<div class="rpg-sec-title">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级得5点）</span></div>' +
@@ -5347,7 +5359,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         '<button id="rpgNameBtn" class="rpg-btn-close">改名</button>' +
       '</div>' +
       '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>' +
-      '<div class="rpg-mini" style="margin-top:4px">🎯 ' + esc(skills) + '</div>';
+      '<div class="rpg-sec-title">🎯 技能</div><div class="rpg-skill-list">' + skillList + '</div>';
     $('rpgDetailX').onclick = closeDetail;
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
@@ -5524,6 +5536,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     debugGrantExp: function (uid, n) {
       var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
       var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
+      if (detailUid != null) renderDetail();
       return { before: before, after: pet.level, ups: ups, exp: pet.exp, free: freePoints(pet) };
     },
     debugPoints: function (uid) {
