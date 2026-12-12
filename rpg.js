@@ -131,6 +131,13 @@
     { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给幻兽打书，随机学一个新技能' },
     { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
   ];
+  // 背包物品总表：商店三件 + 战斗掉落两件（梦幻式一格一物）
+  var BAG_ITEMS = SHOP.map(function (it) {
+    return { id: it.id, name: it.name, icon: it.icon, desc: it.desc };
+  }).concat([
+    { id: 'herb', name: '草药', icon: '🌿', desc: '使用后恢复出战幻兽 40% 气血' },
+    { id: 'dew',  name: '甘露', icon: '💧', desc: '使用后恢复出战幻兽 50% 魔法' }
+  ]);
 
   // 虫池：emoji 与主游戏孵化揭晓用的美术完全一致，怪物/幻兽直接用这套图
   var SPECIES = [
@@ -161,16 +168,23 @@
 
   // 技能：type 物理(吃伤害)/法术(吃灵力)；elem 决定系别加成，技能书随机获得
   var SKILLS = [
-    { id: 'pounce', name: '扑击',   icon: '🐾', power: 12, elem: null,   type: '物理', desc: '基础扑击，无属性加成，稳定输出。' },
-    { id: 'bite',   name: '啃咬',   icon: '🦷', power: 16, elem: null,  type: '物理', desc: '用力咬击，威力比扑击更高，无属性加成。' },
-    { id: 'wing',   name: '翅风',   icon: '🌪️', power: 14, elem: 'wind',  type: '法术', desc: '扇起风刃，风系法术，靠灵力打出伤害，在野外风系场地加成。' },
-    { id: 'surf',   name: '浪涌',   icon: '🌊', power: 15, elem: 'water', type: '法术', desc: '涌出水浪，水系法术，靠灵力打出伤害，在水乡作战加成。' },
-    { id: 'shell',  name: '岩甲撞', icon: '🪨', power: 15, elem: 'shell', type: '法术', desc: '以硬壳冲撞，甲壳系法术，山林地区加成。' },
-    { id: 'chirp',   name: '鸣震',   icon: '🔊', power: 14, elem: 'leap',  type: '法术', desc: '高频鸣叫震击，跳跃系法术，在田间地头加成。' },
-    { id: 'glow',    name: '闪光',   icon: '✨', power: 18, elem: null, type: '法术', desc: '强光爆闪，无属性法术，威力较高，靠灵力输出。' },
-    { id: 'sting',   name: '毒刺',   icon: '🦂', power: 17, elem: null,  type: '物理', desc: '毒针突刺，无属性物理攻击，威力较高。' },
-    { id: 'rush',    name: '疾冲',   icon: '💨', power: 20, elem: null,  type: '物理', desc: '全速冲刺，无属性物理攻击，威力最高。' },
-    { id: 'guard',   name: '硬壳',   icon: '🛡️', power: 8,  elem: null,  type: '物理', desc: '缩入硬壳反击，威力低但稳，无属性加成。' }
+    { id: 'pounce', name: '扑击',   icon: '🐾', power: 12, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 0, cost: 0, desc: '基础扑击，无消耗无冷却，稳定输出。' },
+    { id: 'bite',   name: '啃咬',   icon: '🦷', power: 16, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 2, cost: 2, desc: '用力咬击，消耗少量魔法。' },
+    { id: 'wing',   name: '翅风',   icon: '🌪️', power: 14, elem: 'wind',  type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '风刃法术，靠灵力输出，野外风系加成。' },
+    { id: 'surf',   name: '浪涌',   icon: '🌊', power: 15, elem: 'water', type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '水浪法术，水乡作战加成。' },
+    { id: 'shell',  name: '岩甲撞', icon: '🪨', power: 15, elem: 'shell', type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '硬壳冲撞，山林地区加成。' },
+    { id: 'chirp',  name: '鸣震',   icon: '🔊', power: 14, elem: 'leap',  type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '高频鸣叫，田间地头加成。' },
+    { id: 'glow',   name: '闪光',   icon: '✨', power: 18, elem: null,   type: '法术', grade: '普通', kind: '主动', cd: 4, cost: 6, desc: '强光爆闪，威力较高。' },
+    { id: 'sting',  name: '毒刺',   icon: '🦂', power: 17, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 3, cost: 5, desc: '毒针突刺，威力较高。' },
+    { id: 'rush',   name: '疾冲',   icon: '💨', power: 20, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 4, cost: 7, desc: '全速冲刺，普通技能里威力最高。' },
+    { id: 'guard',  name: '硬壳',   icon: '🛡️', power: 8,  elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 2, cost: 2, desc: '缩壳反击，威力低但稳。' },
+    { id: 'thunder', name: '雷击',  icon: '⚡', power: 28, elem: 'wind',  type: '法术', grade: '高级', kind: '主动', cd: 6, cost: 12, desc: '天雷轰击，高级法术，威力远超普通技能。' },
+    { id: 'crush',  name: '碾压',  icon: '💥', power: 32, elem: null,   type: '物理', grade: '高级', kind: '主动', cd: 7, cost: 14, desc: '巨力碾压，高级物理技能，无视属性加成。' },
+    { id: 'strong', name: '高级强力', icon: '💪', power: 0, elem: null, type: '被动', grade: '高级', kind: '被动', cd: 0, cost: 0, desc: '永久提升物理伤害 15%，无冷却。' },
+    { id: 'agility', name: '高级敏捷', icon: '🌀', power: 0, elem: null, type: '被动', grade: '高级', kind: '被动', cd: 0, cost: 0, desc: '永久提升速度 20%，无冷却。' },
+    { id: 'armor',  name: '高级防御', icon: '🛡️', power: 0, elem: null, type: '被动', grade: '高级', kind: '被动', cd: 0, cost: 0, desc: '永久提升防御 15%，无冷却。' },
+    { id: 'vigor',  name: '健壮',   icon: '❤️', power: 0, elem: null, type: '被动', grade: '普通', kind: '被动', cd: 0, cost: 0, desc: '永久提升气血上限 10%，无冷却。' },
+    { id: 'focus',  name: '凝神',   icon: '🔮', power: 0, elem: null, type: '被动', grade: '普通', kind: '被动', cd: 0, cost: 0, desc: '永久提升灵力 10%，无冷却。' }
   ];
   var skillById = function (id) { return SKILLS.find(function (s) { return s.id === id; }) || SKILLS[0]; };
 
@@ -203,6 +217,7 @@
         if (typeof p.active !== 'boolean') p.active = i < TEAM_SIZE;
         p.level = clampLv(p.level || 1);
         if (typeof p.exp !== 'number' || p.exp < 0) p.exp = 0;
+        if (typeof p.mp !== 'number') p.mp = -1;   // -1=旧档未初始化，start 后按资质回满
         if (!p.qualitySeed) p.qualitySeed = Math.random();   // 同星级个体资质微差异的种子
       });
       raw.items = Object.assign({}, d.items, raw.items || {});
@@ -222,6 +237,7 @@
     var changed = false;
     G.pets.forEach(function (pet) {
       var guard = 0;
+      if (typeof pet.mp !== 'number' || pet.mp < 0) { pet.mp = petStat(pet).mp; changed = true; }  // 新档/旧档魔法值初始化
       // 升级前先固化旧分配，这样补结算升出来的等级才会发 5 点/级的自由点
       if ((pet.exp || 0) >= expNeed(pet.level)) petPoints(pet);
       while (pet.level < MAX_LEVEL && (pet.exp || 0) >= expNeed(pet.level) && guard++ < 500) {
@@ -408,6 +424,13 @@
     var spd   = Math.round(q.spd * .01 + pts.agile * q.spd / 1000);
     var spi   = Math.round(q.mp * .02 + L * (q.mp + 1662) * (1 + g) / 7500 +
                  pts.body * .3 + pts.stamina * .2 + pts.strength * .4 + pts.magic * .7);
+    // 被动技能常驻加成（无 CD，学会即永久生效）
+    var sk = pet.skills || [];
+    if (sk.indexOf('strong') >= 0)  atk    = Math.round(atk * 1.15);
+    if (sk.indexOf('agility') >= 0) spd    = Math.round(spd * 1.2);
+    if (sk.indexOf('armor') >= 0)   def    = Math.round(def * 1.15);
+    if (sk.indexOf('vigor') >= 0)   maxHp  = Math.round(maxHp * 1.1);
+    if (sk.indexOf('focus') >= 0)   spi    = Math.round(spi * 1.1);
     return { maxHp: maxHp, mp: mp, atk: atk, def: def, spd: spd, spi: spi,
              growth: g, quality: q, points: pts, slot: star, level: L };
   }
@@ -432,6 +455,7 @@
       pet.exp -= expNeed(pet.level); pet.level++; ups++;
     }
     if (pet.level >= MAX_LEVEL) pet.exp = 0;
+    if (ups > 0) pet.mp = petStat(pet).mp;   // 升级回满魔法
     return ups;
   }
   function inCity(x, z) {
@@ -588,14 +612,24 @@
         if (p3) { var ns = petStat(pet); p3.maxHp = ns.maxHp; p3.hp = ns.maxHp; p3.down = false; }
       }
     });
+    // 掉落：金币进钱包、道具进背包（全局共享，不绑定任何幻兽）
+    var coinGain = Math.round(6 + (b.level || 1) * 2 + b.star * 4);
+    var wallet = window.__wallet;
+    if (wallet && typeof wallet.add === 'function') wallet.add(coinGain);
+    var roll = Math.random(), dropTxt = '';
+    if (roll < 0.18) { G.items.book = (G.items.book || 0) + 1; dropTxt = ' 📖技能书'; }
+    else if (roll < 0.42) { G.items.net = (G.items.net || 0) + 2; dropTxt = ' 🕸捕捉网×2'; }
+    else if (roll < 0.62) { G.items.herb = (G.items.herb || 0) + 1; dropTxt = ' 🌿草药'; }
+    else if (roll < 0.72) { G.items.dew = (G.items.dew || 0) + 1; dropTxt = ' 💧甘露'; }
+    else if (roll < 0.76) { G.items[PERFECT_ITEM] = (G.items[PERFECT_ITEM] || 0) + 1; dropTxt = ' ✨必捕符'; }
     persist();
     popFloater(b.x, b.z, '+' + gain + ' EXP', '#ffd54f');
     if (ups.length) toast('⬆️ ' + ups.join('、'));
     var vis = makeBugMesh(b.sp, STAR_COLORS[b.star - 1], 22, b.star);
     vis.group.position.set(b.x + 6, 0, b.z + 6);
     drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
-    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 幻兽出现了！靠近点捕捉');
-    renderPanel();
+    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 出现！掉落 🪙' + coinGain + dropTxt + '，靠近点捕捉');
+    renderPanel(); renderBag(); renderShop();
     // 经验/等级变了：属性面板若开着，同步刷新，避免显示停在旧值让人误以为"经验满了不升级"
     if (detailUid != null) renderDetail();
   }
@@ -604,6 +638,7 @@
       p.hp = p.maxHp; p.down = false; p.target = null; p.state = 'follow';
       p.vis.body.visible = true; p.vis.body.material.opacity = 1;
     });
+    G.pets.forEach(function (pet) { pet.mp = petStat(pet).mp; });  // 补给点回满魔法
     if (reason) toast(reason);
   }
   var last = 0, defeatCd = 0;
@@ -657,9 +692,21 @@
         } else if (pet.atkCd <= 0) {
           pet.atkCd = 1.05;
           var cfgPet = petByUid(pet.uid) || teamPets()[i];
-          var skill = skillById(cfgPet.skills && cfgPet.skills[0] || 'pounce');
-          var elemSkills = (cfgPet.skills || []).map(skillById).filter(function (s) { return s.elem; });
-          if (elemSkills.length) skill = elemSkills[Math.floor(Math.random() * elemSkills.length)];
+          var nowMs = performance.now();
+          if (!pet.cdMap) pet.cdMap = {};
+          var skill = skillById('pounce');   // 普攻兜底：零消耗零冷却，魔法不够也能打
+          if (cfgPet.mode !== 'normal') {
+            var usable = (cfgPet.skills || []).map(skillById).filter(function (s) {
+              return s.kind !== '被动' && (pet.cdMap[s.id] || 0) <= nowMs && (cfgPet.mp || 0) >= (s.cost || 0);
+            });
+            if (usable.length) {
+              var elemSkills = usable.filter(function (s) { return s.elem; });
+              var pool = elemSkills.length ? elemSkills : usable;
+              skill = pool[Math.floor(Math.random() * pool.length)];
+              if (skill.cost) cfgPet.mp = Math.max(0, (cfgPet.mp || 0) - skill.cost);
+              if (skill.cd) pet.cdMap[skill.id] = nowMs + skill.cd * 1000;
+            }
+          }
           var dmg = dmgOf(cfgPet, skill);
           if (BEATS[skill.elem] === tb.elem) dmg = Math.round(dmg * 1.5);
           tb.hp -= dmg;
@@ -938,7 +985,7 @@
       var uid = G.uidSeq++;
       // 新捕获的幻兽默认待命，玩家可在幻兽栏手动上阵
       G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'],
-                    level: 1, exp: 0, qualitySeed: Math.random(), active: false });
+                    level: 1, exp: 0, mp: -1, qualitySeed: Math.random(), active: false });
       G.captures++;
       syncTeamMeshes();
     }
@@ -961,7 +1008,9 @@
       '.rpg-shop-entry:hover{background:#5ec45f}' +
       '.rpg-bag-entry{right:16px;top:188px;background:#2196f3;color:#fff}' +
       '.rpg-bag-entry:hover{background:#42a5f5}' +
-      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:calc(100% - 250px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-hero-entry{left:16px;top:96px;background:#8e24aa;color:#fff}' +
+      '.rpg-hero-entry:hover{background:#a142c4}' +
+      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:calc(100% - 250px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-shop.hidden,.rpg-bag.hidden{display:none}' +
       '.rpg-shop-coin{font-weight:700;color:#e69100}' +
       '.rpg-goods{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
@@ -974,6 +1023,14 @@
       '.rpg-bag-item{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
       '.rpg-bag-item .rpg-goods-ic{font-size:22px}' +
       '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
+      // 梦幻式背包：一格一物，正方形格子 + 右下角数量
+      '.rpg-bag h3,.rpg-shop h3{margin:0 0 4px;font-size:15px}' +
+      '.rpg-bag-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}' +
+      '.rpg-cell{position:relative;height:50px;border:1px solid rgba(201,162,39,.5);border-radius:7px;background:linear-gradient(160deg,#fffaf0,#f1e2c4);display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}' +
+      '.rpg-cell:active{transform:scale(.95)}' +
+      '.rpg-cell.empty{background:rgba(0,0,0,.04);border:1px dashed rgba(201,162,39,.3);cursor:default;transform:none}' +
+      '.rpg-cell-ic{font-size:25px;line-height:1}' +
+      '.rpg-cell-n{position:absolute;right:2px;bottom:1px;font-size:10px;font-weight:800;color:#c62828;background:rgba(255,255,255,.85);border-radius:5px;padding:0 3px}' +
       '.rpg-bag-stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border,#eee)}' +
       '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;bottom:14px;width:300px;max-height:none;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;padding-bottom:24px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-panel.hidden{display:none}' +
@@ -1058,6 +1115,10 @@
       '.rpg-skill-ico:active{transform:scale(.92)}' +
       '.rpg-skill-ico.magic{border-color:#7e57c2;background:radial-gradient(circle at 50% 35%,#faf5ff,#e8dbf7)}' +
       '.rpg-skill-ico .si-elem{position:absolute;right:-3px;bottom:-3px;font-size:11px;background:#fff;border:1px solid #c9a227;border-radius:8px;padding:0 3px;line-height:1.3}' +
+      '.rpg-skill-ico.rare{border-color:#e040fb;background:radial-gradient(circle at 50% 35%,#fff,#f3d9ff);box-shadow:0 2px 8px rgba(224,64,251,.4)}' +
+      '.rpg-skill-ico.passive{border-style:dashed;opacity:.92}' +
+      '.rpg-skill-ico .si-badge{position:absolute;left:-3px;bottom:-3px;font-size:9px;background:#5d4037;color:#fff;border-radius:6px;padding:0 3px;line-height:1.3}' +
+      '.rpg-skill-ico .si-badge.cd{background:#1565c0}' +
       '.rpg-skill-tip{position:absolute;z-index:60;left:50%;top:0;width:min(88%,300px);background:linear-gradient(160deg,#fffdf6,#f5e7c8);border:2px solid #c9a227;border-radius:12px;padding:9px 12px;box-shadow:0 8px 28px rgba(0,0,0,.5);font-size:12px;line-height:1.5;color:#4a3826;pointer-events:none}' +
       '.rpg-skill-tip.hidden{display:none}' +
       '.rpg-skill-tip .st-h{display:flex;align-items:center;gap:7px;margin-bottom:4px}' +
@@ -1080,7 +1141,7 @@
     // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
     function togglePanel(id, render) {
       closeDetail();
-      ['rpgPanel', 'rpgShop', 'rpgBag'].forEach(function (x) {
+      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero'].forEach(function (x) {
         if (x !== id && $(x)) $(x).classList.add('hidden');
       });
       var el = $(id), willShow = el.classList.contains('hidden');
@@ -1111,6 +1172,13 @@
 
     var bag = document.createElement('div');
     bag.className = 'rpg-bag hidden'; bag.id = 'rpgBag'; host.appendChild(bag);
+
+    var heroEntry = document.createElement('button');
+    heroEntry.className = 'rpg-btn rpg-hero-entry'; heroEntry.id = 'rpgHeroEntry'; heroEntry.textContent = '🧍 人物';
+    heroEntry.onclick = function () { togglePanel('rpgHero', renderHero); };
+    host.appendChild(heroEntry);
+    var heroPanel = document.createElement('div');
+    heroPanel.className = 'rpg-bag hidden'; heroPanel.id = 'rpgHero'; host.appendChild(heroPanel);
 
     // 幻兽独立属性面板（遮罩 + 卡片）
     var mask = document.createElement('div');
@@ -1217,8 +1285,10 @@
     var skillList = (x.skills || []).map(function (id, idx) {
       var sk = skillById(id);
       var elemMark = sk.elem ? '<span class="si-elem" style="color:' + ELEM_COLOR[sk.elem] + '">' + ELEM_NAME[sk.elem].slice(0, 1) + '</span>' : '';
-      return '<div class="rpg-skill-ico' + (sk.type === '法术' ? ' magic' : '') + '" data-skill="' + idx + '" title="' + esc(sk.name) + '">' +
-        (sk.icon || '✨') + elemMark + '</div>';
+      var passive = sk.kind === '被动';
+      var badge = passive ? '<span class="si-badge">被</span>' : (sk.cd ? '<span class="si-badge cd">' + sk.cd + 's</span>' : '');
+      return '<div class="rpg-skill-ico' + (sk.type === '法术' ? ' magic' : '') + (sk.grade === '高级' ? ' rare' : '') + (passive ? ' passive' : '') + '" data-skill="' + idx + '" title="' + esc(sk.name) + '">' +
+        (sk.icon || '✨') + badge + elemMark + '</div>';
     }).join('') || '<div class="rpg-mini">（暂无技能，打书可获得）</div>';
     var inTeam = !!x.active;
     var isMax = (x.level || 1) >= MAX_LEVEL;
@@ -1233,6 +1303,8 @@
       return d ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (d > 0 ? '+' : '') + d + '→' + preSt[key] + '</b>' : '';
     }
     var hpDelta = preSt.maxHp - st.maxHp;   // 以当前正式上限为基准，避免升级未同步时误显示预览
+    var mpDelta = preSt.mp - st.mp;
+    var mpNow = Math.max(0, Math.min(x.mp == null ? st.mp : x.mp, st.mp));
     var statRows = [
       { name: '伤害', ico: '⚔', key: 'atk', val: st.atk },
       { name: '防御', ico: '🛡', key: 'def', val: st.def },
@@ -1268,7 +1340,9 @@
         '<div><h3>' + esc(x.name) + ' <span style="font-size:11px;color:#8a6d1f">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
         '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span style="font-size:11px">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
       '</div>' +
-      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + Math.min(hp.hp, st.maxHp) + '/' + st.maxHp + '</b>' + (hpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (hpDelta > 0 ? '+' : '') + hpDelta + '→' + preSt.maxHp + '</b>' : '') + '</span><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
+      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + Math.min(hp.hp, st.maxHp) + '/' + st.maxHp + '</b>' + (hpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (hpDelta > 0 ? '+' : '') + hpDelta + '→' + preSt.maxHp + '</b>' : '') + '</span>' +
+        '<span>💧 魔法 <b>' + mpNow + '/' + st.mp + '</b>' + (mpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (mpDelta > 0 ? '+' : '') + mpDelta + '→' + preSt.mp + '</b>' : '') + '</span>' +
+        '<span>✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
       '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
       '<div class="rpg-sec-title" style="position:relative;padding-right:78px">属性 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级5点）</span>' +
         '<button id="rpgAllocConfirm" class="rpg-confirm' + (dirty ? ' on' : '') + '"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button></div>' +
@@ -1280,6 +1354,7 @@
         '<button id="rpgDetailTeam" class="' + (inTeam ? 'rpg-btn-red' : 'rpg-btn-off') + '">' + (inTeam ? '下阵' : '上阵') + '</button>' +
         '<button id="rpgDetailBook" class="rpg-btn-close">打书 (-1)</button>' +
         '<button id="rpgNameBtn" class="rpg-btn-close">改名</button>' +
+        '<button id="rpgDetailMode" class="rpg-btn-close">' + (x.mode === 'normal' ? '普攻模式' : '技能模式') + '</button>' +
       '</div>' +
       '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>';
     // 技能图标：点击 / 长按 → 悬浮框显示属性与说明；再次点击或点别处关闭
@@ -1292,9 +1367,12 @@
         var typeColor = sk.type === '法术' ? '#7e57c2' : '#c62828';
         var elemTag = sk.elem ? ELEM_NAME[sk.elem] + '系' : '无属性';
         tip.innerHTML =
-          '<div class="st-h"><span class="st-ic">' + (sk.icon || '✨') + '</span><b>' + esc(sk.name) + '</b></div>' +
-          '<div class="st-tags"><span class="st-tag" style="color:' + typeColor + '">' + (sk.type || (sk.elem ? '法术' : '物理')) + '</span>' +
-          '<span class="st-tag">' + elemTag + '</span><span class="st-tag">威力 ' + sk.power + '</span></div>' +
+          '<div class="st-h"><span class="st-ic">' + (sk.icon || '✨') + '</span><b>' + esc(sk.name) +
+            (sk.grade === '高级' ? ' <span style="font-size:10px;color:#e040fb">高级</span>' : '') + '</b></div>' +
+          '<div class="st-tags"><span class="st-tag" style="color:' + typeColor + '">' + (sk.kind === '被动' ? '被动' : (sk.type || (sk.elem ? '法术' : '物理'))) + '</span>' +
+          '<span class="st-tag">' + (sk.grade || '普通') + '</span>' +
+          '<span class="st-tag">' + elemTag + '</span><span class="st-tag">威力 ' + sk.power + '</span>' +
+          (sk.kind === '被动' ? '' : '<span class="st-tag">CD ' + (sk.cd || 0) + '秒 · 耗魔 ' + (sk.cost || 0) + '</span>') + '</div>' +
           '<div class="st-desc">' + esc(sk.desc || '') + '</div>';
         tip.classList.remove('hidden');
         // 定位到图标正上方（相对面板），左右夹在面板内
@@ -1321,6 +1399,10 @@
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
     $('rpgNameBtn').onclick = function () { $('rpgNameRow').classList.remove('hidden'); };
+    $('rpgDetailMode').onclick = function () {
+      x.mode = x.mode === 'normal' ? 'skill' : 'normal'; persist(); renderDetail();
+      toast(x.mode === 'normal' ? '已切换：只用普攻，不消耗魔法' : '已切换：自动释放技能（消耗魔法+CD）');
+    };
     var confirmBtn = $('rpgAllocConfirm');
     if (confirmBtn) confirmBtn.onclick = function () {
       if (commitDraft(x.uid)) renderDetail();
@@ -1373,24 +1455,64 @@
   }
   function renderBag() {
     var s = $('rpgBag'); if (!s) return;
-    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>';
-    var items = SHOP.map(function (it) {
+    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>' +
+      '<div class="rpg-mini" style="margin-bottom:4px">一格一物 · 点道具看详情或使用</div>';
+    var cells = BAG_ITEMS.map(function (it) {
       var own = G.items[it.id] || 0;
-      return '<div class="rpg-bag-item">' +
-        '<span class="rpg-goods-ic">' + it.icon + '</span>' +
-        '<div class="rpg-goods-info"><b>' + it.name + '</b>' +
-        '<span class="rpg-mini">' + it.desc + '</span></div>' +
-        '<span class="rpg-bag-qty">×' + own + '</span></div>';
-    }).join('');
-    var stats =
-      '<div style="margin-top:12px;font-size:12px">' +
-      '<div class="rpg-bag-stat"><span>幻兽数量</span><b>' + G.pets.length + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>出战编队</span><b>' + teamPets().length + '/' + TEAM_SIZE + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>击败 BOSS</span><b>' + G.bossKills + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>成功捕获</span><b>' + G.captures + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>战败回城</span><b>' + G.defeats + '</b></div>' +
-      '</div>';
-    s.innerHTML = head + items + stats;
+      return '<div class="rpg-cell' + (own ? ' has' : '') + '" data-item="' + it.id + '" title="' + it.name + '：' + it.desc + '（持有 ' + own + '）">' +
+        (own ? '<span class="rpg-cell-ic">' + it.icon + '</span><span class="rpg-cell-n">' + own + '</span>' : '') + '</div>';
+    });
+    while (cells.length < 15) cells.push('<div class="rpg-cell empty"></div>');
+    // 统计信息已挪到「人物」面板，背包保持纯方格，一屏放下不出滚动条
+    s.innerHTML = head + '<div class="rpg-bag-grid">' + cells.join('') + '</div>';
+    s.querySelectorAll('[data-item]').forEach(function (c) {
+      c.onclick = function () {
+        var id = c.getAttribute('data-item');
+        var it = BAG_ITEMS.find(function (x) { return x.id === id; });
+        var own = G.items[id] || 0;
+        if (!it || own <= 0) { toast('没有' + (it ? it.name : '这个道具')); return; }
+        if (id === 'herb') {
+          var pet = teamPets()[0];
+          var p3 = pet && pets3d.find(function (q) { return q.uid === pet.uid; });
+          if (!p3) { toast('没有出战幻兽可以治疗'); return; }
+          var heal = Math.max(1, Math.round(p3.maxHp * 0.4));
+          p3.hp = Math.min(p3.maxHp, p3.hp + heal);
+          if (pet) pet.hp = Math.round(p3.hp);
+          G.items.herb--; persist(); renderBag();
+          toast('🌿 ' + pet.name + ' 恢复 ' + heal + ' 点气血');
+          return;
+        }
+        if (id === 'dew') {
+          var mpPet = teamPets()[0];
+          if (!mpPet) { toast('没有出战幻兽'); return; }
+          var maxMp = petStat(mpPet).mp, gain = Math.max(1, Math.round(maxMp * 0.5));
+          mpPet.mp = Math.min(maxMp, (mpPet.mp || 0) + gain);
+          G.items.dew--; persist(); renderBag();
+          toast('💧 ' + mpPet.name + ' 恢复 ' + gain + ' 点魔法');
+          return;
+        }
+        toast(it.name + '：' + it.desc + '（持有 ×' + own + '）');
+      };
+    });
+  }
+  function renderHero() {
+    var h = $('rpgHero'); if (!h) return;
+    var main = window.S || {};
+    var regions = (window.CONFIG && window.CONFIG.regions) || [];
+    var reg = regions.find(function (r) { return r.id === main.region; });
+    var team = teamPets();
+    var avgLv = team.length ? Math.round(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 0;
+    var itemCount = BAG_ITEMS.reduce(function (a, it) { return a + (G.items[it.id] || 0); }, 0);
+    h.innerHTML =
+      '<h3>🧍 人物 <span class="rpg-mini">乡下养虫少年</span></h3>' +
+      '<div style="text-align:center;font-size:44px;line-height:1.2;margin:4px 0 8px">🧑‍🌾</div>' +
+      '<div class="rpg-bag-stat"><span>所在地方</span><b>' + (reg ? reg.name : (main.region || '家乡')) + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>金币</span><b>🪙 ' + getCoin() + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>幻兽 / 出战</span><b>' + G.pets.length + ' / ' + team.length + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>出战平均等级</span><b>Lv.' + avgLv + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>背包道具</span><b>' + itemCount + ' 件</b></div>' +
+      '<div class="rpg-bag-stat"><span>击败 / 捕获</span><b>' + G.bossKills + ' / ' + G.captures + '</b></div>' +
+      '<div class="rpg-mini" style="margin-top:8px">人物成长后续开放：人物等级、装备、五行相克</div>';
   }
   // 上阵 / 下阵：每只幻兽按自己的 active 标记独立控制，不再靠数组位置顶替
   function toggleTeam(uid) {
@@ -1453,7 +1575,9 @@
     setInterval(function () {
       var main = $('mainScreen');
       var vis = main && !main.classList.contains('hidden');
-      var e = $('rpgEntry'); if (e) e.style.display = vis ? 'block' : 'none';
+      ['rpgEntry', 'rpgShopEntry', 'rpgBagEntry', 'rpgHeroEntry'].forEach(function (id) {
+        var el = $(id); if (el) el.style.display = vis ? 'block' : 'none';
+      });
       if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail(); }
     }, 500);
     requestAnimationFrame(loop);
@@ -1511,6 +1635,32 @@
       var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
       pet.exp = expNeed(pet.level) + (amount || 10);
       return { level: pet.level, exp: pet.exp, need: expNeed(pet.level) };
+    },
+    debugSkill: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      var p3 = pets3d.find(function (q) { return q.uid === uid; });
+      var st = petStat(pet);
+      return { mp: pet.mp, maxMp: st.mp, mode: pet.mode || 'skill',
+               skills: (pet.skills || []).map(function (id) {
+                 var s = skillById(id);
+                 return { id: s.id, grade: s.grade, kind: s.kind, cd: s.cd, cost: s.cost, power: s.power };
+               }),
+               cdMap: p3 ? JSON.parse(JSON.stringify(p3.cdMap || {})) : null,
+               atk: st.atk, def: st.def, spd: st.spd };
+    },
+    debugGrantSkill: function (uid, id) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      pet.skills = pet.skills || [];
+      if (pet.skills.indexOf(id) < 0) pet.skills.push(id);
+      persist(); renderPanel(); if (detailUid != null) renderDetail();
+      return pet.skills.slice();
+    },
+    debugKillFirst: function () {
+      var b = bosses.find(function (x) { return !x.dead; }); if (!b) return null;
+      var coinBefore = getCoin(), itemBefore = JSON.parse(JSON.stringify(G.items));
+      killBoss(b);
+      return { coinBefore: coinBefore, coinAfter: getCoin(),
+               itemBefore: itemBefore, itemAfter: JSON.parse(JSON.stringify(G.items)), bossKills: G.bossKills };
     },
     // 测试：注入“经验溢出但未升级”的旧档状态，再跑结算，验证修复
     debugSettle: function () {
