@@ -1061,9 +1061,10 @@
       e.stopPropagation();
       cvs.dataset.rot = '1'; cvs.dataset.rx = e.clientX;
       clickStart = null;
-    } else if (e.button === 0) {
-      // 左键：先记为"可能的点击"，抬起时按位移区分点击移动 vs 拖动浏览
-      clickStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+    } else {
+      // 左键 / 触屏 / 触控笔：都先记为"可能的点击"，抬起时按位移区分点击 vs 拖动。
+      // 触屏 pointerdown 的 button 通常是 0，但个别内核给 -1，不能再排除，否则手机上点不动。
+      clickStart = { x: e.clientX, y: e.clientY, t: Date.now(), touch: e.pointerType !== 'mouse' };
     }
   });
   window.addEventListener('pointermove', function (e) {
@@ -1074,12 +1075,16 @@
   });
   window.addEventListener('pointerup', function (e) {
     cvs.dataset.rot = '';
-    if (!clickStart || e.button !== 0) { clickStart = null; return; }
+    if (!clickStart) return;
+    // 触屏 pointerup 的 button 常为 -1，不能再用 button!==0 丢弃；右键在 pointerdown 已排除。
+    var wasTouch = !!clickStart.touch;
     var dx = e.clientX - clickStart.x, dy = e.clientY - clickStart.y;
     var moved = Math.sqrt(dx * dx + dy * dy);
     var elapsed = Date.now() - clickStart.t;
     clickStart = null;
-    if (moved > 8 || elapsed > 500) return;   // 视为拖动/长按，不触发移动
+    // 手指抖动/点击耗时天然比鼠标大，触屏放宽阈值：位移 20px、时长 900ms 内都算点击。
+    var moveLimit = wasTouch ? 20 : 8, timeLimit = wasTouch ? 900 : 500;
+    if (moved > moveLimit || elapsed > timeLimit) return;   // 视为拖动/长按
     if (window.__skipClick && Date.now() < window.__skipClick) return;
     if (sceneEl.classList.contains('hidden')) return;
     groundClick(e.clientX, e.clientY);

@@ -1826,7 +1826,7 @@ function initCamera(){
     // 场景内的 UI 控件不启动地图拖拽：setPointerCapture 会把后续 pointerup
     // 重定向到 #scene，导致按钮的 click 永远不触发（用户反馈 UI 全失灵）。
     if(e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin, .joystick')) return;
-    drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId};
+    drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId, touch:e.pointerType!=='mouse'};
     dragMoved=0; sc.classList.add('grabbing');
     const api=window.__scene3d;
     if(api && typeof api.beginDrag==='function') api.beginDrag(e.clientX,e.clientY);
@@ -1842,15 +1842,17 @@ function initCamera(){
     const api=window.__scene3d;
     const handled=api && typeof api.dragTo==='function' && api.dragTo(e.clientX,e.clientY);
     if(!handled){ cam.x=drag.cx-dx*k; cam.y=drag.cy-dy*k; clampCam(); applyCam(); }
-    if(dragMoved>6) e.preventDefault();
+    // 触屏不拦截默认事件，避免影响点击；只有鼠标拖动才 preventDefault
+    if(dragMoved>6 && !drag.touch) e.preventDefault();
   });
   const end=e=>{
     if(!drag) return;
+    const wasTouch=!!drag.touch, moved=dragMoved;
     drag=null; sc.classList.remove('grabbing');
     const api=window.__scene3d;
     if(api && typeof api.endDrag==='function') api.endDrag();
-    // 拖拽后短时间内忽略热点点击
-    if(dragMoved>8){ window.__skipClick=Date.now()+220; }
+    // 拖拽后短时间内忽略热点点击。触屏手指抖动大，放宽到 20px，且屏蔽时间更短。
+    if(moved>(wasTouch?20:8)){ window.__skipClick=Date.now()+(wasTouch?120:220); }
   };
   sc.addEventListener('pointerup', end);
   sc.addEventListener('pointercancel', end);
@@ -1902,15 +1904,32 @@ function initJoystick(){
     try{ j.setPointerCapture(e.pointerId); }catch(_){}
     update(e.clientX,e.clientY);
   });
-  j.addEventListener('pointermove', e=>{
-    if(e.pointerId!==id) return;
-    e.preventDefault(); e.stopPropagation();
-    update(e.clientX,e.clientY);
-  });
-  const end=e=>{ if(e.pointerId===id) release(); };
-  j.addEventListener('pointerup', end);
-  j.addEventListener('pointercancel', end);
+  // pointermove/up 监听 window 而非摇杆本身：部分手机内核 setPointerCapture 失效后，
+  // 手指滑出摇杆区域就收不到事件，导致摇杆“卡住/推不动”。按 pointerId 过滤即可只跟踪本手指。
+  window.addEventListener('pointermove', e=>{
+    if(id===null || e.pointerId!==id) return;
+    e.preventDefault(); update(e.clientX,e.clientY);
+  }, {passive:false});
+  const end=e=>{ if(id!==null && e.pointerId===id) release(); };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
   j.addEventListener('lostpointercapture', end);
+  // touch 兜底：极少数老内核只派发 touch 事件、不派发 pointer 事件。
+  // 现代浏览器两者都会派发，用 hasPointer 标记避免 pointer 已接管时被 touch 覆盖。
+  let gotPointer=false;
+  j.addEventListener('pointerdown', ()=>{ gotPointer=true; }, true);
+  j.addEventListener('touchstart', e=>{
+    if(gotPointer) return;               // 已有 pointer 事件，touch 是同一手势的回声，跳过
+    e.preventDefault(); e.stopPropagation();
+    id='touch'; const t=e.changedTouches[0]; if(t) update(t.clientX,t.clientY);
+  }, {passive:false});
+  window.addEventListener('touchmove', e=>{
+    if(id!=='touch') return;
+    e.preventDefault(); const t=e.changedTouches[0]; if(t) update(t.clientX,t.clientY);
+  }, {passive:false});
+  const endTouch=e=>{ if(id==='touch') release(); };
+  window.addEventListener('touchend', endTouch);
+  window.addEventListener('touchcancel', endTouch);
   window.addEventListener('blur', ()=>{ if(id!==null) release(); });
   window.hideJoystick=function(){ j.classList.add('hidden'); if(id!==null) release(); };
   window.showJoystick=function(){ j.classList.remove('hidden'); };
