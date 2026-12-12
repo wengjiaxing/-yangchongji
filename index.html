@@ -5212,6 +5212,10 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-alloc-row button{flex:0 0 18px;height:18px;line-height:16px;border:1px solid #c9a227;border-radius:5px;background:#fff8e1;color:#5a3a00;font-size:12px;font-weight:700;cursor:pointer;padding:0}' +
       '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
       '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}' +
+      // 梦幻式属性区：左加点 / 右面板数值，逐行对应，不再拆成上下两块
+      '.rpg-attr-combo{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:1px;margin:2px 0 3px;border-top:1px dashed rgba(201,162,39,.3);padding-top:2px}' +
+      '.rpg-attr-combo .rpg-detail-row{display:flex;justify-content:space-between;align-items:center;height:18px}' +
+      '.rpg-alloc-tip{font-size:10px;color:#a98c46;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.rpg-free{color:#c62828;font-weight:800}' +
       // 加点确认按钮：嵌在属性点标题行右侧，不额外占面板高度
       '.rpg-confirm{position:absolute;right:0;top:-4px;font-size:10px;font-weight:800;line-height:1.4;padding:2px 9px;border-radius:9px;border:1px solid #c9a227;background:#e9e0cc;color:#8d8065;cursor:default;box-shadow:none}' +
@@ -5386,15 +5390,26 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var isMax = (x.level || 1) >= MAX_LEVEL;
     var need = expNeed(x.level || 1), cur = x.exp || 0;
     var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
-    // 五维属性点（玩家自由分配）
+    // 梦幻式排布：左列五维加点、右列面板结果，逐行一一对应（同一区域，不再上下拆两块）
     var pts = draftPoints(x), base = petPoints(x), free = draftFree(x), dirty = draftDirty(x);
-    var allocRows = POINT_KEYS.map(function (k) {
-      var v = pts[k] || 0, locked = v <= (base[k] || 0);
+    var statRows = [
+      { name: '伤害', ico: '⚔', val: st.atk },
+      { name: '防御', ico: '🛡', val: st.def },
+      { name: '灵力', ico: '💫', val: st.spi },
+      { name: '速度', ico: '💨', val: st.spd },
+      { name: '魔法', ico: '🔮', val: st.mp }
+    ];
+    var comboRows = POINT_KEYS.map(function (k, i) {
+      var v = pts[k] || 0, locked = v <= (base[k] || 0), s = statRows[i];
       return '<div class="rpg-alloc-row"><span class="n">' + POINT_NAME[k] + '</span>' +
         '<button data-alloc="' + k + '" data-d="-1"' + (locked ? ' disabled' : '') + ' title="' + (locked ? '已生效的点不能退' : '撤回本次加点') + '">−</button>' +
         '<span class="v">' + v + '</span>' +
-        '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
+        '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>' +
+        '<span class="rpg-detail-row"><span>' + s.ico + s.name + '</span><b>' + s.val + '</b></span>';
     }).join('');
+    comboRows +=
+      '<div class="rpg-alloc-tip">' + (dirty ? '待确认 · 点「确定加点」生效' : '＋/− 调整后点「确定加点」生效') + '</div>' +
+      '<span class="rpg-detail-row"><span>🎯技能</span><b>' + (x.skills || []).length + '/' + st.slot + '</b></span>';
     // 五项资质：紧凑横排标签（数值/满值），省空间；悬浮不变，整体一屏放下
     function qColor(p) { return p >= 99 ? '#c9a227' : p >= 80 ? '#43a047' : p >= 60 ? '#8bc34a' : p >= 40 ? '#d4a017' : '#ef5350'; }
     var qLine = Object.keys(QUALITY_NAME).map(function (k) {
@@ -5404,16 +5419,6 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         QUALITY_NAME[k].replace('资质', '') + ' <b style="color:' + qColor(p) + '">' + val + '</b>' +
         '<i style="width:' + p + '%;background:' + qColor(p) + '"></i></div>';
     }).join('');
-    // 面板六项（两列网格）
-    var panelRows =
-      '<div class="rpg-alloc-grid">' +
-      '<span class="rpg-detail-row"><span>⚔伤害</span><b>' + st.atk + '</b></span>' +
-      '<span class="rpg-detail-row"><span>🛡防御</span><b>' + st.def + '</b></span>' +
-      '<span class="rpg-detail-row"><span>💫灵力</span><b>' + st.spi + '</b></span>' +
-      '<span class="rpg-detail-row"><span>💨速度</span><b>' + st.spd + '</b></span>' +
-      '<span class="rpg-detail-row"><span>🔮魔法</span><b>' + st.mp + '</b></span>' +
-      '<span class="rpg-detail-row"><span>🎯技能</span><b>' + (x.skills || []).length + '/' + st.slot + '</b></span>' +
-      '</div>';
     box.innerHTML =
       '<button class="rpg-x" id="rpgDetailX" title="关闭">×</button>' +
       '<div class="rpg-dhead">' +
@@ -5423,10 +5428,9 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '</div>' +
       '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b></span><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
       '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
-      '<div class="rpg-sec-title">面板</div>' + panelRows +
-      '<div class="rpg-sec-title" style="position:relative;padding-right:78px">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级5点）</span>' +
+      '<div class="rpg-sec-title" style="position:relative;padding-right:78px">属性 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级5点）</span>' +
         '<button id="rpgAllocConfirm" class="rpg-confirm' + (dirty ? ' on' : '') + '"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button></div>' +
-      '<div class="rpg-alloc-grid">' + allocRows + '</div>' +
+      '<div class="rpg-attr-combo">' + comboRows + '</div>' +
       '<div class="rpg-sec-title">🎯 技能 <span class="rpg-mini" style="font-weight:400">（点图标看详情）</span></div>' +
       '<div class="rpg-skill-bar">' + skillList + '</div>' +
       '<div id="rpgSkillTip" class="rpg-skill-tip hidden"></div>' +
