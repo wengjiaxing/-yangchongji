@@ -2665,7 +2665,9 @@ $('changeWeather').onclick=()=>{
   renderScene(); renderSpots(); toast('天气变成 '+weatherById(S.weather).name+' 了！去采采看');
 };
 $('resetBtn').onclick=()=>{
-  if(!confirm('确定重置存档？会清空地点、图鉴和金币。')) return;
+  if(!confirm('确定重置存档？会清空地点、图鉴、金币和全部幻兽数据。')) return;
+  // 主线存档 + RPG 幻兽存档两套 key 都要清，否则重进游戏幻兽还在
+  try{ localStorage.removeItem('yangchongji_rpg_v2'); }catch(e){}
   S=fresh(); save(); location.reload();
 };
 
@@ -4331,16 +4333,16 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
 
   // 技能：type 物理(吃伤害)/法术(吃灵力)；elem 决定系别加成，技能书随机获得
   var SKILLS = [
-    { id: 'pounce', name: '扑击',   power: 12, elem: null,   type: '物理', desc: '基础扑击，无属性加成，稳定输出。' },
-    { id: 'bite',   name: '啃咬',   power: 16, elem: null,  type: '物理', desc: '用力咬击，威力比扑击更高，无属性加成。' },
-    { id: 'wing',   name: '翅风',   power: 14, elem: 'wind',  type: '法术', desc: '扇起风刃，风系法术，靠灵力打出伤害，在野外风系场地加成。' },
-    { id: 'surf',   name: '浪涌',   power: 15, elem: 'water', type: '法术', desc: '涌出水浪，水系法术，靠灵力打出伤害，在水乡作战加成。' },
-    { id: 'shell',  name: '岩甲撞', power: 15, elem: 'shell', type: '法术', desc: '以硬壳冲撞，甲壳系法术，山林地区加成。' },
-    { id: 'chirp',   name: '鸣震',   power: 14, elem: 'leap',  type: '法术', desc: '高频鸣叫震击，跳跃系法术，在田间地头加成。' },
-    { id: 'glow',    name: '闪光',   power: 18, elem: null, type: '法术', desc: '强光爆闪，无属性法术，威力较高，靠灵力输出。' },
-    { id: 'sting',   name: '毒刺',   power: 17, elem: null,  type: '物理', desc: '毒针突刺，无属性物理攻击，威力较高。' },
-    { id: 'rush',    name: '疾冲',   power: 20, elem: null,  type: '物理', desc: '全速冲刺，无属性物理攻击，威力最高。' },
-    { id: 'guard',   name: '硬壳',   power: 8,  elem: null,  type: '物理', desc: '缩入硬壳反击，威力低但稳，无属性加成。' }
+    { id: 'pounce', name: '扑击',   icon: '🐾', power: 12, elem: null,   type: '物理', desc: '基础扑击，无属性加成，稳定输出。' },
+    { id: 'bite',   name: '啃咬',   icon: '🦷', power: 16, elem: null,  type: '物理', desc: '用力咬击，威力比扑击更高，无属性加成。' },
+    { id: 'wing',   name: '翅风',   icon: '🌪️', power: 14, elem: 'wind',  type: '法术', desc: '扇起风刃，风系法术，靠灵力打出伤害，在野外风系场地加成。' },
+    { id: 'surf',   name: '浪涌',   icon: '🌊', power: 15, elem: 'water', type: '法术', desc: '涌出水浪，水系法术，靠灵力打出伤害，在水乡作战加成。' },
+    { id: 'shell',  name: '岩甲撞', icon: '🪨', power: 15, elem: 'shell', type: '法术', desc: '以硬壳冲撞，甲壳系法术，山林地区加成。' },
+    { id: 'chirp',   name: '鸣震',   icon: '🔊', power: 14, elem: 'leap',  type: '法术', desc: '高频鸣叫震击，跳跃系法术，在田间地头加成。' },
+    { id: 'glow',    name: '闪光',   icon: '✨', power: 18, elem: null, type: '法术', desc: '强光爆闪，无属性法术，威力较高，靠灵力输出。' },
+    { id: 'sting',   name: '毒刺',   icon: '🦂', power: 17, elem: null,  type: '物理', desc: '毒针突刺，无属性物理攻击，威力较高。' },
+    { id: 'rush',    name: '疾冲',   icon: '💨', power: 20, elem: null,  type: '物理', desc: '全速冲刺，无属性物理攻击，威力最高。' },
+    { id: 'guard',   name: '硬壳',   icon: '🛡️', power: 8,  elem: null,  type: '物理', desc: '缩入硬壳反击，威力低但稳，无属性加成。' }
   ];
   var skillById = function (id) { return SKILLS.find(function (s) { return s.id === id; }) || SKILLS[0]; };
 
@@ -4386,6 +4388,19 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   }
   var G = loadSave();
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
+  // 存档经验结算（在 start() 里调用：此时 MAX_LEVEL / expNeed / addExp 都已就绪）
+  // 历史版本只堆积 exp 没升级，导致面板显示“经验已满却不升级”。这里统一补结算。
+  function settlePendingExp() {
+    var changed = false;
+    G.pets.forEach(function (pet) {
+      var guard = 0;
+      while (pet.level < MAX_LEVEL && (pet.exp || 0) >= expNeed(pet.level) && guard++ < 500) {
+        pet.exp -= expNeed(pet.level); pet.level++; changed = true;
+      }
+      if (pet.level >= MAX_LEVEL) { pet.exp = 0; }
+    });
+    if (changed) persist();
+  }
 
   /* ============================ 工具 ============================ */
   function $(id) { return document.getElementById(id); }
@@ -4678,12 +4693,11 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   function killBoss(b) {
     b.dead = true; b.respawn = 18; b.vis.group.visible = false;
     G.bossKills++;
-    // 击杀经验：按野怪等级与星级结算，给出战的每只幻兽（倒地的不拿）
+    // 击杀经验：按野怪等级与星级结算，给全部幻兽（含待命，倒地的也给——都该有经验）
     var gain = Math.max(6, Math.round(expNeed(b.level || 1) * (0.18 + b.star * 0.04)));
     var ups = [];
-    teamPets().forEach(function (pet) {
+    G.pets.forEach(function (pet) {
       var p3 = pets3d.find(function (q) { return q.uid === pet.uid; });
-      if (p3 && p3.down) return;                 // 倒地幻兽不分经验
       var before = pet.level;
       var lvUps = addExp(pet, gain);
       if (lvUps > 0) {
@@ -5119,47 +5133,53 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}' +
       '.rpg-stat-tag{background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;font-size:11px}' +
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
-      '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
+      // —— 梦幻西游风幻兽面板：暖金/宣纸配色，宽松不拥挤，无滚动条 ——
+      '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.5)}' +
       '.rpg-detail-mask.hidden{display:none}' +
-      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:calc(100% - 8px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:9px 14px 8px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:12px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,430px);max-height:calc(100% - 8px);overflow:hidden;background:linear-gradient(160deg,#fffaf0,#f6ead2);color:#4a3826;border:2px solid #c9a227;border-radius:14px;padding:9px 13px 10px;box-shadow:0 16px 60px rgba(0,0,0,.55),inset 0 0 0 3px rgba(255,255,255,.5);font:12px/1.4 var(--font-sans,sans-serif)}' +
       '.rpg-detail.hidden{display:none}' +
-      '.rpg-x{position:absolute;top:7px;right:9px;width:26px;height:26px;line-height:24px;text-align:center;border:0;border-radius:50%;background:var(--muted,#f0f0f0);color:var(--foreground,#222);font-size:18px;font-weight:700;cursor:pointer;padding:0;z-index:2}' +
-      '.rpg-dhead{display:flex;align-items:center;gap:9px;margin:0 26px 3px 0}' +
-      '.rpg-portrait{flex:0 0 40px;width:40px;height:40px;border-radius:9px;border:1px solid var(--border,#ddd);background:var(--muted,#f4f4f4);display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1}' +
-      '.rpg-dhead h3{margin:0;font-size:15px}' +
-      '.rpg-detail .rpg-stars{font-size:13px;color:#ffb02e;line-height:1.2}' +
-      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:1px 0;border-bottom:1px dashed var(--border,#eee);font-size:11px}' +
-      '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:600}' +
-      '.rpg-detail-hp{margin-top:2px;font-size:10px;line-height:1.3}' +
-      '.rpg-detail-hp .rpg-hpbar{height:6px;margin:2px 0}' +
-      '.rpg-detail-hp .rpg-expbar{height:4px;margin:1px 0 2px}' +
-      '.rpg-sec-title{font-size:10px;font-weight:700;color:var(--muted-foreground,#888);margin:4px 0 1px;border-bottom:1px solid var(--border,#eee)}' +
-      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}' +
-      '.rpg-qgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:2px 0}' +
-      '.rpg-qitem{font-size:10px;line-height:1.3}' +
-      '.rpg-qitem .qt{display:flex;justify-content:space-between}' +
-      '.rpg-qitem .qt b{color:var(--foreground,#222)}' +
-      '.rpg-qbar{height:4px;background:rgba(0,0,0,.10);border-radius:4px;overflow:hidden;margin-top:0}' +
-      '.rpg-qbar>i{display:block;height:100%;border-radius:4px}' +
-      '.rpg-alloc-row{display:flex;align-items:center;gap:4px;font-size:11px;padding:1px 0}' +
-      '.rpg-alloc-row .n{flex:0 0 42px;color:var(--muted-foreground,#666)}' +
-      '.rpg-alloc-row .v{flex:0 0 24px;text-align:center;font-weight:700}' +
-      '.rpg-alloc-row button{flex:0 0 20px;height:20px;line-height:18px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--muted,#f5f5f5);color:var(--foreground,#222);font-size:13px;cursor:pointer;padding:0}' +
+      '.rpg-x{position:absolute;top:9px;right:11px;width:28px;height:28px;line-height:26px;text-align:center;border:0;border-radius:50%;background:#c9a227;color:#fff;font-size:19px;font-weight:700;cursor:pointer;padding:0;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.2)}' +
+      '.rpg-dhead{display:flex;align-items:center;gap:10px;margin:0 30px 4px 0}' +
+      '.rpg-portrait{flex:0 0 44px;width:44px;height:44px;border-radius:10px;border:2px solid #c9a227;background:radial-gradient(circle,#fff8e1,#f0d9a8);display:flex;align-items:center;justify-content:center;font-size:28px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.15)}' +
+      '.rpg-dhead h3{margin:0;font-size:17px;font-weight:800;color:#5a3a00;letter-spacing:.5px}' +
+      '.rpg-detail .rpg-stars{font-size:13px;color:#c8901e;line-height:1.3}' +
+      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;font-size:12px}' +
+      '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:700;color:#5a3a00}' +
+      '.rpg-detail-hp{margin:4px 0;font-size:11px;background:rgba(201,162,39,.10);border-radius:7px;padding:3px 9px;display:flex;justify-content:space-between}' +
+      '.rpg-detail-hp b{color:#5a3a00}' +
+      '.rpg-sec-title{font-size:10px;font-weight:800;color:#8a6d1f;margin:4px 0 2px;border-bottom:1px solid rgba(201,162,39,.45);padding-bottom:1px;letter-spacing:1px}' +
+      '.rpg-qgrid{display:flex;gap:5px;margin:2px 0;flex-wrap:wrap}' +
+      '.rpg-qchip{position:relative;flex:1 1 60px;text-align:center;font-size:10px;line-height:1.5;color:#6b5236;background:rgba(201,162,39,.08);border:1px solid rgba(201,162,39,.3);border-radius:7px;padding:2px 3px 4px;overflow:hidden}' +
+      '.rpg-qchip b{color:#5a3a00;font-weight:800}' +
+      '.rpg-qchip i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px}' +
+      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}' +
+      '.rpg-alloc-row{display:flex;align-items:center;gap:4px;font-size:11px;padding:0}' +
+      '.rpg-alloc-row .n{flex:0 0 38px;color:#6b5236}' +
+      '.rpg-alloc-row .v{flex:0 0 22px;text-align:center;font-weight:800;color:#5a3a00}' +
+      '.rpg-alloc-row button{flex:0 0 18px;height:18px;line-height:16px;border:1px solid #c9a227;border-radius:5px;background:#fff8e1;color:#5a3a00;font-size:12px;font-weight:700;cursor:pointer;padding:0}' +
       '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
-      '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}' +
-      '.rpg-free{color:#7e57c2;font-weight:700}' +
-      '.rpg-skill-list{margin:1px 0;display:flex;flex-direction:column;gap:2px;max-height:50px;overflow:auto;-webkit-overflow-scrolling:touch}' +
-      '.rpg-skill-item{background:var(--muted,#f5f5f5);border-radius:6px;padding:2px 6px}' +
-      '.rpg-skill-h{display:flex;align-items:center;gap:5px;font-size:11px;line-height:1.3;flex-wrap:wrap}' +
-      '.rpg-skill-h b{color:var(--foreground,#222)}' +
-      '.rpg-skill-tag{font-size:10px;background:var(--card,#fff);border:1px solid var(--border,#e0e0e0);border-radius:4px;padding:0 4px;line-height:1.3}' +
-      '.rpg-skill-desc{font-size:10px;color:var(--muted-foreground,#777);line-height:1.3;margin-top:0}' +
-      '.rpg-detail-btns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}' +
-      '.rpg-detail-btns button{flex:1;min-width:64px;padding:7px 4px;border:0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer}' +
-      '.rpg-btn-red{background:#e53935;color:#fff}' +
-      '.rpg-btn-off{background:#ffb02e;color:#5a3a00}' +
-      '.rpg-btn-close{background:var(--muted,#eee);color:var(--foreground,#222)}' +
-      '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--border,#ddd);border-radius:7px;background:var(--card,#fff);color:inherit}';
+      '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}' +
+      '.rpg-free{color:#c62828;font-weight:800}' +
+      // 技能图标格子（梦幻式）：横排方块图标，点/长按弹悬浮框
+      '.rpg-skill-bar{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}' +
+      '.rpg-skill-ico{position:relative;width:40px;height:40px;border-radius:9px;border:2px solid #c9a227;background:radial-gradient(circle at 50% 35%,#fffdf5,#f3e2bd);display:flex;align-items:center;justify-content:center;font-size:23px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .12s;user-select:none;-webkit-user-select:none;touch-action:manipulation}' +
+      '.rpg-skill-ico:active{transform:scale(.92)}' +
+      '.rpg-skill-ico.magic{border-color:#7e57c2;background:radial-gradient(circle at 50% 35%,#faf5ff,#e8dbf7)}' +
+      '.rpg-skill-ico .si-elem{position:absolute;right:-3px;bottom:-3px;font-size:11px;background:#fff;border:1px solid #c9a227;border-radius:8px;padding:0 3px;line-height:1.3}' +
+      '.rpg-skill-tip{position:absolute;z-index:60;left:50%;top:0;width:min(88%,300px);background:linear-gradient(160deg,#fffdf6,#f5e7c8);border:2px solid #c9a227;border-radius:12px;padding:9px 12px;box-shadow:0 8px 28px rgba(0,0,0,.5);font-size:12px;line-height:1.5;color:#4a3826;pointer-events:none}' +
+      '.rpg-skill-tip.hidden{display:none}' +
+      '.rpg-skill-tip .st-h{display:flex;align-items:center;gap:7px;margin-bottom:4px}' +
+      '.rpg-skill-tip .st-h .st-ic{font-size:24px}' +
+      '.rpg-skill-tip .st-h b{font-size:14px;color:#5a3a00}' +
+      '.rpg-skill-tip .st-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}' +
+      '.rpg-skill-tip .st-tag{font-size:10px;background:#fff;border:1px solid #d9c089;border-radius:5px;padding:1px 5px;color:#6b5236}' +
+      '.rpg-skill-tip .st-desc{font-size:11px;color:#6b5236}' +
+      '.rpg-detail-btns{display:flex;gap:7px;margin-top:5px;flex-wrap:wrap}' +
+      '.rpg-detail-btns button{flex:1;min-width:70px;padding:6px 4px;border:0;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer}' +
+      '.rpg-btn-red{background:#c62828;color:#fff}' +
+      '.rpg-btn-off{background:#c9a227;color:#fff}' +
+      '.rpg-btn-close{background:#8d6e63;color:#fff}' +
+      '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border:1px solid #c9a227;border-radius:7px;background:#fffdf6;color:#4a3826}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -5298,16 +5318,12 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var st = petStat(x);
     var hp = petHp(x);
     var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
-    // 技能详情：名称 + 物理/法术 + 属性系 + 威力 + 描述
-    var skillList = (x.skills || []).map(function (id) {
+    // 技能图标格子（梦幻式）：点击/长按弹出悬浮框看详情
+    var skillList = (x.skills || []).map(function (id, idx) {
       var sk = skillById(id);
-      var typeColor = sk.type === '法术' ? '#7e57c2' : '#e65100';
-      var elemTag = sk.elem ? '<span style="color:' + ELEM_COLOR[sk.elem] + '">' + ELEM_NAME[sk.elem] + '</span>' : '无';
-      return '<div class="rpg-skill-item"><div class="rpg-skill-h"><b>' + esc(sk.name) + '</b>' +
-        '<span class="rpg-skill-tag" style="color:' + typeColor + '">' + (sk.type || (sk.elem ? '法术' : '物理')) + '</span>' +
-        '<span class="rpg-skill-tag">' + elemTag + '</span>' +
-        '<span class="rpg-skill-tag">威力 ' + sk.power + '</span></div>' +
-        '<div class="rpg-skill-desc">' + esc(sk.desc || '') + '</div></div>';
+      var elemMark = sk.elem ? '<span class="si-elem" style="color:' + ELEM_COLOR[sk.elem] + '">' + ELEM_NAME[sk.elem].slice(0, 1) + '</span>' : '';
+      return '<div class="rpg-skill-ico' + (sk.type === '法术' ? ' magic' : '') + '" data-skill="' + idx + '" title="' + esc(sk.name) + '">' +
+        (sk.icon || '✨') + elemMark + '</div>';
     }).join('') || '<div class="rpg-mini">（暂无技能，打书可获得）</div>';
     var inTeam = !!x.active;
     var isMax = (x.level || 1) >= MAX_LEVEL;
@@ -5322,14 +5338,14 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         '<span class="v">' + v + '</span>' +
         '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
     }).join('');
-    // 五项资质：每项带进度条展示距离满值还差多少
-    function qColor(p) { return p >= 99 ? '#ffb02e' : p >= 80 ? '#43a047' : p >= 60 ? '#8bc34a' : p >= 40 ? '#ffc107' : '#ef5350'; }
+    // 五项资质：紧凑横排标签（数值/满值），省空间；悬浮不变，整体一屏放下
+    function qColor(p) { return p >= 99 ? '#c9a227' : p >= 80 ? '#43a047' : p >= 60 ? '#8bc34a' : p >= 40 ? '#d4a017' : '#ef5350'; }
     var qLine = Object.keys(QUALITY_NAME).map(function (k) {
       var val = st.quality[k], cap = qualityCap(k);
       var p = Math.max(2, Math.min(100, Math.round(val / cap * 100)));
-      return '<div class="rpg-qitem"><div class="qt"><span>' + QUALITY_NAME[k].replace('资质', '') +
-        '</span><span><b>' + val + '</b><span class="rpg-mini">/' + cap + '</span></span></div>' +
-        '<div class="rpg-qbar"><i style="width:' + p + '%;background:' + qColor(p) + '"></i></div></div>';
+      return '<div class="rpg-qchip" title="' + QUALITY_NAME[k] + ' ' + val + '/' + cap + '">' +
+        QUALITY_NAME[k].replace('资质', '') + ' <b style="color:' + qColor(p) + '">' + val + '</b>' +
+        '<i style="width:' + p + '%;background:' + qColor(p) + '"></i></div>';
     }).join('');
     // 面板六项（两列网格）
     var panelRows =
@@ -5344,22 +5360,59 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     box.innerHTML =
       '<button class="rpg-x" id="rpgDetailX" title="关闭">×</button>' +
       '<div class="rpg-dhead">' +
-        '<div class="rpg-portrait" style="background:' + ELEM_COLOR[elem] + '22">' + (sp.emoji || '🦋') + '</div>' +
-        '<div><h3>' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
-        '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
+        '<div class="rpg-portrait">' + (sp.emoji || '🦋') + '</div>' +
+        '<div><h3>' + esc(x.name) + ' <span style="font-size:11px;color:#8a6d1f">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
+        '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span style="font-size:11px">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
       '</div>' +
-      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b> &nbsp; ✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
+      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + '/' + hp.max + '</b></span><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
       '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
       '<div class="rpg-sec-title">面板</div>' + panelRows +
       '<div class="rpg-sec-title">属性点 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级得5点）</span></div>' +
       '<div class="rpg-alloc-grid">' + allocRows + '</div>' +
+      '<div class="rpg-sec-title">🎯 技能 <span class="rpg-mini" style="font-weight:400">（点图标看详情）</span></div>' +
+      '<div class="rpg-skill-bar">' + skillList + '</div>' +
+      '<div id="rpgSkillTip" class="rpg-skill-tip hidden"></div>' +
       '<div class="rpg-detail-btns">' +
         '<button id="rpgDetailTeam" class="' + (inTeam ? 'rpg-btn-red' : 'rpg-btn-off') + '">' + (inTeam ? '下阵' : '上阵') + '</button>' +
-        '<button id="rpgDetailBook" class="rpg-act book">打书 (-1)</button>' +
+        '<button id="rpgDetailBook" class="rpg-btn-close">打书 (-1)</button>' +
         '<button id="rpgNameBtn" class="rpg-btn-close">改名</button>' +
       '</div>' +
-      '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>' +
-      '<div class="rpg-sec-title">🎯 技能</div><div class="rpg-skill-list">' + skillList + '</div>';
+      '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>';
+    // 技能图标：点击 / 长按 → 悬浮框显示属性与说明；再次点击或点别处关闭
+    (function () {
+      var tip = $('rpgSkillTip');
+      if (!tip) return;
+      var holdTimer = null;
+      function showTip(idx, ico) {
+        var sk = skillById((x.skills || [])[idx]); if (!sk) return;
+        var typeColor = sk.type === '法术' ? '#7e57c2' : '#c62828';
+        var elemTag = sk.elem ? ELEM_NAME[sk.elem] + '系' : '无属性';
+        tip.innerHTML =
+          '<div class="st-h"><span class="st-ic">' + (sk.icon || '✨') + '</span><b>' + esc(sk.name) + '</b></div>' +
+          '<div class="st-tags"><span class="st-tag" style="color:' + typeColor + '">' + (sk.type || (sk.elem ? '法术' : '物理')) + '</span>' +
+          '<span class="st-tag">' + elemTag + '</span><span class="st-tag">威力 ' + sk.power + '</span></div>' +
+          '<div class="st-desc">' + esc(sk.desc || '') + '</div>';
+        tip.classList.remove('hidden');
+        // 定位到图标正上方（相对面板），左右夹在面板内
+        if (ico) {
+          var br = box.getBoundingClientRect(), ir = ico.getBoundingClientRect();
+          var tw = tip.offsetWidth, th = tip.offsetHeight;
+          var left = Math.max(6, Math.min(br.width - tw - 6, ir.left - br.left + ir.width / 2 - tw / 2));
+          var top = ir.top - br.top - th - 8;
+          if (top < 6) top = ir.bottom - br.top + 8;  // 上方放不下就放下方
+          tip.style.left = left + 'px';
+          tip.style.top = Math.max(6, Math.min(br.height - th - 6, top)) + 'px';
+        }
+      }
+      function hideTip() { tip.classList.add('hidden'); }
+      box.querySelectorAll('[data-skill]').forEach(function (ico) {
+        var idx = parseInt(ico.getAttribute('data-skill'), 10);
+        ico.onclick = function (e) { e.stopPropagation(); tip.classList.contains('hidden') ? showTip(idx, ico) : hideTip(); };
+        ico.onpointerdown = ico.ontouchstart = function () { holdTimer = setTimeout(function () { showTip(idx, ico); }, 380); };
+        ico.onpointerup = ico.ontouchend = ico.onpointerleave = function () { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+      });
+      box.onclick = function (e) { if (!e.target.closest('.rpg-skill-ico') && !e.target.closest('.rpg-skill-tip')) hideTip(); };
+    })();
     $('rpgDetailX').onclick = closeDetail;
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
@@ -5474,6 +5527,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     api = window.__scene3d;
     if (!api) { setTimeout(start, 120); return; }
     scene = api.scene; camera = api.camera;
+    settlePendingExp();   // 补结算历史存档堆积的经验，修复"经验满不升级"
     buildUI();
     syncTeamMeshes();
     SUPPLIES.forEach(function (s) { supplyMeshes.push(makeSupplyMesh(s)); });
@@ -5538,6 +5592,15 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
       if (detailUid != null) renderDetail();
       return { before: before, after: pet.level, ups: ups, exp: pet.exp, free: freePoints(pet) };
+    },
+    // 测试：注入“经验溢出但未升级”的旧档状态，再跑结算，验证修复
+    debugSettle: function () {
+      if (!G.pets.length) return null;
+      var p = G.pets[0];
+      p.level = 1; p.exp = 1000;
+      var before = { level: p.level, exp: p.exp };
+      settlePendingExp();
+      return { before: before, after: { level: p.level, exp: p.exp } };
     },
     debugPoints: function (uid) {
       var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;

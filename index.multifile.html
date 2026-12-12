@@ -2646,7 +2646,9 @@ $('changeWeather').onclick=()=>{
   renderScene(); renderSpots(); toast('天气变成 '+weatherById(S.weather).name+' 了！去采采看');
 };
 $('resetBtn').onclick=()=>{
-  if(!confirm('确定重置存档？会清空地点、图鉴和金币。')) return;
+  if(!confirm('确定重置存档？会清空地点、图鉴、金币和全部幻兽数据。')) return;
+  // 主线存档 + RPG 幻兽存档两套 key 都要清，否则重进游戏幻兽还在
+  try{ localStorage.removeItem('yangchongji_rpg_v2'); }catch(e){}
   S=fresh(); save(); location.reload();
 };
 
