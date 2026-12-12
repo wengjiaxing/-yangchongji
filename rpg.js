@@ -73,7 +73,7 @@
   var ORBIT_R = 26;                  // 环绕半径（世界单位，约 1.6 格，贴近玩家身边）
   var ORBIT_PHASE = -Math.PI / 2;    // 固定起始角：1 号幻兽在玩家正前方（屏幕上方）
   var PET_SIZE = 12;                 // 出征幻兽体型（由原 18 缩小 1/3）
-  var PET_LABEL_GAP = 14;            // 标签相对幻兽顶部的抬高量
+  var PET_LABEL_GAP = 3;             // 标签相对幻兽顶部的抬高量（贴近头顶）
   // 第 i 只幻兽相对玩家的固定环绕位置（均匀分布，始终围在身边，不转圈）
   function orbitPos(i, total, t, px, pz) {
     var a = ORBIT_PHASE + (i / Math.max(1, total)) * Math.PI * 2;
@@ -542,15 +542,14 @@
     // 锚点对齐到底部（translate -100%）：整块标签浮在投影点上方，即幻兽头顶
     // 不设固定宽度：绝对定位默认 shrink-to-fit，宽度跟着文字走，避免长名字溢出互相压盖
     el.style.cssText = 'position:absolute;z-index:33;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap';
-    // 半透明底板：字压在场景/其他标签上时仍能读清
-    el.style.background = 'rgba(20,30,22,.52)';
-    el.style.borderRadius = '7px';
-    el.style.padding = '2px 5px 3px';
-    el.style.boxShadow = '0 1px 4px rgba(0,0,0,.35)';
+    // 无底板：文字靠描边阴影保证可读，画面更干净
+    el.style.padding = '0';
+    // 去掉底板后靠多方向描边保证文字在任意背景上都看得清
+    var outline = 'text-shadow:0 0 3px #000,1px 1px 2px #000,-1px -1px 2px #000,1px -1px 2px #000,-1px 1px 2px #000';
     var label = document.createElement('div');
-    label.style.cssText = 'font:700 10px/1.2 sans-serif;text-shadow:0 1px 2px #000;text-align:center;color:#fff;margin-bottom:1px;white-space:nowrap';
+    label.style.cssText = 'font:700 10px/1.2 sans-serif;' + outline + ';text-align:center;color:#fff;margin-bottom:1px;white-space:nowrap';
     var hpText = document.createElement('div');
-    hpText.style.cssText = 'font:700 9px/1 sans-serif;text-shadow:0 1px 2px #000;text-align:center;color:#ffe9a8;margin-bottom:2px;white-space:nowrap';
+    hpText.style.cssText = 'font:700 9px/1 sans-serif;' + outline + ';text-align:center;color:#ffe9a8;margin-bottom:2px;white-space:nowrap';
     var track = document.createElement('div');
     track.style.cssText = 'height:5px;width:60px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden;margin:0 auto';
     var fill = document.createElement('div');
