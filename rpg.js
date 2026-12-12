@@ -482,21 +482,24 @@
     if (ent.bar || !fxLayer) return;
     var el = document.createElement('div');
     el.className = 'rpg-bar';
-    el.style.cssText = 'position:absolute;z-index:33;transform:translate(-50%,-50%);pointer-events:none;width:46px';
+    // 锚点对齐到底部（translate -100%）：整块标签浮在投影点上方，即幻兽头顶
+    el.style.cssText = 'position:absolute;z-index:33;transform:translate(-50%,-100%);pointer-events:none;width:70px';
     var label = document.createElement('div');
-    label.style.cssText = 'font:700 10px/1 sans-serif;text-shadow:0 1px 2px #000;text-align:center;color:#fff;margin-bottom:2px';
+    label.style.cssText = 'font:700 10px/1.2 sans-serif;text-shadow:0 1px 2px #000,-1px 0 1px #000,1px 0 1px #000;text-align:center;color:#fff;margin-bottom:2px;white-space:nowrap';
+    var hpText = document.createElement('div');
+    hpText.style.cssText = 'font:700 9px/1 sans-serif;text-shadow:0 1px 2px #000;text-align:center;color:#fff;margin-bottom:2px';
     var track = document.createElement('div');
     track.style.cssText = 'height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden';
     var fill = document.createElement('div');
     fill.style.cssText = 'height:100%;background:#e53935;width:100%';
-    track.appendChild(fill); el.appendChild(label); el.appendChild(track);
+    track.appendChild(fill); el.appendChild(label); el.appendChild(hpText); el.appendChild(track);
     fxLayer.appendChild(el);
-    ent.bar = { el: el, fill: fill, label: label };
+    ent.bar = { el: el, fill: fill, label: label, hpText: hpText };
   }
   function updateBars(ts) {
     if (!fxLayer || !camera) return;
     var W = window.innerWidth, H = window.innerHeight;
-    function place(ent, wx, wz, height, name, star, hp, maxHp, color) {
+    function place(ent, wx, wz, height, name, star, level, hp, maxHp, color) {
       ensureBar(ent);
       if (!ent.bar) return;
       var v = new THREE.Vector3(wx, height, wz).project(camera);
@@ -506,17 +509,24 @@
       ent.bar.el.style.top = ((-v.y * .5 + .5) * H) + 'px';
       ent.bar.fill.style.width = Math.max(0, Math.round(hp / maxHp * 100)) + '%';
       ent.bar.fill.style.background = color;
-      ent.bar.label.textContent = (star ? '★'.repeat(star) + ' ' : '') + name;
+      // 头上标签：名字 + 星级 + 等级 + 血量数值（都在幻兽头顶）
+      var stars = star ? '★'.repeat(star) : '';
+      ent.bar.label.textContent = (stars ? stars + ' ' : '') + name + (level ? ' Lv.' + level : '');
+      ent.bar.hpText.textContent = '❤' + Math.max(0, Math.round(hp)) + '/' + Math.round(maxHp);
     }
     bosses.forEach(function (b) {
-      if (!b.bar && !b.dead) place(b, b.x, b.z, 26 + b.star * 2, b.sp.name, b.star, b.hp, b.maxHp, '#e53935');
+      var bh = 34 + b.star * 2;   // 抬到 BOSS 头顶上方
+      if (!b.bar && !b.dead) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
       else if (b.dead && b.bar) { b.bar.el.remove(); b.bar = null; }
-      else if (b.bar) place(b, b.x, b.z, 26 + b.star * 2, b.sp.name, b.star, b.hp, b.maxHp, '#e53935');
+      else if (b.bar) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
     });
     pets3d.forEach(function (p3) {
       var cfg = petByUid(p3.uid) || {};
-      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, 22,
-            (cfg.name || '宠') + (p3.down ? '(倒)' : ''), 0, p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
+      // 相邻幻兽标签一高一低错开，避免队形靠近时文字重叠
+      var labelH = 30 + (p3.slot % 2) * 11;
+      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, labelH,
+            (cfg.name || '宠') + (p3.down ? '(倒)' : ''), cfg.star || 0, cfg.level || 1,
+            p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
     });
   }
   function updateFloaters(ts) {
@@ -652,7 +662,7 @@
       '.rpg-shop-entry:hover{background:#5ec45f}' +
       '.rpg-bag-entry{right:16px;top:188px;background:#2196f3;color:#fff}' +
       '.rpg-bag-entry:hover{background:#42a5f5}' +
-      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:64vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:calc(100% - 250px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-shop.hidden,.rpg-bag.hidden{display:none}' +
       '.rpg-shop-coin{font-weight:700;color:#e69100}' +
       '.rpg-goods{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
@@ -666,7 +676,7 @@
       '.rpg-bag-item .rpg-goods-ic{font-size:22px}' +
       '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
       '.rpg-bag-stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border,#eee)}' +
-      '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;bottom:14px;width:300px;max-height:none;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;padding-bottom:24px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-panel.hidden{display:none}' +
       '.rpg-panel h3{margin:0 0 8px;font-size:15px;font-weight:600}' +
       '.rpg-pet{border:1px solid var(--border,#ddd);border-radius:10px;padding:8px;margin-bottom:8px}' +
@@ -703,7 +713,7 @@
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
       '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
       '.rpg-detail-mask.hidden{display:none}' +
-      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,380px);max-height:84vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:16px;padding:18px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:13px/1.6 var(--font-sans,sans-serif)}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,380px);max-height:calc(100% - 32px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:16px;padding:18px;padding-bottom:24px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:13px/1.6 var(--font-sans,sans-serif)}' +
       '.rpg-detail.hidden{display:none}' +
       '.rpg-detail h3{margin:0 0 2px;font-size:18px}' +
       '.rpg-detail .rpg-stars{font-size:15px;color:#ffb02e}' +
