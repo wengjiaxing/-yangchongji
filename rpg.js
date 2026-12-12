@@ -66,15 +66,15 @@
   var RARITY_BONUS = { 1: 0, 2: 1, 3: 2 };
   var BASE_STAR_W = [40, 28, 16, 9, 4, 2, 1];
 
-  // 出战编队：不再固定斜排，改为围绕玩家缓慢旋转的环形队形（用户拍板）
+  // 出战编队：围在玩家身边的固定环形站位（不旋转）
   var FORMATION = [
     { x: -34, z: 16 }, { x: 34, z: 16 }, { x: -46, z: 36 }, { x: 46, z: 36 }, { x: 0, z: 54 }
   ]; // 旧队形保留仅供调试 API 兼容，实际已不用
   var ORBIT_R = 40;                  // 环绕半径（世界单位，约 2.5 格）
-  var ORBIT_SPEED = 0.00022;         // 弧度/毫秒：约 28 秒转一圈
-  // 第 i 只幻兽在 t 时刻相对玩家的环绕位置（均匀分布 + 整体缓慢旋转）
+  var ORBIT_PHASE = -Math.PI / 2;    // 固定起始角：1 号幻兽在玩家正前方（屏幕上方）
+  // 第 i 只幻兽相对玩家的固定环绕位置（均匀分布，始终围在身边，不转圈）
   function orbitPos(i, total, t, px, pz) {
-    var a = (i / Math.max(1, total)) * Math.PI * 2 + t * ORBIT_SPEED;
+    var a = ORBIT_PHASE + (i / Math.max(1, total)) * Math.PI * 2;
     return { x: px + Math.cos(a) * ORBIT_R, z: pz + Math.sin(a) * ORBIT_R };
   }
   var TEAM_SIZE = 5;                 // 出战宠数量
@@ -559,14 +559,16 @@
   }
   function updateBars(ts) {
     if (!fxLayer || !camera) return;
-    var W = window.innerWidth, H = window.innerHeight;
+    // 关键：画布与标签层都在 #scene 内，投影必须用叠加层实际尺寸，不能用 window。
+    // PC 上 #scene 比窗口小一大截（标题栏/边距），用 window 会让所有标签整体偏移 → "位置不同步"。
+    var W = fxLayer.clientWidth || window.innerWidth;
+    var H = fxLayer.clientHeight || window.innerHeight;
     function place(ent, wx, wz, height, name, star, level, hp, maxHp, color) {
       ensureBar(ent);
       if (!ent.bar) return;
       var v = new THREE.Vector3(wx, height, wz).project(camera);
       var isPet = ent.__barKind === 'pet';
-      // 用户要求：每只幻兽标签都要显示（重叠没关系），不再因避让或视野裁剪隐藏。
-      // BOSS 仅在超出远裁剪时隐藏，避免屏幕边缘出现没有实体的标签。
+      // 每只幻兽标签全部显示（重叠没关系）；BOSS 仅在超出远裁剪时隐藏
       if (!isPet && v.z > 1) { ent.bar.el.style.display = 'none'; return; }
       var el = ent.bar.el;
       el.style.display = 'block';
@@ -577,15 +579,12 @@
                  esc(name) + (level ? ' Lv.' + level : '') + '</span>';
       if (ent.bar.labelHTML !== html) { ent.bar.label.innerHTML = html; ent.bar.labelHTML = html; }
       ent.bar.hpText.textContent = '❤' + Math.max(0, Math.round(hp)) + '/' + Math.round(maxHp);
-      // 投影坐标异常兜底；整块标签夹在屏幕内，不再互相顶开（允许重叠）
+      // 严格按投影定位，贴在幻兽头顶；不做夹取/错高，保证位置与实体同步
       var cx = (v.x * .5 + .5) * W, by = (-v.y * .5 + .5) * H;
       if (!isFinite(cx)) cx = W / 2;
       if (!isFinite(by)) by = H / 2;
-      var bw = el.offsetWidth || 80, bh = el.offsetHeight || 32;
-      var x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, cx));
-      var bottom = Math.max(bh + 4, Math.min(H - 4, by));
-      el.style.left = x + 'px';
-      el.style.top = bottom + 'px'; // 锚点=底边（translate -100%）
+      el.style.left = cx + 'px';
+      el.style.top = by + 'px'; // 锚点=底边（translate -100%）
     }
     bosses.forEach(function (b) {
       var bh = 34 + b.star * 2;
@@ -597,16 +596,16 @@
     pets3d.forEach(function (p3) {
       var cfg = petByUid(p3.uid) || {};
       p3.__barKind = 'pet';
-      // 相邻幻兽轻微一高一低错开，纯视觉错落，不做遮挡隐藏
-      var labelH = 32 + (p3.slot % 2) * 11;
-      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, labelH,
+      // 统一高度，标签严格贴在幻兽头顶，不做奇偶错开
+      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, 32,
             (cfg.name || '宠') + (p3.down ? '(倒)' : ''), cfg.star || 0, cfg.level || 1,
             p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
     });
   }
   function updateFloaters(ts) {
     if (!fxLayer || !camera) return;
-    var W = window.innerWidth, H = window.innerHeight;
+    var W = fxLayer.clientWidth || window.innerWidth;
+    var H = fxLayer.clientHeight || window.innerHeight;
     floaters = floaters.filter(function (f) {
       f.t += 0.016;
       if (f.t > 1.1) { if (f.el) f.el.remove(); return false; }

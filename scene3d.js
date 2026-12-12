@@ -523,7 +523,7 @@
         if (GH_VIEWS.front && GH_VIEWS.back && GH_VIEWS.side) rebuildGhibliHero();
       };
       img.onerror = function () { console.warn('[ghibli] hero view failed: ' + view); };
-      img.src = 'assets/characters/views/' + view + '.png';
+      img.src = 'assets/ghibli/views/' + view + '.png';
     });
   }
 
