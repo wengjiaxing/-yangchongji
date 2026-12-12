@@ -9,8 +9,8 @@
    - 城市矩形安全区（村子/镇上），进区所有战斗实体停战归位。
    - 5 只出战宠编队跟随；玩家范围内有怪自动出击，攻击后回到玩家身边。
    - 玩家无血条；5 只宠全倒=战败自动回城；野外补给点靠近全队复活。
-   - BOSS 死后掉宝宝；钓鱼式捕捉（移动光标 × 范围点击），星级越高越难。
-   - 宝宝栏 + 梦幻原版打书（随机覆盖）。
+   - BOSS 死后掉幻兽；钓鱼式捕捉（移动光标 × 范围点击），星级越高越难。
+   - 幻兽栏 + 梦幻原版打书（随机覆盖）。
    开关：?rpg=0 整体关闭回退旧玩法。
 
    所有可调参数集中在下方【配置】区，改一行即全局生效（不写死在逻辑里）。
@@ -81,8 +81,8 @@
   var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id
   // 商店：用主游戏金币（window.__wallet）购买捕捉道具，打通菜园赚钱→RPG花费的闭环
   var SHOP = [
-    { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉宝宝必备，每次消耗 1 张' },
-    { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给宝宝打书，随机学一个新技能' },
+    { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉幻兽必备，每次消耗 1 张' },
+    { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给幻兽打书，随机学一个新技能' },
     { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
   ];
 
@@ -129,14 +129,15 @@
 
   /* ============================ 存档 ============================ */
   function freshSave() {
-    // 一期送 5 只不同星级宝宝，直接凑满编队可玩
+    // 一期送 5 只不同星级幻兽，直接凑满编队可玩
     var seeds = [
       ['cai_shui', 3], ['ting_shui', 2], ['dujiao', 4], ['qixing', 1], ['yinghuo', 5]
     ];
     return {
       pets: seeds.map(function (s, i) {
         var sp = SPECIES.find(function (x) { return x.id === s[0]; });
-        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'], level: 1 };
+        // active: 是否出战。每只幻兽独立标记，下阵后不再占用编队位
+        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'], level: 1, active: true };
       }),
       active: 1, uidSeq: seeds.length + 1,
       items: { net: 8, book: 5, perfect: 1 },
@@ -149,6 +150,8 @@
       if (!raw || typeof raw !== 'object') return freshSave();
       var d = freshSave();
       raw.pets = Array.isArray(raw.pets) && raw.pets.length ? raw.pets : d.pets;
+      // 旧存档没有 active 字段：按原来的“数组前 TEAM_SIZE 只出战”迁移，避免存档丢失编队
+      raw.pets.forEach(function (p, i) { if (typeof p.active !== 'boolean') p.active = i < TEAM_SIZE; });
       raw.items = Object.assign({}, d.items, raw.items || {});
       raw.uidSeq = raw.uidSeq || raw.pets.length + 1;
       raw.active = raw.active || raw.pets[0].uid;
@@ -248,7 +251,8 @@
   }
 
   /* ---------------- 队伍 ---------------- */
-  function teamPets() { return G.pets.slice(0, TEAM_SIZE); }
+  // 出战编队：按每只幻兽自己的 active 标记决定，最多 TEAM_SIZE 只
+  function teamPets() { return G.pets.filter(function (p) { return p.active; }).slice(0, TEAM_SIZE); }
   function syncTeamMeshes() {
     var team = teamPets();
     // 移除多余的（队伍缩小时）
@@ -269,6 +273,17 @@
     });
   }
   function petByUid(uid) { return G.pets.find(function (p) { return p.uid === uid; }); }
+  // 幻兽血量：出战中的读 3D 实体实时值；待命的读存档字段（缺省视为满血）
+  function petHp(pet) {
+    var max = petStat(pet).maxHp;
+    var p3 = pets3d.find(function (p) { return p.uid === pet.uid; });
+    if (p3) return { hp: Math.max(0, Math.round(p3.hp)), max: p3.maxHp || max };
+    return { hp: pet.hp != null ? Math.max(0, Math.min(pet.hp, max)) : max, max: max };
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
   function popFloater(x, z, text, color) { floaters.push({ x: x, z: z, text: text, color: color, t: 0 }); }
 
   /* ---------------- 刷新 / 战斗 ---------------- */
@@ -309,7 +324,7 @@
     var vis = makeBugMesh(b.sp.shape, STAR_COLORS[b.star - 1], 14, b.star);
     vis.group.position.set(b.x + 6, 0, b.z + 6);
     drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
-    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 宝宝出现了！靠近点捕捉');
+    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 幻兽出现了！靠近点捕捉');
     renderPanel();
   }
   function reviveAll(reason) {
@@ -448,7 +463,7 @@
       reviveAll('全队力竭，自动回城休整…');
     }
 
-    // 掉落宝宝
+    // 掉落幻兽
     drops.forEach(function (d) {
       d.t += dt;
       d.vis.body.rotation.y += dt * 1.5;
@@ -563,7 +578,7 @@
     var z = $('rpgCapZone');
     z.style.left = (cap.zoneX * 100) + '%';
     z.style.width = (cfg.zone * 100) + '%';
-    $('rpgCapTitle').textContent = '捕捉 ' + '★'.repeat(cap.d.star) + ' ' + cap.d.sp.name + '宝宝';
+    $('rpgCapTitle').textContent = '捕捉 ' + '★'.repeat(cap.d.star) + ' ' + cap.d.sp.name + '幻兽';
     $('rpgCapScore').textContent = '命中 ' + cap.hits + '/' + cfg.need + ' · 剩余机会 ' + (cfg.tries - cap.tries);
     // 命中格
     var cells = '';
@@ -613,16 +628,17 @@
     var capBtn = $('rpgCapture'); if (capBtn) capBtn.style.display = 'none';
     if (success) {
       var uid = G.uidSeq++;
-      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'], level: 1 });
+      // 新捕获的幻兽默认待命，玩家可在幻兽栏手动上阵
+      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'], level: 1, active: false });
       G.captures++;
       syncTeamMeshes();
     }
     persist(); renderPanel(); renderBag(); closeCap();
-    toast(overrideMsg || (success ? ('✨ 捕捉成功！' + '★'.repeat(d.star) + ' ' + d.sp.name + ' 已入栏') : '捕捉失败…宝宝逃走了'));
+    toast(overrideMsg || (success ? ('✨ 捕捉成功！' + '★'.repeat(d.star) + ' ' + d.sp.name + ' 已入栏') : '捕捉失败…幻兽逃走了'));
   }
   function doCapture() {
     var d = drops.find(function (x) { return x.near; });
-    if (!d) { toast('先走近宝宝再捕捉'); return; }
+    if (!d) { toast('先走近幻兽再捕捉'); return; }
     openCapture(d);
   }
 
@@ -677,7 +693,30 @@
       '.rpg-cap-cell{width:18px;height:8px;border-radius:4px;background:var(--muted,#ddd)}' +
       '.rpg-cap-cell.hit{background:#4caf50}' +
       '.rpg-cap-hit{width:100%;background:#e91e63;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px;cursor:pointer}' +
-      '.rpg-cap-tip{font-size:11px;color:var(--muted-foreground,#888);text-align:center;margin-top:8px}';
+      '.rpg-cap-tip{font-size:11px;color:var(--muted-foreground,#888);text-align:center;margin-top:8px}' +
+      // —— 幻兽：血量 / 上阵下阵 / 独立属性面板 ——
+      '.rpg-act.red{background:#e53935;color:#fff}' +
+      '.rpg-act.detail{background:#2196f3;color:#fff}' +
+      '.rpg-hpbar{height:8px;background:rgba(0,0,0,.13);border-radius:6px;overflow:hidden;margin:4px 0}' +
+      '.rpg-hpbar>i{display:block;height:100%;background:linear-gradient(90deg,#43a047,#8bc34a);transition:width .25s}' +
+      '.rpg-hpbar.low>i{background:linear-gradient(90deg,#e53935,#ff9800)}' +
+      '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
+      '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
+      '.rpg-detail-mask.hidden{display:none}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,380px);max-height:84vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:16px;padding:18px;box-shadow:0 14px 50px rgba(0,0,0,.45);font:13px/1.6 var(--font-sans,sans-serif)}' +
+      '.rpg-detail.hidden{display:none}' +
+      '.rpg-detail h3{margin:0 0 2px;font-size:18px}' +
+      '.rpg-detail .rpg-stars{font-size:15px;color:#ffb02e}' +
+      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--border,#eee);font-size:12px}' +
+      '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:600}' +
+      '.rpg-detail-hp{margin-top:12px;font-size:12px}' +
+      '.rpg-detail-hp .rpg-hpbar{height:14px;margin:6px 0}' +
+      '.rpg-detail-btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}' +
+      '.rpg-detail-btns button{flex:1;min-width:72px;padding:9px 6px;border:0;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer}' +
+      '.rpg-btn-red{background:#e53935;color:#fff}' +
+      '.rpg-btn-off{background:#ffb02e;color:#5a3a00}' +
+      '.rpg-btn-close{background:var(--muted,#eee);color:var(--foreground,#222)}' +
+      '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--border,#ddd);border-radius:7px;background:var(--card,#fff);color:inherit}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -685,6 +724,7 @@
     var host = $('scene') || document.body;
     // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
     function togglePanel(id, render) {
+      closeDetail();
       ['rpgPanel', 'rpgShop', 'rpgBag'].forEach(function (x) {
         if (x !== id && $(x)) $(x).classList.add('hidden');
       });
@@ -717,8 +757,15 @@
     var bag = document.createElement('div');
     bag.className = 'rpg-bag hidden'; bag.id = 'rpgBag'; host.appendChild(bag);
 
+    // 幻兽独立属性面板（遮罩 + 卡片）
+    var mask = document.createElement('div');
+    mask.className = 'rpg-detail-mask hidden'; mask.id = 'rpgDetailMask';
+    mask.onclick = closeDetail; host.appendChild(mask);
+    var detail = document.createElement('div');
+    detail.className = 'rpg-detail hidden'; detail.id = 'rpgDetail'; host.appendChild(detail);
+
     var cap = document.createElement('button');
-    cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉宝宝';
+    cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉幻兽';
     cap.onclick = doCapture; host.appendChild(cap);
 
     var toastEl = document.createElement('div');
@@ -727,7 +774,7 @@
     var game = document.createElement('div');
     game.className = 'rpg-capgame hidden'; game.id = 'rpgCapGame';
     game.innerHTML =
-      '<div class="rpg-cap-h"><b id="rpgCapTitle">捕捉宝宝</b><span class="rpg-cap-score" id="rpgCapScore"></span></div>' +
+      '<div class="rpg-cap-h"><b id="rpgCapTitle">捕捉幻兽</b><span class="rpg-cap-score" id="rpgCapScore"></span></div>' +
       '<div style="font-size:11px;color:var(--muted-foreground,#888)">光标进入绿色范围时点击，点早/点晚都算失误</div>' +
       '<div class="rpg-cap-track" id="rpgCapTrack"><div class="rpg-cap-zone" id="rpgCapZone"></div><div class="rpg-cap-cursor" id="rpgCapCursor"></div></div>' +
       '<div class="rpg-cap-cells" id="rpgCapCells"></div>' +
@@ -744,32 +791,95 @@
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
-    var head = '<h3>🐾 宝宝栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>';
+    var head = '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>';
     var team = teamPets();
-    var list = G.pets.map(function (x) {
+    // 出战的排前面，一眼看清编队；每只幻兽保留自己的独立数据
+    var ordered = G.pets.slice().sort(function (a, b) { return (b.active ? 1 : 0) - (a.active ? 1 : 0); });
+    var list = ordered.map(function (x) {
       var inTeam = team.indexOf(x) >= 0;
       var elem = elemOf((SPECIES.find(function (s) { return s.id === x.sid; }) || {}).shape);
       var st = petStat(x);
+      var hp = petHp(x);
+      var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
       var skills = (x.skills || []).map(function (id) {
         var sk = skillById(id);
         return '<span class="rpg-skill">' + sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '') + '</span>';
       }).join('');
       return '<div class="rpg-pet ' + (inTeam ? 'active' : '') + '">' +
-        '<div><b>' + x.name + '</b> <span class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + '</span> ' +
+        '<div><b class="rpg-name" data-detail="' + x.uid + '">' + esc(x.name) + '</b> ' +
+        '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + '</span> ' +
         '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
+        '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="rpg-mini">血量 ' + hp.hp + ' / ' + hp.max + '</div>' +
         '<div>' + skills + '</div>' +
-        '<button class="rpg-act ' + (inTeam ? 'gray' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '出战中' : '上阵') + '</button> ' +
+        '<button class="rpg-act ' + (inTeam ? 'red' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '下阵' : '上阵') + '</button> ' +
+        '<button class="rpg-act detail" data-detail="' + x.uid + '">属性</button> ' +
         '<button class="rpg-act book" data-book="' + x.uid + '">打书 (-1)</button>' +
         '</div>';
     }).join('');
     p.innerHTML = head + list + '<div class="rpg-mini">击败 ' + G.bossKills + ' · 捕获 ' + G.captures + ' · 战败 ' + G.defeats + ' · 出战 ' + team.length + '/' + TEAM_SIZE + '</div>';
     p.querySelectorAll('[data-act]').forEach(function (b) {
-      b.onclick = function () { swapInTeam(+b.getAttribute('data-act')); };
+      b.onclick = function () { toggleTeam(+b.getAttribute('data-act')); };
+    });
+    p.querySelectorAll('[data-detail]').forEach(function (b) {
+      b.onclick = function () { openDetail(+b.getAttribute('data-detail')); };
     });
     p.querySelectorAll('[data-book]').forEach(function (b) {
       b.onclick = function () { doBook(+b.getAttribute('data-book')); };
     });
-    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 宝宝 ' + G.pets.length;
+    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 幻兽 ' + G.pets.length;
+  }
+  /* ---------------- 幻兽独立属性面板 ---------------- */
+  var detailUid = null;
+  function openDetail(uid) {
+    if (!petByUid(uid)) return;
+    detailUid = uid;
+    var mask = $('rpgDetailMask'), box = $('rpgDetail');
+    if (mask) mask.classList.remove('hidden');
+    if (box) { box.classList.remove('hidden'); renderDetail(); }
+  }
+  function closeDetail() {
+    detailUid = null;
+    var mask = $('rpgDetailMask'), box = $('rpgDetail');
+    if (mask) mask.classList.add('hidden');
+    if (box) box.classList.add('hidden');
+  }
+  function renderDetail() {
+    var box = $('rpgDetail'); if (!box || detailUid == null) return;
+    var x = petByUid(detailUid); if (!x) { closeDetail(); return; }
+    var sp = SPECIES.find(function (s) { return s.id === x.sid; }) || SPECIES[0];
+    var elem = elemOf(sp.shape);
+    var st = petStat(x);
+    var hp = petHp(x);
+    var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
+    var skills = (x.skills || []).map(function (id) {
+      var sk = skillById(id);
+      return sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '');
+    }).join(' / ') || '（暂无技能）';
+    var inTeam = !!x.active;
+    box.innerHTML =
+      '<h3>🐾 ' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '</span></h3>' +
+      '<div class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + '</span></div>' +
+      '<div class="rpg-detail-row"><span>元素系别</span><b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b></div>' +
+      '<div class="rpg-detail-row"><span>出战状态</span><b>' + (inTeam ? '出战中' : '待命') + '</b></div>' +
+      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + ' / ' + hp.max + '</b></span>' +
+        '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div></div>' +
+      '<div class="rpg-detail-row"><span>⚔️ 攻击</span><b>' + st.atk + '</b></div>' +
+      '<div class="rpg-detail-row"><span>🎯 技能 ' + (x.skills || []).length + '/' + st.slot + '</span><b>' + esc(skills) + '</b></div>' +
+      '<div class="rpg-detail-row"><span>名字</span><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>' +
+      '<div class="rpg-detail-btns">' +
+        '<button id="rpgDetailTeam" class="' + (inTeam ? 'rpg-btn-red' : 'rpg-btn-off') + '">' + (inTeam ? '下阵' : '上阵') + '</button>' +
+        '<button id="rpgDetailBook" class="rpg-act book">打书 (-1)</button>' +
+        '<button id="rpgDetailClose" class="rpg-btn-close">关闭</button>' +
+      '</div>';
+    $('rpgDetailClose').onclick = closeDetail;
+    $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
+    $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
+    $('rpgNameSave').onclick = function () {
+      var v = ($('rpgNameInput').value || '').trim();
+      if (!v) { toast('名字不能为空'); return; }
+      x.name = v; persist(); renderPanel(); renderDetail(); toast('已改名为 ' + v);
+    };
   }
   function getCoin() {
     var w = window.__wallet;
@@ -819,7 +929,7 @@
     }).join('');
     var stats =
       '<div style="margin-top:12px;font-size:12px">' +
-      '<div class="rpg-bag-stat"><span>宝宝数量</span><b>' + G.pets.length + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>幻兽数量</span><b>' + G.pets.length + '</b></div>' +
       '<div class="rpg-bag-stat"><span>出战编队</span><b>' + teamPets().length + '/' + TEAM_SIZE + '</b></div>' +
       '<div class="rpg-bag-stat"><span>击败 BOSS</span><b>' + G.bossKills + '</b></div>' +
       '<div class="rpg-bag-stat"><span>成功捕获</span><b>' + G.captures + '</b></div>' +
@@ -827,12 +937,24 @@
       '</div>';
     s.innerHTML = head + items + stats;
   }
-  function swapInTeam(uid) {
-    var i = G.pets.findIndex(function (x) { return x.uid === uid; });
-    if (i < 0 || i < TEAM_SIZE) return;   // 已在出战队
-    var t = G.pets.splice(i, 1)[0];
-    G.pets.splice(TEAM_SIZE - 1, 0, t);   // 换掉出战队最后一只的位置
-    persist(); syncTeamMeshes(); renderPanel(); toast(t.name + ' 已上阵');
+  // 上阵 / 下阵：每只幻兽按自己的 active 标记独立控制，不再靠数组位置顶替
+  function toggleTeam(uid) {
+    var pet = G.pets.find(function (x) { return x.uid === uid; });
+    if (!pet) return;
+    if (pet.active) {
+      var p3 = pets3d.find(function (p) { return p.uid === uid; });
+      if (p3) pet.hp = Math.max(0, Math.round(p3.hp));  // 记住下阵时的血量，待命时显示
+      pet.active = false;
+      toast(pet.name + ' 已下阵');
+    } else {
+      if (teamPets().length >= TEAM_SIZE) {
+        toast('出战已满 ' + TEAM_SIZE + ' 只，请先下阵一只');
+        return;
+      }
+      pet.active = true;
+      toast(pet.name + ' 已上阵');
+    }
+    persist(); syncTeamMeshes(); renderPanel(); renderBag();
   }
   function doBook(uid) {
     if (G.items.book <= 0) { toast('技能书用完了'); return; }
@@ -876,7 +998,7 @@
       var main = $('mainScreen');
       var vis = main && !main.classList.contains('hidden');
       var e = $('rpgEntry'); if (e) e.style.display = vis ? 'block' : 'none';
-      if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); }
+      if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail(); }
     }, 500);
     requestAnimationFrame(loop);
   }
