@@ -222,6 +222,8 @@
     var changed = false;
     G.pets.forEach(function (pet) {
       var guard = 0;
+      // 升级前先固化旧分配，这样补结算升出来的等级才会发 5 点/级的自由点
+      if ((pet.exp || 0) >= expNeed(pet.level)) petPoints(pet);
       while (pet.level < MAX_LEVEL && (pet.exp || 0) >= expNeed(pet.level) && guard++ < 500) {
         pet.exp -= expNeed(pet.level); pet.level++; changed = true;
       }
@@ -1142,6 +1144,7 @@
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
+    settlePendingExp();   // 显示前兜底结算：运行期只要经验溢出就立刻升级，不再只靠启动时那一次
     var head = '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>';
     var team = teamPets();
     // 出战的排前面，一眼看清编队；每只幻兽保留自己的独立数据
@@ -1201,6 +1204,7 @@
   }
   function renderDetail() {
     var box = $('rpgDetail'); if (!box || detailUid == null) return;
+    settlePendingExp();   // 面板打开/刷新时同样兜底结算，杜绝"经验溢出却停在旧等级"
     var x = petByUid(detailUid); if (!x) { closeDetail(); return; }
     var sp = SPECIES.find(function (s) { return s.id === x.sid; }) || SPECIES[0];
     var elem = elemOf(sp.shape);
@@ -1486,6 +1490,17 @@
       var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
       if (detailUid != null) renderDetail();
       return { before: before, after: pet.level, ups: ups, exp: pet.exp, free: freePoints(pet) };
+    },
+    debugExp: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      return { level: pet.level, exp: pet.exp, need: expNeed(pet.level),
+               overflow: (pet.exp || 0) >= expNeed(pet.level), free: freePoints(pet) };
+    },
+    // 模拟异常存档：直接把经验写成溢出（不走 addExp），用来验证渲染前兜底结算
+    debugForceOverflow: function (uid, amount) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      pet.exp = expNeed(pet.level) + (amount || 10);
+      return { level: pet.level, exp: pet.exp, need: expNeed(pet.level) };
     },
     // 测试：注入“经验溢出但未升级”的旧档状态，再跑结算，验证修复
     debugSettle: function () {
