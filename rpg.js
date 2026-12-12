@@ -183,7 +183,8 @@
       pets: seeds.map(function (s, i) {
         var sp = SPECIES.find(function (x) { return x.id === s[0]; });
         // active: 是否出战。每只幻兽独立标记，下阵后不再占用编队位
-        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'], level: 1, active: true };
+        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'],
+                 level: 1, exp: 0, qualitySeed: Math.random(), active: true };
       }),
       active: 1, uidSeq: seeds.length + 1,
       items: { net: 8, book: 5, perfect: 1 },
@@ -196,8 +197,13 @@
       if (!raw || typeof raw !== 'object') return freshSave();
       var d = freshSave();
       raw.pets = Array.isArray(raw.pets) && raw.pets.length ? raw.pets : d.pets;
-      // 旧存档没有 active 字段：按原来的“数组前 TEAM_SIZE 只出战”迁移，避免存档丢失编队
-      raw.pets.forEach(function (p, i) { if (typeof p.active !== 'boolean') p.active = i < TEAM_SIZE; });
+      // 旧存档迁移：active 编队标记 + 等级/经验/资质种子（首次读档按当前等级补经验起点）
+      raw.pets.forEach(function (p, i) {
+        if (typeof p.active !== 'boolean') p.active = i < TEAM_SIZE;
+        p.level = clampLv(p.level || 1);
+        if (typeof p.exp !== 'number' || p.exp < 0) p.exp = 0;
+        if (!p.qualitySeed) p.qualitySeed = Math.random();   // 同星级个体资质微差异的种子
+      });
       raw.items = Object.assign({}, d.items, raw.items || {});
       raw.uidSeq = raw.uidSeq || raw.pets.length + 1;
       raw.active = raw.active || raw.pets[0].uid;
@@ -229,17 +235,94 @@
     for (var k = 0; k < w.length; k++) { r -= w[k]; if (r <= 0) return k + 1; }
     return 1;
   }
+  /* ===== 幻兽成长体系（梦幻西游召唤兽公式，适配本游戏） =====
+     五维=体质/魔力/力量/耐力/敏捷；每级5点潜力按系别自动分配
+     成长率由星级决定（1★1.00 → 7★1.30），资质由系别倾向×星级档位决定
+     派生属性走梦幻公式：气血/魔法/伤害/防御/速度/灵力，满级 150 */
+  var MAX_LEVEL = 150;
+  var GROWTH_BY_STAR = [1.00, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30];
+  var QUALITY_BASE = { hp: 4500, mp: 1300, atk: 1200, def: 1100, spd: 1200 };
+  // 系别资质倾向（梦幻式：甲壳血防高、飞行速度快、水生法资高、鸣跃攻资高）
+  var QUALITY_TREND = {
+    wind:  { hp: .85, mp: 1.00, atk: 1.00, def: .90, spd: 1.25 },
+    water: { hp: 1.00, mp: 1.30, atk: .85, def: .95, spd: 1.00 },
+    shell: { hp: 1.25, mp: .85, atk: .95, def: 1.25, spd: .80 },
+    leap:  { hp: 1.00, mp: .85, atk: 1.25, def: 1.00, spd: 1.10 }
+  };
+  // 每级 5 点潜力按系别分配：[体质, 魔力, 力量, 耐力, 敏捷]
+  var POINT_TREND = {
+    wind:  [1, 0, 2, 0, 2],
+    water: [2, 2, 0, 0, 1],
+    shell: [2, 0, 1, 2, 0],
+    leap:  [1, 0, 3, 0, 1]
+  };
+  var POINT_KEYS = ['body', 'magic', 'strength', 'stamina', 'agile'];
+  var POINT_NAME = { body: '体质', magic: '魔力', strength: '力量', stamina: '耐力', agile: '敏捷' };
+  var QUALITY_NAME = { hp: '体力资质', mp: '法力资质', atk: '攻击资质', def: '防御资质', spd: '速度资质' };
+  function clampLv(n) { return Math.max(1, Math.min(MAX_LEVEL, Math.round(n || 1))); }
+  function petElem(pet) {
+    var sp = SPECIES.find(function (s) { return s.id === (pet && pet.sid); }) || SPECIES[0];
+    return elemOf(sp.shape);
+  }
+  // 五项资质：系别倾向 × 星级档位（1★0.68 → 7★1.16）
+  function petQuality(pet) {
+    var star = Math.max(1, Math.min(7, pet.star || 3));
+    var trend = QUALITY_TREND[petElem(pet)] || QUALITY_TREND.leap;
+    var starMul = 0.60 + star * 0.08;
+    var seed = typeof pet.qualitySeed === 'number' ? pet.qualitySeed : 0.5;
+    var q = { growth: GROWTH_BY_STAR[star - 1] };
+    // 同种同星的个体资质在 ±4% 内浮动，让每只幻兽略有不同
+    Object.keys(QUALITY_BASE).forEach(function (k) {
+      var ind = 0.96 + (Math.sin(seed * 97.3 + k.charCodeAt(0) * 1.7) * 0.5 + 0.5) * 0.08;
+      q[k] = Math.round(QUALITY_BASE[k] * trend[k] * starMul * ind);
+    });
+    return q;
+  }
+  // 五维属性点：L×5 按系别比例分配
+  function petPoints(pet) {
+    var L = clampLv(pet.level), trend = POINT_TREND[petElem(pet)] || POINT_TREND.leap;
+    var total = L * 5, sum = trend.reduce(function (a, b) { return a + b; }, 0), assigned = 0;
+    var pts = {};
+    POINT_KEYS.forEach(function (k, i) {
+      if (i === POINT_KEYS.length - 1) pts[k] = total - assigned;
+      else { pts[k] = Math.round(total * trend[i] / sum); assigned += pts[k]; }
+    });
+    return pts;
+  }
   function petStat(pet) {
-    var star = pet.star || 3;
-    return { maxHp: 60 + star * 22 + (pet.level - 1) * 8, atk: 8 + star * 4 + (pet.level - 1) * 2, slot: star };
+    var star = Math.max(1, Math.min(7, pet.star || 3));
+    var L = clampLv(pet.level), q = petQuality(pet), g = q.growth, pts = petPoints(pet);
+    // 梦幻端游公式 + 少量 0 级基础值（宝宝出生自带属性）
+    var maxHp = Math.round(q.hp * .03 + L * q.hp / 1000 + pts.body * g * 6);
+    var mp    = Math.round(q.mp * .04 + L * q.mp / 500 + pts.magic * g * 3);
+    var atk   = Math.round(q.atk * .02 + L * q.atk * (14 + 10 * g) / 7500 + pts.strength * g);
+    var def   = Math.round(q.def * .015 + L * q.def * (9.4 + 19 / 3 * g) / 7500 + pts.stamina * g * 4 / 3);
+    var spd   = Math.round(q.spd * .01 + pts.agile * q.spd / 1000);
+    var spi   = Math.round(q.mp * .02 + L * (q.mp + 1662) * (1 + g) / 7500 +
+                 pts.body * .3 + pts.stamina * .2 + pts.strength * .4 + pts.magic * .7);
+    return { maxHp: maxHp, mp: mp, atk: atk, def: def, spd: spd, spi: spi,
+             growth: g, quality: q, points: pts, slot: star, level: L };
   }
   function dmgOf(pet, skill) {
     var st = petStat(pet);
-    var elem = skill.elem || elemOf(pet.sid ? (SPECIES.find(function (s) { return s.id === pet.sid; }) || {}).shape : '');
-    var base = st.atk + skill.power;
+    var elem = skill.elem || petElem(pet);
+    // 法系技能走灵力，物理技能走伤害
+    var base = (skill.elem ? st.spi : st.atk) + skill.power;
     var region = (window.S && window.S.region) || 'shui';
     if (HOME_BONUS[region] === elem) base *= 1.3;
     return Math.round(base * (0.85 + Math.random() * 0.3));
+  }
+  // 升级经验曲线（梦幻式随等级递增）
+  function expNeed(level) { return Math.round(100 * Math.pow(level, 1.5) + 100 * level); }
+  function addExp(pet, amount) {
+    if (pet.level >= MAX_LEVEL) return 0;
+    pet.exp = (pet.exp || 0) + amount;
+    var ups = 0;
+    while (pet.level < MAX_LEVEL && pet.exp >= expNeed(pet.level)) {
+      pet.exp -= expNeed(pet.level); pet.level++; ups++;
+    }
+    if (pet.level >= MAX_LEVEL) pet.exp = 0;
+    return ups;
   }
   function inCity(x, z) {
     return CITIES.some(function (c) { return x >= c.x1 && x <= c.x2 && z >= c.z1 && z <= c.z2; });
@@ -355,12 +438,19 @@
       if (!inCity(c.x, c.z) && c.x > 0 && c.z > 0 && c.x < 88 * T && c.z < 60 * T) { pt = c; break; }
     }
     if (!pt) pt = { x: pp.x + 14 * T, z: pp.z };
-    var hp = 55 + star * 30;
+    // 野怪等级跟随出战队伍平均等级，属性用与幻兽相同的成长公式（按虫种/星级）
+    var team = teamPets();
+    var bossLv = team.length
+      ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length)
+      : 1;
+    var fake = { sid: sp.id, star: star, level: bossLv, qualitySeed: Math.random() };
+    var bst = petStat(fake);
+    var hp = Math.max(30, Math.round(bst.maxHp * 1.1));   // 野怪血量略高于同级幻兽
     // 怪物本身就是昆虫（孵化美术），加大尺寸让它一眼看得见
     var vis = makeBugMesh(sp, STAR_COLORS[star - 1], 30 + star * 3, star);
     bosses.push({
-      sp: sp, star: star, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
-      atk: 5 + star * 3, home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
+      sp: sp, star: star, level: bossLv, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
+      atk: Math.max(4, Math.round(bst.atk * .35)), home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
       vis: vis, phase: Math.random() * 6.28, dead: false, respawn: 0, hitCd: 0
     });
   }
@@ -375,8 +465,23 @@
   }
   function killBoss(b) {
     b.dead = true; b.respawn = 18; b.vis.group.visible = false;
-    G.bossKills++; persist();
-    popFloater(b.x, b.z, '击败！', '#ffd54f');
+    G.bossKills++;
+    // 击杀经验：按野怪等级与星级结算，给出战的每只幻兽（倒地的不拿）
+    var gain = Math.max(6, Math.round(expNeed(b.level || 1) * (0.18 + b.star * 0.04)));
+    var ups = [];
+    teamPets().forEach(function (pet) {
+      var p3 = pets3d.find(function (q) { return q.uid === pet.uid; });
+      if (p3 && p3.down) return;                 // 倒地幻兽不分经验
+      var before = pet.level;
+      var lvUps = addExp(pet, gain);
+      if (lvUps > 0) {
+        ups.push(pet.name + ' Lv.' + before + '→' + pet.level);
+        if (p3) { var ns = petStat(pet); p3.maxHp = ns.maxHp; p3.hp = ns.maxHp; p3.down = false; }
+      }
+    });
+    persist();
+    popFloater(b.x, b.z, '+' + gain + ' EXP', '#ffd54f');
+    if (ups.length) toast('⬆️ ' + ups.join('、'));
     var vis = makeBugMesh(b.sp, STAR_COLORS[b.star - 1], 22, b.star);
     vis.group.position.set(b.x + 6, 0, b.z + 6);
     drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
@@ -470,8 +575,15 @@
       if (b.dead) {
         b.respawn -= dt;
         if (b.respawn <= 0) {
-          b.dead = false; b.hp = b.maxHp; b.x = b.home.x; b.z = b.home.z;
+          b.dead = false; b.x = b.home.x; b.z = b.home.z;
           b.star = rollStar(b.sp);
+          // 重生：等级跟随队伍，属性按新星级重算
+          var team = teamPets();
+          b.level = team.length
+            ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 1;
+          var bst = petStat({ sid: b.sp.id, star: b.star, level: b.level, qualitySeed: Math.random() });
+          b.maxHp = Math.max(30, Math.round(bst.maxHp * 1.1)); b.hp = b.maxHp;
+          b.atk = Math.max(4, Math.round(bst.atk * .35));
           b.vis.group.visible = true;
           b.vis.group.children[1] && (b.vis.group.children[1].material.color.set(STAR_COLORS[b.star - 1]));
         }
@@ -714,7 +826,8 @@
     if (success) {
       var uid = G.uidSeq++;
       // 新捕获的幻兽默认待命，玩家可在幻兽栏手动上阵
-      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'], level: 1, active: false });
+      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'],
+                    level: 1, exp: 0, qualitySeed: Math.random(), active: false });
       G.captures++;
       syncTeamMeshes();
     }
@@ -786,6 +899,11 @@
       '.rpg-hpbar{height:8px;background:rgba(0,0,0,.13);border-radius:6px;overflow:hidden;margin:4px 0}' +
       '.rpg-hpbar>i{display:block;height:100%;background:linear-gradient(90deg,#43a047,#8bc34a);transition:width .25s}' +
       '.rpg-hpbar.low>i{background:linear-gradient(90deg,#e53935,#ff9800)}' +
+      '.rpg-expbar{height:6px;background:rgba(0,0,0,.10);border-radius:6px;overflow:hidden;margin:4px 0}' +
+      '.rpg-expbar>i{display:block;height:100%;background:linear-gradient(90deg,#7e57c2,#ab47bc)}' +
+      '.rpg-sec-title{font-size:11px;font-weight:700;color:var(--muted-foreground,#888);margin:10px 0 2px;border-bottom:1px solid var(--border,#eee)}' +
+      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}' +
+      '.rpg-stat-tag{background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;font-size:11px}' +
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
       '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.42)}' +
       '.rpg-detail-mask.hidden{display:none}' +
@@ -887,6 +1005,9 @@
       var st = petStat(x);
       var hp = petHp(x);
       var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
+      var isMax = (x.level || 1) >= MAX_LEVEL;
+      var need = expNeed(x.level || 1), cur = x.exp || 0;
+      var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
       var skills = (x.skills || []).map(function (id) {
         var sk = skillById(id);
         return '<span class="rpg-skill">' + sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '') + '</span>';
@@ -896,7 +1017,9 @@
         '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + starGlyph(x.star, 16) + '</span> ' +
         '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
         '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="rpg-mini">血量 ' + hp.hp + ' / ' + hp.max + '</div>' +
+        '<div class="rpg-mini">❤ ' + hp.hp + '/' + hp.max + '　⚔ ' + st.atk + '　🛡 ' + st.def + '</div>' +
+        '<div class="rpg-expbar"><i style="width:' + expPct + '%"></i></div>' +
+        '<div class="rpg-mini">' + (isMax ? '等级已满 ' + MAX_LEVEL : 'EXP ' + cur + '/' + need) + ' · 成长 ' + st.growth.toFixed(2) + '</div>' +
         '<div>' + skills + '</div>' +
         '<button class="rpg-act ' + (inTeam ? 'red' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '下阵' : '上阵') + '</button> ' +
         '<button class="rpg-act detail" data-detail="' + x.uid + '">属性</button> ' +
@@ -943,14 +1066,35 @@
       return sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '');
     }).join(' / ') || '（暂无技能）';
     var inTeam = !!x.active;
+    var isMax = (x.level || 1) >= MAX_LEVEL;
+    var need = expNeed(x.level || 1), cur = x.exp || 0;
+    var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
+    // 五维属性点
+    var pts = st.points;
+    var ptsLine = POINT_KEYS.map(function (k) {
+      return '<span class="rpg-stat-tag">' + POINT_NAME[k] + ' <b>' + pts[k] + '</b></span>';
+    }).join('');
+    // 五项资质
+    var qLine = Object.keys(QUALITY_NAME).map(function (k) {
+      return '<div class="rpg-detail-row"><span>' + QUALITY_NAME[k] + '</span><b>' + st.quality[k] + '</b></div>';
+    }).join('');
     box.innerHTML =
-      '<h3>🐾 ' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '</span></h3>' +
-      '<div class="rpg-stars">' + starGlyph(x.star, 20) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + '</span></div>' +
+      '<h3>🐾 ' + esc(x.name) + ' <span class="rpg-mini">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
+      '<div class="rpg-stars">' + starGlyph(x.star, 20) + ' <span class="rpg-mini">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + '</span></div>' +
       '<div class="rpg-detail-row"><span>元素系别</span><b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b></div>' +
       '<div class="rpg-detail-row"><span>出战状态</span><b>' + (inTeam ? '出战中' : '待命') + '</b></div>' +
       '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + hp.hp + ' / ' + hp.max + '</b></span>' +
         '<div class="rpg-hpbar' + (pct <= 35 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div></div>' +
-      '<div class="rpg-detail-row"><span>⚔️ 攻击</span><b>' + st.atk + '</b></div>' +
+      '<div class="rpg-detail-hp"><span>✨ 经验 <b>' + (isMax ? '已满级' : cur + ' / ' + need) + '</b></span>' +
+        '<div class="rpg-expbar"><i style="width:' + expPct + '%"></i></div></div>' +
+      '<div class="rpg-sec-title">资质（梦幻式）</div>' + qLine +
+      '<div class="rpg-sec-title">属性点（每级5点·自动分配）</div><div class="rpg-stat-line">' + ptsLine + '</div>' +
+      '<div class="rpg-sec-title">面板</div>' +
+      '<div class="rpg-detail-row"><span>⚔️ 伤害</span><b>' + st.atk + '</b></div>' +
+      '<div class="rpg-detail-row"><span>🛡️ 防御</span><b>' + st.def + '</b></div>' +
+      '<div class="rpg-detail-row"><span>💫 灵力(法伤)</span><b>' + st.spi + '</b></div>' +
+      '<div class="rpg-detail-row"><span>💨 速度</span><b>' + st.spd + '</b></div>' +
+      '<div class="rpg-detail-row"><span>🔮 魔法</span><b>' + st.mp + '</b></div>' +
       '<div class="rpg-detail-row"><span>🎯 技能 ' + (x.skills || []).length + '/' + st.slot + '</span><b>' + esc(skills) + '</b></div>' +
       '<div class="rpg-detail-row"><span>名字</span><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>' +
       '<div class="rpg-detail-btns">' +
@@ -1117,6 +1261,19 @@
       return out;
     },
     debugStar: function (n) { return starGlyph(n, 20); },
+    // 测试钩子：查看任意等级/星级的幻兽面板（不改存档）
+    debugStat: function (lv, star, sid) {
+      var p = { sid: sid || SPECIES[0].id, star: star || 3, level: lv || 1, qualitySeed: 0.5 };
+      var st = petStat(p);
+      return { level: st.level, growth: st.growth, maxHp: st.maxHp, mp: st.mp, atk: st.atk,
+               def: st.def, spi: st.spi, spd: st.spd, quality: st.quality, points: st.points,
+               expNeed: expNeed(st.level) };
+    },
+    debugGrantExp: function (uid, n) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
+      return { before: before, after: pet.level, ups: ups, exp: pet.exp };
+    },
     // 测试钩子：让前 n 只宠倒下（n>=5 触发全灭回城）；-1 表示全部打残但留一口气
     debugDown: function (n) {
       if (n === -1) { pets3d.forEach(function (p) { p.hp = 1; }); return; }
