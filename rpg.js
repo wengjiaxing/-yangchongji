@@ -1160,14 +1160,15 @@
       '.rpg-name-row{display:flex;gap:4px;margin-top:3px}' +
       '.rpg-name-row button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
       '.rpg-win.flash{box-shadow:0 0 0 2px #ffd54f,0 0 18px #ffd54f}' +
-      // 场景功能菜单：把散落按钮收进一个可展开分组，保持画面干净
-      '.rpg-funcbtn{position:absolute;right:14px;top:96px;z-index:31;width:42px;height:42px;line-height:40px;text-align:center;border-radius:50%;background:rgba(60,120,80,.92);color:#fff;font-size:20px;font-weight:900;border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer}' +
-      '.rpg-funcmenu{position:absolute;right:14px;top:146px;z-index:32;width:168px;max-height:calc(100% - 160px);overflow-y:auto;background:rgba(255,255,255,.97);border-radius:14px;padding:8px;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:6px}' +
-      '.rpg-funcmenu.hidden{display:none}' +
-      '.rpg-fcgroup{display:flex;flex-direction:column;gap:4px}' +
-      '.rpg-fctitle{font-size:9px;font-weight:800;color:#8a9a7a;padding:0 2px 1px}' +
-      '.rpg-fcrow{display:flex;flex-wrap:wrap;gap:4px}' +
-      '.rpg-funcmenu .rpg-btn,.rpg-funcmenu .areaChip,.rpg-funcmenu button{position:static!important;right:auto!important;left:auto!important;top:auto!important;bottom:auto!important;flex:1 1 auto;min-width:54px;margin:0!important;padding:6px 4px!important;font:700 11px/1.2 var(--font-sans,sans-serif)!important;border-radius:8px!important;box-shadow:none!important;white-space:nowrap;text-align:center}';
+      // 底部功能栏：商店/角色/幻兽/背包/任务，图标+文字，常驻在底部标签栏上方
+      '.rpg-fnbar{display:flex;gap:4px;justify-content:space-around;align-items:center;padding:5px 8px;background:#fff;border-top:1px solid var(--line,#e5e5e5);position:relative;left:auto;right:auto;top:auto;bottom:auto;width:100%;transform:none;flex:0 0 auto;box-shadow:none;z-index:29}' +
+      '.rpg-fnbar button{position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;flex:1 1 0;min-width:0;margin:0!important;padding:3px 1px 4px!important;border:0;border-radius:10px;background:transparent!important;color:var(--green-d,#3a7a4a)!important;font:800 10px/1.2 var(--font-sans,sans-serif)!important;text-align:center;box-shadow:none!important;cursor:pointer}' +
+      '.rpg-fnbar button .fn-ic{display:block;font-size:19px;line-height:1.25;filter:none}' +
+      '.rpg-fnbar button:active{background:rgba(90,158,111,.16)!important}' +
+      // 右上角小地图
+      '.rpg-minimap{position:absolute;right:10px;top:64px;z-index:29;width:82px;height:82px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:rgba(30,70,45,.55);box-shadow:0 3px 12px rgba(0,0,0,.3);overflow:hidden;cursor:pointer}' +
+      '.rpg-minimap canvas{width:100%;height:100%;display:block}' +
+      '.rpg-minimap .mm-name{position:absolute;left:0;right:0;bottom:0;text-align:center;font:800 9px/1.4 var(--font-sans,sans-serif);color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.28)}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -1253,34 +1254,99 @@
     host.appendChild(fxLayer);
     integrateButtons();
   }
-  // 把散落在场景上的功能按钮收进一个可展开菜单（按功能分组），摇杆/捕捉按钮留在场景
+  // 底部功能栏：商店/角色/幻兽/背包/任务；场景里的重复入口隐藏，区域/缩放恢复原位
   function integrateButtons() {
     var host = $('scene'); if (!host) return;
-    var btn = document.createElement('button');
-    btn.className = 'rpg-funcbtn'; btn.id = 'rpgFuncBtn'; btn.textContent = '⚙️';
-    btn.title = '功能菜单'; host.appendChild(btn);
-    var menu = document.createElement('div');
-    menu.className = 'rpg-funcmenu hidden'; menu.id = 'rpgFuncMenu';
-    menu.innerHTML =
-      '<div class="rpg-fcgroup"><div class="rpg-fctitle">角色</div><div class="rpg-fcrow" id="fcRole"></div></div>' +
-      '<div class="rpg-fcgroup"><div class="rpg-fctitle">物品</div><div class="rpg-fcrow" id="fcItem"></div></div>' +
-      '<div class="rpg-fcgroup"><div class="rpg-fctitle">地点</div><div class="rpg-fcrow" id="fcArea"></div></div>' +
-      '<div class="rpg-fcgroup"><div class="rpg-fctitle">视图</div><div class="rpg-fcrow" id="fcView"></div></div>';
-    host.appendChild(menu);
-    function move(id, group) { var el = $(id); if (el) $(group).appendChild(el); }
-    move('rpgHeroEntry', 'fcRole'); move('rpgEntry', 'fcRole');
-    move('rpgBagEntry', 'fcItem'); move('rpgShopEntry', 'fcItem');
-    move('zoomIn', 'fcView'); move('zoomOut', 'fcView'); move('changeWeather', 'fcView');
-    host.querySelectorAll('.areaNav .areaChip').forEach(function (el) { $('fcArea').appendChild(el); });
-    var an = host.querySelector('.areaNav'); if (an) an.style.display = 'none';
-    var zb = host.querySelector('.zoomBox'); if (zb) zb.style.display = 'none';
-    btn.onclick = function (e) { e.stopPropagation(); menu.classList.toggle('hidden'); };
-    menu.onclick = function (e) { e.stopPropagation(); };
-    setTimeout(function () {
-      document.addEventListener('pointerdown', function (e) {
-        if (!menu.classList.contains('hidden') && e.target !== btn && !menu.contains(e.target)) menu.classList.add('hidden');
-      });
-    }, 0);
+    // 恢复上一版被收起的区域跳转与缩放
+    var an = host.querySelector('.areaNav'); if (an) an.style.display = '';
+    var zb = host.querySelector('.zoomBox'); if (zb) zb.style.display = '';
+    // 场景里的入口按钮不再重复出现（功能改由底部功能栏承载）
+    ['rpgHeroEntry', 'rpgEntry', 'rpgBagEntry', 'rpgShopEntry'].forEach(function (id) {
+      var el = $(id); if (el) el.style.display = 'none';
+    });
+    // 底部功能栏插在时间条与标签栏之间
+    var tabs = $('tabs');
+    var bar = document.createElement('div');
+    bar.className = 'rpg-fnbar'; bar.id = 'rpgFnBar';
+    bar.innerHTML =
+      '<button data-fn="shop"><span class="fn-ic">🛒</span>商店</button>' +
+      '<button data-fn="hero"><span class="fn-ic">🧍</span>角色</button>' +
+      '<button data-fn="pet"><span class="fn-ic">🐾</span>幻兽</button>' +
+      '<button data-fn="bag"><span class="fn-ic">🎒</span>背包</button>' +
+      '<button data-fn="task"><span class="fn-ic">📜</span>任务</button>';
+    if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(bar, tabs);
+    else host.appendChild(bar);
+    bar.querySelectorAll('[data-fn]').forEach(function (b) {
+      b.onclick = function () {
+        var fn = b.getAttribute('data-fn');
+        if (fn === 'shop') { var e1 = $('rpgShopEntry'); if (e1) e1.click(); }
+        else if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
+        else if (fn === 'pet') { var e3 = $('rpgEntry'); if (e3) e3.click(); }
+        else if (fn === 'bag') { var e4 = $('rpgBagEntry'); if (e4) e4.click(); }
+        else if (fn === 'task') { toast('任务系统后续开放'); }
+      };
+    });
+    buildMiniMap(host);
+  }
+  // 右上角小地图：玩家点实时跟随，标出区域/幻兽/野怪
+  function buildMiniMap(host) {
+    var mm = document.createElement('div');
+    mm.className = 'rpg-minimap'; mm.id = 'rpgMinimap';
+    mm.innerHTML = '<canvas id="rpgMmCanvas" width="164" height="164"></canvas><div class="mm-name" id="rpgMmName">村子</div>';
+    host.appendChild(mm);
+    mm.onclick = function () {
+      var names = [];
+      Object.keys(AREAS).forEach(function (k) { names.push(AREAS[k].name); });
+      toast('当前位置：' + ($('rpgMmName') ? $('rpgMmName').textContent : '?') + '（区域：' + names.join('/') + '）');
+    };
+    miniMapTimer = setInterval(drawMiniMap, 180);
+  }
+  var miniMapTimer = null;
+  function drawMiniMap() {
+    var cv = $('rpgMmCanvas'); if (!cv || !window.__scene2) return;
+    var ctx = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    var p = window.__scene3d && window.__scene3d.getPlayer ? window.__scene3d.getPlayer() : { x: 0, z: 0 };
+    var wx = window.__scene2.WPX || 88 * 16, wz = window.__scene2.HPX || 60 * 16;
+    var showR = 200;  // 玩家周围显示半径（世界单位）
+    function toXY(x, z) {
+      return [W / 2 + (x - p.x) / showR * (W / 2 - 8), H / 2 + (z - p.z) / showR * (H / 2 - 8)];
+    }
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(70,120,80,.55)'; ctx.fillRect(0, 0, W, H);
+    // 网格
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
+    for (var gx = 0; gx <= W; gx += W / 6) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 0; gy <= H; gy += H / 6) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    // 区域标记
+    Object.keys(AREAS).forEach(function (k) {
+      var a = AREAS[k], xy = toXY(a.x, a.y);
+      if (xy[0] < -10 || xy[0] > W + 10 || xy[1] < -10 || xy[1] > H + 10) return;
+      ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(xy[0], xy[1], 4, 0, 6.28); ctx.fill();
+    });
+    // 野怪
+    bosses.forEach(function (b) {
+      if (b.dead) return;
+      var xy = toXY(b.x, b.z);
+      if (xy[0] < 0 || xy[0] > W || xy[1] < 0 || xy[1] > H) return;
+      ctx.fillStyle = '#ef5350'; ctx.beginPath(); ctx.arc(xy[0], xy[1], 3, 0, 6.28); ctx.fill();
+    });
+    // 幻兽
+    pets3d.forEach(function (q) {
+      var g = q.vis.group.position, xy = toXY(g.x, g.z);
+      if (xy[0] < 0 || xy[0] > W || xy[1] < 0 || xy[1] > H) return;
+      ctx.fillStyle = '#64b5f6'; ctx.beginPath(); ctx.arc(xy[0], xy[1], 3, 0, 6.28); ctx.fill();
+    });
+    // 玩家（中心）
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 5, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 3, 0, 6.28); ctx.fill();
+    // 当前区域名
+    var best = null, bd = 1e12;
+    Object.keys(AREAS).forEach(function (k) {
+      var a = AREAS[k], d = (a.x - p.x) * (a.x - p.x) + (a.y - p.z) * (a.y - p.z);
+      if (d < bd) { bd = d; best = a.name; }
+    });
+    var nm = $('rpgMmName'); if (nm && best) nm.textContent = best;
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
@@ -1723,12 +1789,9 @@
     setInterval(function () {
       var main = $('mainScreen');
       var vis = main && !main.classList.contains('hidden');
-      ['rpgEntry', 'rpgShopEntry', 'rpgBagEntry', 'rpgHeroEntry'].forEach(function (id) {
-        var el = $(id); if (el) el.style.display = vis ? 'block' : 'none';
-      });
-      var fb = $('rpgFuncBtn'); if (fb) fb.style.display = vis ? 'block' : 'none';
+      var bar = $('rpgFnBar'); if (bar) bar.style.display = vis ? 'flex' : 'none';
+      var mm = $('rpgMinimap'); if (mm) mm.style.display = vis ? 'block' : 'none';
       if (!vis) {
-        var fm = $('rpgFuncMenu'); if (fm) fm.classList.add('hidden');
         var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail();
       }
     }, 500);
