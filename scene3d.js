@@ -1052,10 +1052,38 @@
     }
   };
 
-  /* ---------- 交互：拖拽平移（复用 index.html）、右键旋转、滚轮缩放 ---------- */
+  /* ---------- 交互：拖拽平移（复用 index.html）、右键旋转、双指旋转+捏合、滚轮缩放 ---------- */
   cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   var clickStart = null;
+  // 手机端双指手势：两指连线角度变化 → 旋转视角；距离变化 → 缩放。
+  // 触屏没有鼠标右键，这是最自然的旋转方式；旋转按钮作为补充。
+  var touches = {};            // pointerId -> {x,y}，仅记录触屏
+  var pinch = null;            // {ang, dist}，双指基准
+  function touchCount() { return Object.keys(touches).length; }
+  function pinchInfo() {
+    var ids = Object.keys(touches), a = touches[ids[0]], b = touches[ids[1]];
+    return { ang: Math.atan2(b.y - a.y, b.x - a.x),
+             dist: Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)) };
+  }
+  function endPinch() {
+    if (!pinch) return;
+    pinch = null;
+    window.__pinchRot = false;
+    clickStart = null;           // 双指抬起后不当作点击移动角色
+    window.__skipClick = Date.now() + 250;
+  }
   cvs.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse' && e.button !== 2) {
+      touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (touchCount() >= 2) {
+        var pi = pinchInfo();
+        pinch = { ang: pi.ang, dist: pi.dist };
+        window.__pinchRot = true;     // 通知 #scene 暂停单指拖拽平移
+        clickStart = null;
+        try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
+        return;
+      }
+    }
     if (e.button === 2) {
       // 右键：旋转视角，阻止冒泡到 #scene 的拖拽平移
       e.stopPropagation();
@@ -1068,12 +1096,37 @@
     }
   });
   window.addEventListener('pointermove', function (e) {
+    // 双指进行中：角度差旋转、距离比缩放，吞掉本次移动。
+    if (pinch && touches[e.pointerId]) {
+      touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (touchCount() >= 2) {
+        var pi = pinchInfo();
+        var dAng = pi.ang - pinch.ang;
+        // 只处理有意义的旋转，避免手指微抖导致画面乱转
+        if (Math.abs(dAng) > 0.002) {
+          azimuth += dAng;
+          pinch.ang = pi.ang;
+        }
+        // 捏合缩放：距离比换算到 cam.w 的缩放因子
+        if (pinch.dist > 12 && pi.dist > 12 && typeof zoomBy === 'function') {
+          var factor = pinch.dist / pi.dist;
+          if (Math.abs(factor - 1) > 0.005) { zoomBy(factor); pinch.dist = pi.dist; }
+        }
+        updateCamera(); renderWorld(); positionPins();
+        return;
+      }
+    }
     if (cvs.dataset.rot !== '1') return;
     azimuth -= (e.clientX - (+cvs.dataset.rx)) * .005;
     cvs.dataset.rx = e.clientX;
     updateCamera(); renderWorld(); positionPins();
   });
+  function onPointerEnd(e) {
+    if (e.pointerType !== 'mouse' && touches[e.pointerId]) delete touches[e.pointerId];
+    if (pinch && touchCount() < 2) endPinch();
+  }
   window.addEventListener('pointerup', function (e) {
+    onPointerEnd(e);
     cvs.dataset.rot = '';
     if (!clickStart) return;
     // 触屏 pointerup 的 button 常为 -1，不能再用 button!==0 丢弃；右键在 pointerdown 已排除。
@@ -1088,6 +1141,10 @@
     if (window.__skipClick && Date.now() < window.__skipClick) return;
     if (sceneEl.classList.contains('hidden')) return;
     groundClick(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointercancel', function (e) {
+    onPointerEnd(e);
+    cvs.dataset.rot = '';
   });
   // 屏幕点 → 地面世界坐标（射线与 y=0 平面求交）
   var raycaster = new THREE.Raycaster();
@@ -1327,7 +1384,10 @@
 
   window.__scene3d = {
     scene: scene, camera: camera, renderer: renderer,
-    setAzimuth: function (a) { azimuth = a; updateCamera(); },
+    setAzimuth: function (a) { azimuth = a; updateCamera(); renderWorld(); positionPins(); },
+    // 相对旋转视角：手机端旋转按钮 / 双指手势调用（delta 为弧度）
+    getAzimuth: function () { return azimuth; },
+    rotateBy: function (delta) { azimuth += delta; updateCamera(); renderWorld(); positionPins(); },
     style: STYLE, billboards: billboards, bugs: bugs,
     hero: hero, pitch: PITCH,
     // 供测试/外部驱动角色
