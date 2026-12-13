@@ -5260,11 +5260,11 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-wintitle .wt-q{right:25px;background:#244a48}' +
       '.rpg-winbody{flex:1;min-height:0;overflow:hidden;padding:4px 5px 5px}' +
       '.rpg-pettop{display:flex;gap:5px;height:96px;margin-bottom:3px}' +
-      '.rpg-petlist{flex:0 0 42%;min-width:0;border:2px solid #7a6a3a;border-radius:4px;background:linear-gradient(180deg,#b7a6e8,#8f7fd0);padding:4px;color:#16264a;overflow:hidden}' +
-      '.rpg-petlist .pl-name{font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.rpg-petlist .pl-lv{font-size:11px;font-weight:700;margin-top:1px}' +
-      '.rpg-petlist .pl-stars{font-size:10px;color:#5a3a8a;margin:2px 0 5px;line-height:1.2}' +
-      '.rpg-petlist .pl-lock{display:flex;align-items:center;gap:3px;font-size:9px;background:rgba(255,255,255,.45);border:1px solid #7a6a3a;border-radius:3px;padding:2px 3px;cursor:pointer;width:100%;color:#16264a;font-weight:700}' +
+      '.rpg-petlist{flex:0 0 42%;min-width:0;border:2px solid #7a6a3a;border-radius:4px;background:linear-gradient(180deg,#b7a6e8,#8f7fd0);padding:3px;color:#16264a;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}' +
+      '.rpg-petlist::-webkit-scrollbar{display:none}' +
+      '.rpg-petlist .pl-item{font-size:11px;font-weight:800;line-height:1.3;padding:2px 3px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}' +
+      '.rpg-petlist .pl-item:hover{background:rgba(255,255,255,.35)}' +
+      '.rpg-petlist .pl-item.on{background:#ffe9a8;color:#5a3a00;box-shadow:inset 0 0 0 1px #7a6a3a}' +
       '.rpg-petview{flex:1;min-width:0;position:relative;border:2px solid #7a6a3a;border-radius:4px;background:radial-gradient(circle at 50% 35%,#8f86c8,#4a5a82);display:flex;align-items:center;justify-content:center;overflow:hidden}' +
       '.rpg-petview .pv-portrait{font-size:50px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}' +
       '.rpg-petview .pv-dots{position:absolute;left:3px;top:3px;display:flex;gap:2px}' +
@@ -5277,17 +5277,15 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-carry{font-size:10px;color:#ffe9a8;margin:2px 0 4px}' +
       '.rpg-cols{display:flex;gap:8px}' +
       '.rpg-statcol,.rpg-alloccol{flex:1 1 0;min-width:0}' +
-      '.rpg-sline{display:flex;align-items:center;gap:3px;height:18px;font-size:10px}' +
-      '.rpg-sline .sl{flex:0 0 26px;color:#ffb74d;white-space:nowrap}' +
-      '.rpg-sline .sb{flex:1;min-width:0;height:12px;border:1px solid #708c9a;border-radius:7px;background:linear-gradient(180deg,#e9edf5,#c7d0e0);position:relative;overflow:hidden}' +
-      '.rpg-sline .sb>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#a9c4e6,#7aa0cf);border-radius:6px}' +
-      '.rpg-sline .sv{position:absolute;right:4px;top:-1px;color:#20344d;font-weight:800;font-size:10px;z-index:1;white-space:nowrap}' +
+      '.rpg-sline{display:flex;align-items:center;justify-content:space-between;height:18px;font-size:10px;border-bottom:1px solid rgba(255,255,255,.06)}' +
+      '.rpg-sline .sl{flex:0 0 auto;color:#ffb74d;white-space:nowrap}' +
+      '.rpg-sline .sv{flex:1;min-width:0;text-align:right;color:#fff;font-weight:800;white-space:nowrap}' +
       '.rpg-aline{display:flex;align-items:center;gap:2px;height:18px;font-size:10px}' +
       '.rpg-aline .al{flex:0 0 26px;color:#ffd54f;white-space:nowrap}' +
       '.rpg-aline .av{flex:1;min-width:0;text-align:right;color:#fff;font-weight:800;margin-right:2px;white-space:nowrap}' +
       '.rpg-aline button{flex:0 0 16px;height:15px;line-height:13px;padding:0;border:1px solid #ff8a80;border-radius:3px;background:linear-gradient(180deg,#e53935,#b71c1c);color:#fff;font-size:11px;font-weight:800;cursor:pointer}' +
       '.rpg-aline button:disabled{opacity:.35;cursor:default}' +
-      '.rpg-pot{height:18px;display:flex;align-items:center;color:#ffd54f;font-size:10px;font-weight:800;white-space:nowrap}' +
+      '.rpg-pot{height:18px;margin-top:3px;display:flex;align-items:center;color:#ffd54f;font-size:10px;font-weight:800;white-space:nowrap}' +
       '.rpg-acts{display:flex;gap:4px;margin-top:2px;justify-content:flex-end}' +
       '.rpg-acts button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
       '.rpg-acts button.preview{background:linear-gradient(180deg,#4a7f7a,#2a504d);color:#ffe9a8}' +
@@ -5504,8 +5502,20 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     // 原图左栏：数值槽（浅蓝条 + 右侧数值）
     function sline(label, kind, pct, valTxt, prev) {
       return '<div class="rpg-sline"><span class="sl">' + label + '</span>' +
-        '<span class="sb"><i class="' + kind + '" style="width:' + pct + '%"></i><span class="sv">' + valTxt + (prev || '') + '</span></span></div>';
+        '<span class="sv">' + valTxt + (prev || '') + '</span></div>';
     }
+    // 左上角列表：全部幻兽，只显示名字；排序 = 出征优先 → 等级高 → 品质(星级)高
+    var sortedPets = (G.pets || []).slice().sort(function (a, b) {
+      if (!!a.active !== !!b.active) return a.active ? -1 : 1;
+      var la = a.level || 1, lb = b.level || 1;
+      if (la !== lb) return lb - la;
+      var sa = a.star || 1, sb = b.star || 1;
+      if (sa !== sb) return sb - sa;
+      return (a.uid || 0) - (b.uid || 0);
+    });
+    var petItems = sortedPets.map(function (p) {
+      return '<div class="pl-item' + (p.uid === x.uid ? ' on' : '') + '" data-pet="' + p.uid + '" title="' + esc(p.name) + '">' + esc(p.name) + '</div>';
+    }).join('');
     var lv = x.level || 1;
     var leftStats =
       sline('气血', '', hpPct, Math.min(hp.hp, st.maxHp) + '/' + st.maxHp,
@@ -5563,12 +5573,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
             '<button class="wt-x" id="rpgDetailX" title="关闭">×</button></div>' +
           '<div class="rpg-winbody">' +
             '<div class="rpg-pettop">' +
-              '<div class="rpg-petlist">' +
-                '<div class="pl-name">' + esc(x.name) + '</div>' +
-                '<div class="pl-lv">Lv.' + lv + '</div>' +
-                '<div class="pl-stars">' + starGlyph(x.star, 12) + ' ' + (STAR_NAMES[x.star - 1] || '') + '</div>' +
-                '<button class="pl-lock" id="rpgOpenPets">🔒 开启新召唤兽栏</button>' +
-              '</div>' +
+              '<div class="rpg-petlist">' + petItems + '</div>' +
               '<div class="rpg-petview">' +
                 '<span class="pv-dots"><i></i><i></i><i></i></span>' +
                 '<span class="pv-portrait">' + (sp.emoji || '🦋') + '</span>' +
@@ -5597,8 +5602,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
           '</div>' +
         '</div>' +
         '<div class="rpg-win right" id="rpgRightWin">' +
-          '<div class="rpg-wintitle">召唤兽资质' +
-            '<button class="wt-x" id="rpgDetailX2" title="关闭">×</button></div>' +
+          '<div class="rpg-wintitle">召唤兽资质</div>' +
           '<div class="rpg-winbody">' +
             '<div class="rpg-orbs"><i>🧿</i><i>💠</i><i>🔮</i></div>' +
             '<div class="rpg-qlist">' + qBars + '</div>' +
@@ -5657,7 +5661,6 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       toast('预览：' + diffs + ' → 伤害' + preSt.atk + ' 防御' + preSt.def + ' 灵力' + preSt.spi);
     };
     $('rpgDetailX').onclick = closeDetail;
-    $('rpgDetailX2').onclick = closeDetail;
     $('rpgDetailQ').onclick = function () { toast('点 +/− 调整属性 → 预览 → 确定加点；点金色技能格看详情'); };
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
@@ -5668,19 +5671,14 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     $('rpgDetailJudge').onclick = function () {
       toast(x.name + ' · ' + starGlyph(x.star, 12) + ' · 成长' + st.growth.toFixed(3) + ' · ' + ELEM_NAME[elem] + ' · 技能' + skills.length + '/' + st.slot);
     };
-    $('rpgDetailQualBtn').onclick = function () {
-      var w = $('rpgRightWin'); if (w) { w.classList.add('flash'); setTimeout(function () { w.classList.remove('flash'); }, 700); }
-      toast('右侧即为召唤兽资质与技能格');
-    };
-    $('rpgOpenPets').onclick = function () {
-      var list = G.pets || [];
-      if (list.length < 2) { toast('暂时只有这一只幻兽'); return; }
-      var i = -1;
-      for (var j = 0; j < list.length; j++) if (list[j].uid === x.uid) { i = j; break; }
-      var next = list[(i + 1) % list.length];
-      allocDraft = null; detailUid = next.uid; renderDetail();
-      toast('已切换幻兽：' + next.name);
-    };
+    $('rpgDetailQualBtn').onclick = function () { toast('这个按钮先留着，后续安排功能'); };
+    box.querySelectorAll('[data-pet]').forEach(function (el) {
+      el.onclick = function () {
+        var uid = parseInt(el.getAttribute('data-pet'), 10);
+        if (uid === detailUid) return;
+        allocDraft = null; detailUid = uid; renderDetail();
+      };
+    });
     $('rpgSideSkill').onclick = function () { toast('点击金色技能格查看技能详情'); };
     $('rpgSideInner').onclick = function () { toast('内丹系统后续开放'); };
     $('rpgSideAdv').onclick = function () { toast('进阶系统后续开放'); };
