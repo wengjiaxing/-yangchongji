@@ -129,7 +129,8 @@
   var SHOP = [
     { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉幻兽必备，每次消耗 1 张' },
     { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给幻兽打书，随机学一个新技能' },
-    { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
+    { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' },
+    { id: 'energy',  name: '体力药',   icon: '🧪', price: 80,  qty: 1, desc: '恢复 100 点体力，每天限用 10 次' }
   ];
   // 背包物品总表：商店三件 + 战斗掉落两件（梦幻式一格一物）
   var BAG_ITEMS = SHOP.map(function (it) {
@@ -188,6 +189,61 @@
   ];
   var skillById = function (id) { return SKILLS.find(function (s) { return s.id === id; }) || SKILLS[0]; };
 
+  /* ============================ 幻兽装备 ============================ */
+  // 三个装备格按三个维度：力量(str)/防御(def)/速度(spd)，各自独立；品阶 1~7 对应幻兽星级
+  var EQUIP_SLOTS = [
+    { key: 'str', name: '力量', icon: '⚔️', desc: '主加物理攻击，可双加法术攻击（有多有少）' },
+    { key: 'def', name: '防御', icon: '🛡️', desc: '主加物理防御，兼加气血' },
+    { key: 'spd', name: '速度', icon: '💨', desc: '加速度，出手更快' }
+  ];
+  var GRADE_NAME = ['', '一阶', '二阶', '三阶', '四阶', '五阶', '六阶', '七阶'];
+  var GRADE_COLOR = ['', '#9e9e9e', '#66bb6a', '#42a5f5', '#b388ff', '#ffa726', '#ef5350', '#ffd54f'];
+  var BAG_TABS = [
+    { key: 'all',   name: '全部' },
+    { key: 'item',  name: '物品' },
+    { key: 'equip', name: '装备' },
+    { key: 'mat',   name: '材料' }
+  ];
+  var BAG_PAGE_SIZE = 15;
+  var bagTab = 'all', bagPage = 0;
+  var EQUIP_STAMINA_COST = 20;   // 打造一件装备消耗的体力
+  var EQUIP_MAT_COST = 2;        // 打造消耗的对应品阶材料数量
+  var FORGE_BOOK_COST = 1;       // 打造消耗的对应品阶装备书数量
+  function clampGrade(g) { return Math.max(1, Math.min(7, Math.round(g || 1))); }
+  // 生成一件装备：力量装双加（物攻为主、法攻为辅，随机有多有少）
+  function makeEquip(slot, grade) {
+    grade = clampGrade(grade);
+    var g = grade;
+    var rnd = function (a, b) { return Math.round(a + Math.random() * (b - a)); };
+    var e = { id: 'eq' + Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36),
+              slot: slot, grade: g, seed: Math.random() };
+    if (slot === 'str') {
+      e.atk = rnd(g * 3, g * 5);        // 主：物攻
+      e.spi = rnd(Math.max(1, g), g * 3); // 副：法攻（双加，有多有少）
+      e.name = GRADE_NAME[g] + '力量装';
+    } else if (slot === 'def') {
+      e.def = rnd(g * 2, g * 4);
+      e.hp  = rnd(g * 12, g * 22);
+      e.name = GRADE_NAME[g] + '护甲';
+    } else { // spd
+      e.spd = rnd(g, g * 3);
+      e.name = GRADE_NAME[g] + '疾行装';
+    }
+    return e;
+  }
+  function equipById(id) { return (G.equipInv || []).find(function (e) { return e.id === id; }) || null; }
+  // 装备属性文字（用于格子标题/面板）
+  function equipDesc(e) {
+    if (!e) return '';
+    var parts = [];
+    if (e.atk) parts.push('物攻+' + e.atk);
+    if (e.spi) parts.push('法攻+' + e.spi);
+    if (e.def) parts.push('防御+' + e.def);
+    if (e.hp)  parts.push('气血+' + e.hp);
+    if (e.spd) parts.push('速度+' + e.spd);
+    return parts.join(' ');
+  }
+
   /* ============================ 存档 ============================ */
   function freshSave() {
     // 一期送 5 只不同星级幻兽，直接凑满编队可玩
@@ -199,12 +255,24 @@
         var sp = SPECIES.find(function (x) { return x.id === s[0]; });
         // active: 是否出战。每只幻兽独立标记，下阵后不再占用编队位
         return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'],
-                 level: 1, exp: 0, qualitySeed: Math.random(), active: true };
+                 level: 1, exp: 0, qualitySeed: Math.random(), active: true,
+                 equips: { str: null, def: null, spd: null } };
       }),
       active: 1, uidSeq: seeds.length + 1,
       items: { net: 8, book: 5, perfect: 1 },
-      bossKills: 0, captures: 0, defeats: 0
+      bossKills: 0, captures: 0, defeats: 0,
+      // 玩家体力：打造装备消耗；每日 0 点自动补满；体力药每天限用 10 次
+      stamina: { cur: 100, max: 100, potionUsed: 0, day: todayKey() },
+      // 幻兽装备书/材料（按品阶 1~7 计数）+ 已打造装备背包
+      equipBooks: {}, equipMats: {}, equipInv: [],
+      // 神秘商店：每 2 小时刷新
+      mystery: { items: [], nextAt: 0 }
     };
+  }
+  // 本地日期 key（跨天补满/每日限购用）
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
   function loadSave() {
     try {
@@ -219,6 +287,8 @@
         if (typeof p.exp !== 'number' || p.exp < 0) p.exp = 0;
         if (typeof p.mp !== 'number') p.mp = -1;   // -1=旧档未初始化，start 后按资质回满
         if (!p.qualitySeed) p.qualitySeed = Math.random();   // 同星级个体资质微差异的种子
+        if (!p.equips || typeof p.equips !== 'object') p.equips = { str: null, def: null, spd: null };
+        ['str', 'def', 'spd'].forEach(function (k) { if (p.equips[k] === undefined) p.equips[k] = null; });
       });
       raw.items = Object.assign({}, d.items, raw.items || {});
       raw.uidSeq = raw.uidSeq || raw.pets.length + 1;
@@ -226,8 +296,29 @@
       raw.bossKills = raw.bossKills || 0;
       raw.captures = raw.captures || 0;
       raw.defeats = raw.defeats || 0;
+      // 旧档迁移：体力 / 装备 / 神秘商店
+      if (!raw.stamina || typeof raw.stamina !== 'object') raw.stamina = { cur: 100, max: 100, potionUsed: 0, day: todayKey() };
+      if (typeof raw.stamina.max !== 'number') raw.stamina.max = 100;
+      if (typeof raw.stamina.cur !== 'number') raw.stamina.cur = raw.stamina.max;
+      if (typeof raw.stamina.potionUsed !== 'number') raw.stamina.potionUsed = 0;
+      if (!raw.equipBooks || typeof raw.equipBooks !== 'object') raw.equipBooks = {};
+      if (!raw.equipMats || typeof raw.equipMats !== 'object') raw.equipMats = {};
+      if (!Array.isArray(raw.equipInv)) raw.equipInv = [];
+      if (!raw.mystery || typeof raw.mystery !== 'object') raw.mystery = { items: [], nextAt: 0 };
+      checkStaminaDaily(raw);   // 跨天：体力补满、每日用药次数清零
       return raw;
     } catch (e) { return freshSave(); }
+  }
+  // 跨天检查：日期变了就补满体力、清零当日用药次数（在加载和定时循环里都调用）
+  function checkStaminaDaily(store) {
+    var st = (store || G).stamina; if (!st) return false;
+    var t = todayKey();
+    if (st.day !== t) {
+      st.cur = st.max; st.potionUsed = 0; st.day = t;
+      if (store) { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+      return true;
+    }
+    return false;
   }
   var G = loadSave();
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
@@ -256,6 +347,29 @@
     t.textContent = msg; t.classList.add('show');
     clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 1800);
   }
+  // 道具详情独立浮框：不被 toast 顶掉，需点 ×/遮罩/按钮才关闭
+  function showItemTip(icon, name, own, desc, actsHtml) {
+    var tip = $('rpgItemTip'), body = $('rpgItemTipBody'); if (!tip || !body) return;
+    body.innerHTML =
+      '<div class="it-head"><span class="it-icon">' + icon + '</span>' +
+        '<div><div class="it-name">' + (name || '') + '</div>' +
+        (own != null ? '<div class="it-own">持有 ×' + own + '</div>' : '') + '</div></div>' +
+      '<div class="it-desc">' + (desc || '') + '</div>' +
+      (actsHtml ? '<div class="it-acts">' + actsHtml + '</div>' : '');
+    tip.classList.remove('hidden');
+    var closeBtn = $('rpgItemTipClose');
+    if (closeBtn) closeBtn.onclick = closeItemTip;
+    var mask = tip.querySelector('.rpg-itemtip-mask');
+    if (mask) mask.onclick = closeItemTip;
+    // 绑定浮框里的操作按钮（data-tipact）
+    body.querySelectorAll('[data-tipact]').forEach(function (b) {
+      b.onclick = function () {
+        var fn = window.__tipActions && window.__tipActions[b.getAttribute('data-tipact')];
+        if (fn) fn();
+      };
+    });
+  }
+  function closeItemTip() { var tip = $('rpgItemTip'); if (tip) tip.classList.add('hidden'); }
   function rollStar(sp) {
     var w = BASE_STAR_W.slice();
     var bonus = RARITY_BONUS[sp.rarity] || 0;
@@ -301,6 +415,34 @@
   function petElem(pet) {
     var sp = SPECIES.find(function (s) { return s.id === (pet && pet.sid); }) || SPECIES[0];
     return elemOf(sp.shape);
+  }
+  /* ---- 幻兽类型：魔法型 / 物理型 / 防御型 ----
+     类型由系别归类，对应梦幻「仙/人/魔」三族式的差异：
+     只微调「主属性转化率」（像魔族力量成长略高、仙族魔法略高），
+     不重分配跨属性收益；灵力系数全类型一致（梦幻官方：体0.3/魔0.7/力0.4/耐0.2）。
+     类型同时决定打书技能偏向。 */
+  var PET_TYPE = {
+    magic:    { name: '魔法型', color: '#b388ff', skillType: '法术', desc: '魔法转化率略高，法术输出见长（类仙族）' },
+    physical: { name: '物理型', color: '#ef5350', skillType: '物理', desc: '伤害转化率略高，物理输出见长（类魔族）' },
+    defense:  { name: '防御型', color: '#66bb6a', skillType: '被动', desc: '气血/防御转化率略高，站桩生存见长（类人族）' }
+  };
+  var TYPE_BY_ELEM = { wind: 'magic', water: 'magic', leap: 'physical', shell: 'defense' };
+  function petType(pet) { return TYPE_BY_ELEM[petElem(pet)] || 'physical'; }
+  // 种族式转化率倍率（基准 1.0），只作用于对应主属性的加点收益，幅度参考官方三族差异(约±15%)
+  //   官方：伤害 仙0.57/人0.67/魔0.77；魔法 仙3.5/人3/魔2.5；防御 仙1.6/人1.5/魔1.4；气血 仙4.5/人5/魔6
+  var RACE_BIAS = {
+    magic:    { hp: 0.95, mp: 1.17, atk: 0.85, def: 0.95, spd: 1.00 },
+    physical: { hp: 1.00, mp: 0.83, atk: 1.15, def: 1.00, spd: 1.05 },
+    defense:  { hp: 1.15, mp: 0.95, atk: 0.92, def: 1.15, spd: 0.92 }
+  };
+  /* ---- 五行角标：金木水火土光暗 ----
+     独立于四系相克（四系只管战斗克制），五行是展示用的身份标签，按个体种子稳定派生。 */
+  var WUXING = ['金', '木', '水', '火', '土', '光', '暗'];
+  var WUXING_COLOR = { 金: '#e6c27a', 木: '#7bc86c', 水: '#5fa8e6', 火: '#ef6c4c', 土: '#c8a05a', 光: '#f4e04d', 暗: '#b388ff' };
+  function petWuXing(pet) {
+    if (pet && WUXING.indexOf(pet.wuxing) >= 0) return pet.wuxing;
+    var seed = (pet && typeof pet.qualitySeed === 'number') ? pet.qualitySeed : 0.5;
+    return WUXING[Math.floor(seed * 7) % 7];
   }
   // 五项资质：系别倾向 × 星级档位（1★0.68 → 7★1.16）
   function petQuality(pet) {
@@ -416,14 +558,33 @@
   function petStat(pet) {
     var star = Math.max(1, Math.min(7, pet.star || 3));
     var L = clampLv(pet.level), q = petQuality(pet), g = q.growth, pts = petPoints(pet);
-    // 梦幻端游公式 + 少量 0 级基础值（宝宝出生自带属性）
-    var maxHp = Math.round(q.hp * .03 + L * q.hp / 1000 + pts.body * g * 6);
-    var mp    = Math.round(q.mp * .04 + L * q.mp / 500 + pts.magic * g * 3);
-    var atk   = Math.round(q.atk * .02 + L * q.atk * (14 + 10 * g) / 7500 + pts.strength * g);
-    var def   = Math.round(q.def * .015 + L * q.def * (9.4 + 19 / 3 * g) / 7500 + pts.stamina * g * 4 / 3);
-    var spd   = Math.round(q.spd * .01 + pts.agile * q.spd / 1000);
-    var spi   = Math.round(q.mp * .02 + L * (q.mp + 1662) * (1 + g) / 7500 +
-                 pts.body * .3 + pts.stamina * .2 + pts.strength * .4 + pts.magic * .7);
+    var bias = RACE_BIAS[petType(pet)] || RACE_BIAS.physical;
+    // 基础值：梦幻召唤兽官方公式 + 少量 0 级基础值（宝宝出生自带属性），与加点无关的部分不变
+    var baseHp = Math.round(q.hp * .03 + L * q.hp / 1000);
+    var baseMp = Math.round(q.mp * .04 + L * q.mp / 500);
+    var baseAtk = Math.round(q.atk * .02 + L * q.atk * (14 + 10 * g) / 7500);
+    var baseDef = Math.round(q.def * .015 + L * q.def * (9.4 + 19 / 3 * g) / 7500);
+    var baseSpd = Math.round(q.spd * .01);
+    var baseSpi = Math.round(q.mp * .02 + L * (q.mp + 1662) * (1 + g) / 7500);
+    // 加点收益：严格按梦幻官方召唤兽公式——每点只加一条主属性，另附一份公共「灵力」。
+    //   体质 → 气血(成长×6)      + 灵力0.3
+    //   魔力 → 魔法(成长×3)      + 灵力0.7
+    //   力量 → 伤害(成长×1)      + 灵力0.4
+    //   耐力 → 防御(成长×4/3)    + 灵力0.2
+    //   敏捷 → 速度(速度资质/1000) 不加灵力
+    // 种族式类型只微调主属性转化率(×bias)；灵力系数全类型一致，不乘成长(官方如此)。
+    var addHp = g * pts.body * 6 * bias.hp;
+    var addMp = g * pts.magic * 3 * bias.mp;
+    var addAtk = g * pts.strength * 1.0 * bias.atk;
+    var addDef = g * pts.stamina * (4 / 3) * bias.def;
+    var addSpd = (pts.agile * q.spd / 1000) * bias.spd;
+    var addSpi = pts.body * .3 + pts.magic * .7 + pts.strength * .4 + pts.stamina * .2;
+    var maxHp = baseHp + Math.round(addHp);
+    var mp    = baseMp + Math.round(addMp);
+    var atk   = baseAtk + Math.round(addAtk);
+    var def   = baseDef + Math.round(addDef);
+    var spd   = baseSpd + Math.round(addSpd);
+    var spi   = baseSpi + Math.round(addSpi);
     // 被动技能常驻加成（无 CD，学会即永久生效）
     var sk = pet.skills || [];
     if (sk.indexOf('strong') >= 0)  atk    = Math.round(atk * 1.15);
@@ -431,8 +592,19 @@
     if (sk.indexOf('armor') >= 0)   def    = Math.round(def * 1.15);
     if (sk.indexOf('vigor') >= 0)   maxHp  = Math.round(maxHp * 1.1);
     if (sk.indexOf('focus') >= 0)   spi    = Math.round(spi * 1.1);
-    return { maxHp: maxHp, mp: mp, atk: atk, def: def, spd: spd, spi: spi,
-             growth: g, quality: q, points: pts, slot: star, level: L };
+    // 装备加成（三格：力量/防御/速度，各自独立）
+    var eqs = pet.equips || {};
+    ['str', 'def', 'spd'].forEach(function (k) {
+      var e = equipById(eqs[k]); if (!e) return;
+      if (e.atk) atk += e.atk;
+      if (e.spi) spi += e.spi;
+      if (e.def) def += e.def;
+      if (e.hp)  maxHp += e.hp;
+      if (e.spd) spd += e.spd;
+    });
+    var fdef = spi;   // 梦幻新面板：1 灵力 = 1 法伤 + 1 法防，法防与最终灵力同源（含技能/装备）
+    return { maxHp: maxHp, mp: mp, atk: atk, def: def, spd: spd, spi: spi, fdef: fdef,
+             growth: g, quality: q, points: pts, slot: star, level: L, type: petType(pet) };
   }
   function dmgOf(pet, skill) {
     var st = petStat(pet);
@@ -622,6 +794,17 @@
     else if (roll < 0.62) { G.items.herb = (G.items.herb || 0) + 1; dropTxt = ' 🌿草药'; }
     else if (roll < 0.72) { G.items.dew = (G.items.dew || 0) + 1; dropTxt = ' 💧甘露'; }
     else if (roll < 0.76) { G.items[PERFECT_ITEM] = (G.items[PERFECT_ITEM] || 0) + 1; dropTxt = ' ✨必捕符'; }
+    // 装备相关掉落（独立概率，可与上面叠加）：野怪星级决定品阶，书偏稀、材料偏多
+    var eg = clampGrade(b.star || 1);
+    if (Math.random() < 0.16) {
+      G.equipBooks[eg] = (G.equipBooks[eg] || 0) + 1;
+      dropTxt += ' 📕' + GRADE_NAME[eg] + '装备书';
+    }
+    if (Math.random() < 0.34) {
+      var mc = 1 + (Math.random() < 0.4 ? 1 : 0);
+      G.equipMats[eg] = (G.equipMats[eg] || 0) + mc;
+      dropTxt += ' 🔩' + GRADE_NAME[eg] + '材料×' + mc;
+    }
     persist();
     popFloater(b.x, b.z, '+' + gain + ' EXP', '#ffd54f');
     if (ups.length) toast('⬆️ ' + ups.join('、'));
@@ -1027,12 +1210,25 @@
       '.rpg-goods-info .rpg-mini{display:block}' +
       '.rpg-buy{background:#ffb02e;color:#5a3a00;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}' +
       '.rpg-buy:disabled{background:#e0e0e0;color:#999;cursor:not-allowed}' +
+      // 神秘商店：每 2 小时刷新的随机货架
+      '.rpg-mystery{border:1px solid #b388ff;border-radius:10px;padding:8px;margin-bottom:10px;background:linear-gradient(160deg,#f3e9ff,#e9f0ff)}' +
+      '.rpg-mystery-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;color:#6a1b9a;margin-bottom:2px}' +
+      '.rpg-mystery-cd{font-size:10px;font-weight:700;color:#7e57c2;background:rgba(255,255,255,.7);border-radius:8px;padding:1px 6px}' +
       '.rpg-bag-item{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
       '.rpg-bag-item .rpg-goods-ic{font-size:22px}' +
       '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
       // 梦幻式背包：一格一物，正方形格子 + 右下角数量
       '.rpg-bag h3,.rpg-shop h3{margin:0 0 4px;font-size:15px}' +
+      '.rpg-bag-tabs{display:flex;gap:3px;margin:2px 0 6px;border-bottom:1px solid var(--border,#ddd);padding-bottom:4px}' +
+      '.rpg-bag-tabs button{flex:1;padding:4px 2px;font-size:11px;font-weight:800;border:1px solid transparent;border-radius:5px;background:var(--muted,rgba(0,0,0,.05));color:var(--muted-foreground,#888);cursor:pointer;white-space:nowrap}' +
+      '.rpg-bag-tabs button.on{border-color:#d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00}' +
       '.rpg-bag-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}' +
+      '.rpg-bag-empty{grid-column:1/-1;text-align:center;padding:26px 8px;color:#a08a5a;font-size:12px;line-height:1.7;border:1px dashed rgba(201,162,39,.35);border-radius:8px}' +
+      '.rpg-bag-empty span{font-size:10px;color:#9fc7c0}' +
+      '.rpg-cell .cell-g{position:absolute;left:2px;top:1px;font-size:9px;font-weight:800;background:rgba(0,0,0,.6);color:#ffe9a8;border-radius:4px;padding:0 2px;line-height:1.3}' +
+      '.rpg-bag-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;font-size:10px;color:var(--muted-foreground,#888)}' +
+      '.rpg-bag-pager button{padding:3px 9px;font-size:11px;font-weight:800;border:1px solid #d4af37;border-radius:4px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-bag-pager button:disabled{opacity:.4;cursor:default}' +
       '.rpg-cell{position:relative;height:50px;border:1px solid rgba(201,162,39,.5);border-radius:7px;background:linear-gradient(160deg,#fffaf0,#f1e2c4);display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}' +
       '.rpg-cell:active{transform:scale(.95)}' +
       '.rpg-cell.empty{background:rgba(0,0,0,.04);border:1px dashed rgba(201,162,39,.3);cursor:default;transform:none}' +
@@ -1102,8 +1298,10 @@
       '.rpg-petlist .pl-item.on{background:#ffe9a8;color:#5a3a00;box-shadow:inset 0 0 0 1px #7a6a3a}' +
       '.rpg-petview{flex:1;min-width:0;position:relative;border:2px solid #7a6a3a;border-radius:4px;background:radial-gradient(circle at 50% 35%,#8f86c8,#4a5a82);display:flex;align-items:center;justify-content:center;overflow:hidden}' +
       '.rpg-petview .pv-portrait{font-size:50px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}' +
-      '.rpg-petview .pv-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:2px 3px;background:rgba(6,20,30,.7);font-size:9px;color:#ffe9a8}' +
-      '.rpg-petview .pv-foot button{padding:1px 4px;font-size:9px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-petview .pv-wuxing{position:absolute;left:3px;top:3px;width:20px;height:20px;line-height:18px;text-align:center;font-size:12px;font-weight:800;border-radius:5px;border:1px solid rgba(255,255,255,.7);text-shadow:0 1px 2px #000;box-shadow:0 2px 5px rgba(0,0,0,.4)}' +
+      '.rpg-petview .pv-type{position:absolute;right:3px;top:3px;font-size:9px;font-weight:800;padding:1px 4px;border-radius:5px;background:rgba(6,20,30,.72);border:1px solid rgba(255,255,255,.35);text-shadow:0 1px 2px #000}' +
+      '.rpg-petview .pv-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:2px 3px;background:rgba(6,20,30,.7);font-size:9px;color:#ffe9a8}' +
+      '.rpg-petview .pv-foot button{padding:0 3px;height:14px;line-height:12px;font-size:8px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
       '.rpg-petview .pv-foot button.red{background:linear-gradient(180deg,#e53935,#b71c1c);color:#fff;border-color:#ff8a80}' +
       '.rpg-carry{font-size:10px;color:#ffe9a8;margin:2px 0 4px}' +
       '.rpg-cols{display:flex;gap:8px}' +
@@ -1117,9 +1315,8 @@
       '.rpg-aline button{flex:0 0 16px;height:15px;line-height:13px;padding:0;border:1px solid #ff8a80;border-radius:3px;background:linear-gradient(180deg,#e53935,#b71c1c);color:#fff;font-size:11px;font-weight:800;cursor:pointer}' +
       '.rpg-aline button:disabled{opacity:.35;cursor:default}' +
       '.rpg-pot{height:18px;margin-top:3px;display:flex;align-items:center;color:#ffd54f;font-size:10px;font-weight:800;white-space:nowrap}' +
-      '.rpg-acts{display:flex;gap:4px;margin-top:2px;justify-content:flex-end}' +
-      '.rpg-acts button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
-      '.rpg-acts button.preview{background:linear-gradient(180deg,#4a7f7a,#2a504d);color:#ffe9a8}' +
+      '.rpg-acts{display:flex;flex-direction:column;gap:3px;margin-top:3px}' +
+      '.rpg-acts button{padding:4px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
       '.rpg-acts button:disabled{opacity:.45;cursor:default;background:#6b6b5a;color:#ccc;border-color:#888}' +
       '.rpg-bottom{display:flex;gap:4px;margin-top:5px}' +
       '.rpg-bottom button{flex:1;min-width:0;padding:4px 1px;font-size:10px;font-weight:800;border:1px solid #ff8a80;border-radius:3px;background:linear-gradient(180deg,#c62828,#8e1b1b);color:#fff;cursor:pointer}' +
@@ -1127,8 +1324,87 @@
       '.rpg-exprow .eb{flex:1;min-width:0;height:12px;border:1px solid #708c9a;border-radius:7px;background:#e9edf5;position:relative;overflow:hidden}' +
       '.rpg-exprow .eb>i{display:block;height:100%;background:linear-gradient(180deg,#ba68c8,#8e24aa)}' +
       '.rpg-exprow .ev{position:absolute;right:4px;top:-1px;color:#20344d;font-weight:800;z-index:1}' +
-      '.rpg-orbs{display:flex;gap:8px;justify-content:center;margin:2px 0 6px}' +
-      '.rpg-orbs i{width:42px;height:42px;border-radius:10px;border:2px solid #6a7ab0;background:radial-gradient(circle,#c9c4f0,#8a83c9);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;color:#5a4a90}' +
+      '.rpg-orbs{display:flex;gap:10px;justify-content:center;margin:2px 0 6px}' +
+      '.rpg-eqslot{position:relative;width:46px;height:46px;border-radius:10px;border:2px solid #6a7ab0;background:radial-gradient(circle,#c9c4f0,#8a83c9);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;user-select:none;touch-action:manipulation}' +
+      '.rpg-eqslot:active{transform:scale(.93)}' +
+      '.rpg-eqslot.has{border-color:#ffd54f;box-shadow:0 0 8px rgba(255,213,79,.6)}' +
+      '.rpg-eqslot .eq-g{position:absolute;top:-6px;left:-4px;font-size:9px;font-weight:800;color:#ffe9a8;background:#7a2e2e;border:1px solid #ffd54f;border-radius:7px;padding:0 3px;white-space:nowrap}' +
+      '.rpg-eqslot .eq-lab{position:absolute;bottom:-2px;right:-2px;font-size:8px;font-weight:800;color:#fff;background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}' +
+      '.rpg-eqslot.empty{background:radial-gradient(circle,#3a4a6a,#26304a);border-style:dashed;border-color:#5a6a95}' +
+      '.rpg-eqslot .eq-q{font-size:24px;font-weight:800;color:#8fa3cc;opacity:.75}' +
+      // 装备打造面板（覆盖在详情面板内）
+      '.rpg-eqpanel{position:absolute;z-index:62;left:50%;top:50%;transform:translate(-50%,-50%);width:min(96%,408px);max-height:calc(100% - 12px);overflow:auto;background:linear-gradient(160deg,#173c40,#0e252c);border:2px solid #d4af37;border-radius:8px;padding:8px 10px;color:#e8e2d0;box-shadow:0 10px 40px rgba(0,0,0,.7);font:11px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-eqpanel.hidden{display:none}' +
+      '.rpg-eqpanel h4{margin:0 0 6px;font-size:13px;color:#ffe9a8;text-align:center}' +
+      '.rpg-eqpanel .eq-close{position:absolute;right:5px;top:4px;width:18px;height:18px;line-height:16px;text-align:center;border:1px solid #d4af37;background:#7a2e2e;color:#ffe9a8;border-radius:3px;cursor:pointer;padding:0}' +
+      '.rpg-eqpanel .eq-cur{border:1px solid #7a6a3a;border-radius:5px;padding:5px 7px;margin-bottom:6px;background:rgba(0,0,0,.18)}' +
+      '.rpg-eqpanel .eq-row{display:flex;align-items:center;gap:5px;padding:3px 4px;border-bottom:1px dashed rgba(212,175,55,.25)}' +
+      '.rpg-eqpanel .eq-row .eq-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rpg-eqpanel .eq-row button{padding:2px 6px;font-size:9px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer;white-space:nowrap}' +
+      '.rpg-eqpanel .eq-row button:disabled{opacity:.4;cursor:default}' +
+      '.rpg-eqpanel .eq-hint{font-size:10px;color:#9fc7c0;margin:4px 0 2px}' +
+      '.rpg-eqpanel .eq-hint.eq-empty{color:#c8a05a;font-style:italic;line-height:1.5}' +
+      // 背包式装备网格：槽位 tab / 5列方格 / 翻页
+      '.rpg-eqpanel .eq-tabs{display:flex;gap:4px;margin:4px 0 6px}' +
+      '.rpg-eqpanel .eq-tab{flex:1;padding:5px 2px;font-size:10px;font-weight:800;border:1px solid #6a7ab0;border-radius:4px;background:#16323a;color:#c9d6e0;cursor:pointer;white-space:nowrap}' +
+      '.rpg-eqpanel .eq-tab.on{border-color:#d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;box-shadow:0 0 8px rgba(255,213,79,.45)}' +
+      '.rpg-eqpanel .eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:5px 0}' +
+      '.rpg-eqpanel .eq-grid-cell{position:relative;aspect-ratio:1/1;border:2px solid #5a6a95;border-radius:7px;background:radial-gradient(circle,#2a3a5a,#1a2440);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .08s}' +
+      '.rpg-eqpanel .eq-grid-cell:active{transform:scale(.92)}' +
+      '.rpg-eqpanel .eq-grid-cell.fit{border-color:#ffd54f;background:radial-gradient(circle,#c9c4f0,#8a83c9);box-shadow:0 0 9px rgba(255,213,79,.55)}' +
+      '.rpg-eqpanel .eq-grid-cell.dim{opacity:.5}' +
+      '.rpg-eqpanel .eq-grid-cell.worn{box-shadow:0 0 0 2px #8bc34a,0 0 10px rgba(139,195,74,.6)}' +
+      '.rpg-eqpanel .eq-grid-cell.blank{border-style:dashed;border-color:rgba(122,138,181,.35);background:rgba(255,255,255,.02);cursor:default}' +
+      '.rpg-eqpanel .egc-ic{font-size:22px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}' +
+      '.rpg-eqpanel .egc-g{position:absolute;left:1px;top:1px;font-size:8px;font-weight:800;color:#ffe9a8;background:rgba(122,46,46,.9);border-radius:4px;padding:0 2px}' +
+      '.rpg-eqpanel .egc-worn{position:absolute;right:1px;bottom:1px;font-size:8px;font-weight:800;color:#fff;background:#2e7d32;border-radius:4px;padding:0 3px}' +
+      '.rpg-eqpanel .eq-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:10px;color:#9fc7c0}' +
+      '.rpg-eqpanel .eq-pager button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:4px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-eqpanel .eq-pager button:disabled{opacity:.4;cursor:default}' +
+      // 装备背包格里的穿戴行 + 当前穿戴卡
+      '.rpg-eqpanel .eq-bag-row{display:flex;align-items:center;gap:5px;padding:3px 4px;border-bottom:1px dashed rgba(212,175,55,.25)}' +
+      '.rpg-eqpanel .eq-bag-row.worn{background:rgba(255,213,79,.1)}' +
+      '.rpg-eqpanel .eq-bag-item{display:flex;align-items:center;gap:6px;flex:1;min-width:0;cursor:pointer}' +
+      '.rpg-eqpanel .eqb-ic{width:26px;height:26px;flex:0 0 26px;border:1px solid #6a7ab0;border-radius:6px;background:radial-gradient(circle,#c9c4f0,#8a83c9);display:flex;align-items:center;justify-content:center;font-size:15px}' +
+      '.rpg-eqpanel .eqb-n{display:flex;flex-direction:column;min-width:0;line-height:1.3}' +
+      '.rpg-eqpanel .eqb-n b{font-size:10px;color:#ffe9a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rpg-eqpanel .eqb-n small{font-size:9px;color:#9fc7c0}' +
+      '.rpg-eqpanel .eqb-wear{padding:2px 6px;font-size:9px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer;white-space:nowrap}' +
+      '.rpg-eqpanel .eqb-wear:disabled{opacity:.45;cursor:default}' +
+      '.rpg-eqpanel .eq-slot-worn{display:flex;align-items:center;gap:6px;padding:5px;border:1px solid #7a6a3a;border-radius:5px;background:rgba(0,0,0,.18);cursor:pointer}' +
+      '.rpg-eqpanel .eqw-ic{width:30px;height:30px;flex:0 0 30px;border:1px solid #d4af37;border-radius:6px;background:radial-gradient(circle,#c9c4f0,#8a83c9);display:flex;align-items:center;justify-content:center;font-size:17px}' +
+      '.rpg-eqpanel .eqw-txt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3}' +
+      '.rpg-eqpanel .eqw-txt small{font-size:9px;color:#9fc7c0}' +
+      '.rpg-eqpanel .eqw-more{font-size:10px;color:#ffd54f;white-space:nowrap}' +
+      // 装备属性详情视图
+      '.rpg-eqpanel .eq-detail-card{border:1px solid #7a6a3a;border-radius:6px;padding:8px;margin:5px 0;background:rgba(0,0,0,.2);text-align:center}' +
+      '.rpg-eqpanel .eqd-grade{font-size:10px;color:#ffd54f;margin-bottom:6px;line-height:1.4}' +
+      '.rpg-eqpanel .eqd-attrs{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}' +
+      '.rpg-eqpanel .eqd-attr{font-size:11px;font-weight:800;color:#8bc34a;background:rgba(76,175,80,.14);border:1px solid rgba(139,195,74,.5);border-radius:4px;padding:2px 6px}' +
+      '.rpg-eqpanel .eq-actions{display:flex;gap:6px;margin-top:6px}' +
+      '.rpg-eqpanel .eq-actions button{flex:1;padding:5px 4px;font-size:11px;font-weight:800;border:1px solid #d4af37;border-radius:4px;cursor:pointer}' +
+      '.rpg-eqpanel .eq-act-wear,.rpg-eqpanel .eq-act-back{background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00}' +
+      '.rpg-eqpanel .eq-act-unwear{background:linear-gradient(180deg,#e53935,#8e1b1b);color:#fff;border-color:#ff8a80}' +
+      // 打造槽位选择
+      '.rpg-eqpanel .forge-slots{display:flex;gap:5px;margin:6px 0}' +
+      '.rpg-eqpanel .forge-slot{flex:1;padding:5px 2px;font-size:10px;font-weight:800;border:1px solid #6a7ab0;border-radius:4px;background:#16323a;color:#c9d6e0;cursor:pointer}' +
+      '.rpg-eqpanel .forge-slot.on{border-color:#d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00}' +
+      // 背包标题里的打造入口按钮
+      '.rpg-forge-entry{float:right;margin-left:6px;padding:2px 8px;font-size:11px;font-weight:800;border:1px solid #d4af37;border-radius:4px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      // 道具详情独立浮框：遮罩 + 卡片，点 ×/遮罩关闭，不会被 toast 顶掉
+      '.rpg-itemtip{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;pointer-events:none}' +
+      '.rpg-itemtip.hidden{display:none}' +
+      '.rpg-itemtip-mask{position:absolute;inset:0;background:rgba(0,0,0,.42);pointer-events:auto}' +
+      '.rpg-itemtip-card{position:relative;pointer-events:auto;width:min(88%,320px);max-height:80%;overflow:auto;background:linear-gradient(160deg,#173c40,#0e252c);border:2px solid #d4af37;border-radius:9px;padding:14px 14px 12px;color:#e8e2d0;box-shadow:0 12px 44px rgba(0,0,0,.7);font:12px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-itemtip-card .eq-close{position:absolute;right:6px;top:5px;width:22px;height:22px;line-height:19px;text-align:center;border:1px solid #d4af37;background:#7a2e2e;color:#ffe9a8;border-radius:4px;cursor:pointer;padding:0;font-size:14px}' +
+      '.rpg-itemtip .it-head{display:flex;align-items:center;gap:9px;margin-bottom:8px;padding-right:22px}' +
+      '.rpg-itemtip .it-icon{font-size:34px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}' +
+      '.rpg-itemtip .it-name{font-size:15px;font-weight:800;color:#ffe9a8}' +
+      '.rpg-itemtip .it-own{font-size:11px;color:#9fc7c0;margin-top:2px}' +
+      '.rpg-itemtip .it-desc{font-size:12px;color:#d8e4dc;background:rgba(0,0,0,.2);border:1px solid #7a6a3a;border-radius:5px;padding:7px 8px;line-height:1.6}' +
+      '.rpg-itemtip .it-acts{display:flex;gap:6px;margin-top:9px}' +
+      '.rpg-itemtip .it-acts button{flex:1;padding:6px 4px;font-size:12px;font-weight:800;border:1px solid #d4af37;border-radius:4px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-itemtip .it-acts button:disabled{opacity:.45;cursor:default}' +
       '.rpg-qlist{border:1px solid rgba(212,175,55,.45);border-radius:4px;background:rgba(0,0,0,.18);padding:3px 5px;margin-bottom:5px}' +
       '.rpg-qline{display:flex;align-items:center;gap:4px;height:18px;font-size:10px}' +
       '.rpg-qline .qn{flex:0 0 52px;color:#ffb74d;white-space:nowrap}' +
@@ -1155,7 +1431,7 @@
       '.rpg-skill-tip .st-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}' +
       '.rpg-skill-tip .st-tag{font-size:10px;background:#0c1a1a;border:1px solid #7a6a3a;border-radius:5px;padding:1px 5px;color:#ffe9a8}' +
       '.rpg-skill-tip .st-desc{font-size:11px;color:#c8d8cf}' +
-      '.rpg-preview{font-size:9px;color:#d32f2f;background:rgba(212,175,55,.25);border-radius:4px;padding:0 2px;font-weight:800;line-height:1.2;white-space:nowrap}' +
+      '.rpg-preview{font-size:9px;color:#5fd47a;background:rgba(76,175,80,.18);border-radius:4px;padding:0 2px;font-weight:800;line-height:1.2;white-space:nowrap}' +
       '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:11px;padding:4px 6px;border:1px solid #d4af37;border-radius:3px;background:#1a3030;color:#ffe9a8}' +
       '.rpg-name-row{display:flex;gap:4px;margin-top:3px}' +
       '.rpg-name-row button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
@@ -1166,7 +1442,7 @@
       '.rpg-fnbar button .fn-ic{display:block;font-size:19px;line-height:1.25;filter:none}' +
       '.rpg-fnbar button:active{background:rgba(90,158,111,.16)!important}' +
       // 右上角小地图
-      '.rpg-minimap{position:absolute;right:10px;top:64px;z-index:29;width:82px;height:82px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:rgba(30,70,45,.55);box-shadow:0 3px 12px rgba(0,0,0,.3);overflow:hidden;cursor:pointer}' +
+      '.rpg-minimap{position:absolute;right:9px;top:9px;z-index:29;width:82px;height:82px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:rgba(30,70,45,.55);box-shadow:0 3px 12px rgba(0,0,0,.3);overflow:hidden;cursor:pointer}' +
       '.rpg-minimap canvas{width:100%;height:100%;display:block}' +
       '.rpg-minimap .mm-name{position:absolute;left:0;right:0;bottom:0;text-align:center;font:800 9px/1.4 var(--font-sans,sans-serif);color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.28)}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
@@ -1227,6 +1503,22 @@
     mask.onclick = closeDetail; host.appendChild(mask);
     var detail = document.createElement('div');
     detail.className = 'rpg-detail hidden'; detail.id = 'rpgDetail'; host.appendChild(detail);
+
+    // 幻兽装备背包浮层（点装备格打开，独立于幻兽详情面板，不随 renderDetail 重建）
+    var eqPanel = document.createElement('div');
+    eqPanel.className = 'rpg-eqpanel hidden'; eqPanel.id = 'rpgEqPanel'; host.appendChild(eqPanel);
+
+    // 装备打造浮层（背包入口打开，独立于幻兽详情面板）
+    var forge = document.createElement('div');
+    forge.className = 'rpg-eqpanel hidden'; forge.id = 'rpgForgePanel'; host.appendChild(forge);
+
+    // 道具详情浮框（点背包道具弹出，独立遮罩，不被 toast 顶掉）
+    var itemTip = document.createElement('div');
+    itemTip.className = 'rpg-itemtip hidden'; itemTip.id = 'rpgItemTip';
+    itemTip.innerHTML = '<div class="rpg-itemtip-mask"></div>' +
+      '<div class="rpg-itemtip-card"><button class="eq-close" id="rpgItemTipClose">×</button>' +
+      '<div class="rpg-itemtip-body" id="rpgItemTipBody"></div></div>';
+    host.appendChild(itemTip);
 
     var cap = document.createElement('button');
     cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉幻兽';
@@ -1409,13 +1701,17 @@
     var mask = $('rpgDetailMask'), box = $('rpgDetail');
     if (mask) mask.classList.add('hidden');
     if (box) box.classList.add('hidden');
+    closeEquipPanel();   // 关详情时一并关掉装备背包浮层
   }
   function renderDetail() {
     var box = $('rpgDetail'); if (!box || detailUid == null) return;
+    var oldList = box.querySelector('.rpg-petlist');
+    var savedPetScroll = oldList ? oldList.scrollTop : 0;   // 整块重建前记住列表滚动位置
     settlePendingExp();   // 面板打开/刷新时兜底结算，杜绝经验溢出停在旧等级
     var x = petByUid(detailUid); if (!x) { closeDetail(); return; }
     var sp = SPECIES.find(function (s) { return s.id === x.sid; }) || SPECIES[0];
     var elem = elemOf(sp.shape);
+    var wx = petWuXing(x), tpInfo = PET_TYPE[petType(x)] || PET_TYPE.physical;
     var st = petStat(x);
     var hp = petHp(x);
     var inTeam = !!x.active;
@@ -1462,7 +1758,7 @@
       sline('速度', 'stat', softPct(st.spd, lv + 20), '' + st.spd, previewTag('spd', st.spd)) +
       sline('灵力', 'stat', softPct(st.spi, lv * 3 + 30), '' + st.spi, previewTag('spi', st.spi)) +
       sline('法伤', 'stat', softPct(st.spi, lv * 3 + 30), '' + st.spi, '') +
-      sline('法防', 'stat', softPct(Math.round(st.def * .9), lv * 1.5 + 20), '' + Math.round(st.def * .9), '') +
+      sline('法防', 'stat', softPct(st.fdef, lv * 1.5 + 20), '' + st.fdef, previewTag('fdef', st.fdef)) +
       sline('忠诚', '', 100, '100', '');
     // 原图右栏：五维 +/− 与 潜能，下面 预览/确认加点
     var allocRows = POINT_KEYS.map(function (k) {
@@ -1472,8 +1768,11 @@
         '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + ' title="分配一点">+</button>' +
         '<button data-alloc="' + k + '" data-d="-1"' + (locked ? ' disabled' : '') + ' title="撤回本次加点，已确认的点不能退">−</button></div>';
     }).join('') + '<div class="rpg-pot">潜能 ' + free + ' 点</div>';
-    // 原图右窗口：资质横条
-    function qColor(p) { return p >= 99 ? '#ffd54f' : p >= 80 ? '#66bb6a' : p >= 60 ? '#9ccc65' : p >= 40 ? '#ffa726' : '#ef5350'; }
+    // 原图右窗口：资质横条。按占上限比例分档染色：满资质金 → 接近满紫 → 良好绿 → 一般橙 → 偏低红
+    // qualityCap 是 7 星上限再 ×1.04，实际 7 星主力资质约 96%，故金色门槛取 95
+    function qColor(p) {
+      return p >= 95 ? '#ffd54f' : p >= 85 ? '#b388ff' : p >= 70 ? '#66bb6a' : p >= 50 ? '#ffa726' : '#ef5350';
+    }
     var qMap = [['攻击资质', 'atk', st.quality.atk, qualityCap('atk')],
       ['防御资质', 'def', st.quality.def, qualityCap('def')],
       ['体力资质', 'hp', st.quality.hp, qualityCap('hp')],
@@ -1484,10 +1783,10 @@
       ['成长', 'growth', st.growth, 1.5]];
     var qBars = qMap.map(function (row) {
       var p = Math.max(2, Math.min(100, Math.round(row[2] / row[3] * 100)));
+      var c = qColor(p);
       return '<div class="rpg-qline"><span class="qn">' + row[0] + '</span>' +
-        '<span class="qb"><i style="width:' + p + '%;background:#a9c4e6"></i><span class="qv">' + (row[1] === 'growth' ? row[2].toFixed(3) : row[2]) + '</span></span></div>';
-    }).join('') +
-      '<div class="rpg-qline"><span class="qn">五行</span><span class="qb"><i style="width:100%;background:' + ELEM_COLOR[elem] + '"></i><span class="qv" style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</span></span></div>';
+        '<span class="qb"><i style="width:' + p + '%;background:' + c + '"></i><span class="qv" style="color:' + c + ';text-shadow:0 1px 2px #000,0 0 3px #000">' + (row[1] === 'growth' ? row[2].toFixed(3) : row[2]) + '</span></span></div>';
+    }).join('');
     // 原图右窗口：4×3 金色技能格
     var skills = x.skills || [], skillCells = '';
     for (var si = 0; si < 12; si++) {
@@ -1510,8 +1809,10 @@
             '<div class="rpg-pettop">' +
               '<div class="rpg-petlist">' + petItems + '</div>' +
               '<div class="rpg-petview">' +
+                '<span class="pv-wuxing" style="color:' + WUXING_COLOR[wx] + ';background:rgba(0,0,0,.35)">' + wx + '</span>' +
+                '<span class="pv-type" style="color:' + tpInfo.color + '">' + tpInfo.name + '</span>' +
                 '<span class="pv-portrait">' + (sp.emoji || '🦋') + '</span>' +
-                '<div class="pv-foot"><span>参战等级: ' + lv + '</span>' +
+                '<div class="pv-foot">' +
                   '<button id="rpgDetailTeam" class="' + (inTeam ? 'red' : '') + '">' + (inTeam ? '下阵' : '参战') + '</button>' +
                   '<button id="rpgNameBtn">改名</button></div>' +
               '</div>' +
@@ -1520,7 +1821,6 @@
             '<div class="rpg-cols"><div class="rpg-statcol">' + leftStats + '</div>' +
               '<div class="rpg-alloccol">' + allocRows +
                 '<div class="rpg-acts">' +
-                  '<button id="rpgPreviewBtn" class="preview">预览</button>' +
                   '<button id="rpgAllocConfirm"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button>' +
                 '</div>' +
               '</div></div>' +
@@ -1538,7 +1838,12 @@
         '<div class="rpg-win right" id="rpgRightWin">' +
           '<div class="rpg-wintitle">召唤兽资质</div>' +
           '<div class="rpg-winbody">' +
-            '<div class="rpg-orbs"><i>🧿</i><i>💠</i><i>🔮</i></div>' +
+            '<div class="rpg-orbs">' + EQUIP_SLOTS.map(function (sl) {
+              var e = equipById((x.equips || {})[sl.key]);
+              return '<div class="rpg-eqslot' + (e ? ' has' : ' empty') + '" data-eqslot="' + sl.key + '" title="点开' + sl.name + '装备背包">' +
+                (e ? '<span class="eq-g">' + GRADE_NAME[e.grade] + '</span>' : '') +
+                (e ? sl.icon : '<span class="eq-q">?</span>') + '<span class="eq-lab">' + sl.name + '</span></div>';
+            }).join('') + '</div>' +
             '<div class="rpg-qlist">' + qBars + '</div>' +
             '<div class="rpg-skillarea"><div class="rpg-skillgrid">' + skillCells + '</div>' +
               '<div class="rpg-sidebtns"><button id="rpgSideSkill">技能</button><button id="rpgSideInner">内丹</button><button id="rpgSideAdv">进阶</button></div>' +
@@ -1547,6 +1852,14 @@
         '</div>' +
       '</div>' +
       '<div id="rpgSkillTip" class="rpg-skill-tip hidden"></div>';
+    // 还原幻兽列表滚动位置：切换幻兽/加点刷新面板时不要跳回顶部
+    var newList = box.querySelector('.rpg-petlist');
+    if (newList && savedPetScroll) newList.scrollTop = savedPetScroll;
+    // 装备格点击：打开装备打造/穿戴面板
+    box.querySelectorAll('[data-eqslot]').forEach(function (el) {
+      el.onpointerdown = function (e) { e.stopPropagation(); };
+      el.onclick = function (e) { e.stopPropagation(); openEquipPanel(el.getAttribute('data-eqslot'), x.uid); };
+    });
     // 技能 tip：点图标 / 长按显示详情，再点或点别处关闭
     (function () {
       var tip = $('rpgSkillTip');
@@ -1582,20 +1895,14 @@
         ico.onpointerdown = ico.ontouchstart = function () { holdTimer = setTimeout(function () { showTip(idx, ico); }, 380); };
         ico.onpointerup = ico.ontouchend = ico.onpointerleave = function () { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
       });
-      box.onclick = function (e) { if (!e.target.closest('.rpg-skill-cell') && !e.target.closest('.rpg-skill-tip')) hideTip(); };
+      box.onclick = function (e) {
+        if (!e.target.closest('.rpg-skill-cell') && !e.target.closest('.rpg-skill-tip')) hideTip();
+        // 装备面板已独立于 detail（host 兄弟节点），其内部点击不再冒泡到这里，无需在此关闭
+      };
     })();
-    // 事件：预览 / 确定加点 / 上阵 / 打书 / 改名 / 模式 / 查看资质
-    var previewBtn = $('rpgPreviewBtn');
-    if (previewBtn) previewBtn.onclick = function () {
-      if (!dirty) { toast('还没有待确认的加点，先点 + 分配属性点'); return; }
-      var diffs = POINT_KEYS.map(function (k) {
-        var d = (pts[k] || 0) - (base[k] || 0);
-        return d ? POINT_NAME[k] + '+' + d : '';
-      }).filter(Boolean).join(' ');
-      toast('预览：' + diffs + ' → 伤害' + preSt.atk + ' 防御' + preSt.def + ' 灵力' + preSt.spi);
-    };
+    // 事件：确定加点 / 上阵 / 打书 / 改名 / 模式 / 查看资质
     $('rpgDetailX').onclick = closeDetail;
-    $('rpgDetailQ').onclick = function () { toast('点 +/− 调整属性 → 预览 → 确定加点；点金色技能格看详情'); };
+    $('rpgDetailQ').onclick = function () { toast('点 +/− 调整属性 → 确定加点；点金色技能格看详情'); };
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
     $('rpgDetailMode').onclick = function () {
@@ -1632,15 +1939,227 @@
       x.name = v; persist(); renderPanel(); renderDetail(); toast('已改名为 ' + v);
     };
   }
+  /* ---------------- 装备格：背包式 5×3 装备框 + 槽位高亮 + 翻页 + 穿脱 ---------------- */
+  var EQ_PAGE_SIZE = 15;   // 5列×3行
+  var eqPanelSlot = 'str', eqPanelUid = null, eqView = 'grid', eqDetailId = null, eqPage = 0;
+  function openEquipPanel(slot, uid) {
+    var p = $('rpgEqPanel'); if (!p) return;
+    eqPanelSlot = slot; eqPanelUid = uid; eqView = 'grid'; eqDetailId = null; eqPage = 0;
+    p.classList.remove('hidden');
+    renderEquipPanel();
+  }
+  function closeEquipPanel() { var p = $('rpgEqPanel'); if (p) p.classList.add('hidden'); }
+  function renderEquipPanel() {
+    var p = $('rpgEqPanel'); if (!p) return;
+    var sl = EQUIP_SLOTS.find(function (s) { return s.key === eqPanelSlot; }) || EQUIP_SLOTS[0];
+    var pet = G.pets.find(function (x) { return x.uid === eqPanelUid; });
+    if (!pet) { p.classList.add('hidden'); return; }
+    var curId = (pet.equips || {})[sl.key];
+    var all = G.equipInv || [];
+    var html = '<button class="eq-close" id="rpgEqClose">×</button>';
+
+    if (eqView === 'detail') {
+      var e = equipById(eqDetailId);
+      if (!e) { eqView = 'grid'; return renderEquipPanel(); }
+      var worn = curId === e.id;
+      var slotOfE = EQUIP_SLOTS.find(function (s) { return s.key === e.slot; }) || EQUIP_SLOTS[0];
+      var fits = e.slot === sl.key;
+      var attrHtml = equipDesc(e).split(' ').filter(Boolean).map(function (a) {
+        return '<span class="eqd-attr">' + a + '</span>';
+      }).join('') || '<span class="eqd-attr">无属性</span>';
+      html += '<h4>' + slotOfE.icon + ' ' + esc(e.name) + '</h4>' +
+        '<div class="eq-detail-card">' +
+          '<div class="eqd-grade">' + GRADE_NAME[e.grade] + ' · ' + slotOfE.name + '装备 · ' + slotOfE.desc + '</div>' +
+          '<div class="eqd-attrs">' + attrHtml + '</div>' +
+        '</div>';
+      if (worn) {
+        html += '<div class="eq-actions"><button id="eqUnequipBtn" class="eq-act-unwear">脱下</button>' +
+          '<button id="eqBackBtn" class="eq-act-back">返回背包</button></div>';
+      } else if (fits) {
+        html += '<div class="eq-actions"><button id="eqWearBtn" class="eq-act-wear">穿上</button>' +
+          '<button id="eqBackBtn" class="eq-act-back">返回背包</button></div>';
+      } else {
+        html += '<div class="eq-hint eq-empty" style="text-align:center;margin:8px 0">这件是' + slotOfE.name + '装备，只能穿在' + slotOfE.name + '格</div>' +
+          '<div class="eq-actions"><button id="eqBackBtn" class="eq-act-back">返回背包</button></div>';
+      }
+      p.innerHTML = html;
+      $('rpgEqClose').onclick = closeEquipPanel;
+      $('eqBackBtn').onclick = function () { eqView = 'grid'; eqDetailId = null; renderEquipPanel(); };
+      var wb = $('eqWearBtn'); if (wb) wb.onclick = function () { wearEquip(sl.key, e.id); };
+      var ub = $('eqUnequipBtn'); if (ub) ub.onclick = function () { unwearEquip(sl.key); };
+      return;
+    }
+
+    // 背包式网格：三个槽位 tab（切换高亮），5×3 全装备格，当前槽位可穿的装备高亮
+    html += '<h4>🎒 ' + esc(pet.name) + ' 装备背包</h4>' +
+      '<div class="eq-tabs">' + EQUIP_SLOTS.map(function (s) {
+        var wornId = (pet.equips || {})[s.key];
+        return '<button class="eq-tab' + (s.key === eqPanelSlot ? ' on' : '') + '" data-eqtab="' + s.key + '">' +
+          s.icon + ' ' + s.name + (wornId ? ' ✓' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<div class="eq-hint" style="text-align:center">' + sl.icon + ' 当前选「' + sl.name + '」格 · 高亮的是可穿装备</div>';
+
+    // 当前穿戴小条
+    var cur = equipById(curId);
+    if (cur) {
+      html += '<div class="eq-slot-worn" data-eqdetail="' + cur.id + '">' +
+        '<span class="eqw-ic">' + sl.icon + '</span>' +
+        '<span class="eqw-txt"><b style="color:#ffd54f">' + GRADE_NAME[cur.grade] + ' ' + esc(cur.name) + '</b>' +
+        '<small>已穿戴 · ' + equipDesc(cur) + '</small></span>' +
+        '<span class="eqw-more">详情 ›</span></div>';
+    }
+
+    // 分页
+    var pages = Math.max(1, Math.ceil(all.length / EQ_PAGE_SIZE));
+    if (eqPage >= pages) eqPage = pages - 1;
+    if (eqPage < 0) eqPage = 0;
+    var start = eqPage * EQ_PAGE_SIZE;
+    var pageItems = all.slice(start, start + EQ_PAGE_SIZE);
+    var cells = '';
+    pageItems.forEach(function (e2) {
+      var fits = e2.slot === eqPanelSlot;
+      var worn2 = curId === e2.id;
+      var slotIcon = (EQUIP_SLOTS.find(function (s2) { return s2.key === e2.slot; }) || EQUIP_SLOTS[0]).icon;
+      cells += '<div class="eq-grid-cell' + (fits ? ' fit' : ' dim') + (worn2 ? ' worn' : '') +
+        '" data-eqdetail="' + e2.id + '" title="' + esc(e2.name) + '：' + equipDesc(e2) + '">' +
+        '<span class="egc-ic">' + slotIcon + '</span>' +
+        '<span class="egc-g">' + GRADE_NAME[e2.grade] + '</span>' +
+        (worn2 ? '<span class="egc-worn">穿</span>' : '') +
+        '</div>';
+    });
+    while (pageItems.length < EQ_PAGE_SIZE) { cells += '<div class="eq-grid-cell blank"></div>'; pageItems.push(0); }
+    html += '<div class="eq-grid">' + cells + '</div>' +
+      '<div class="eq-pager">' +
+        '<button data-eqpage="-1"' + (eqPage <= 0 ? ' disabled' : '') + '>‹ 上一页</button>' +
+        '<span>' + (eqPage + 1) + ' / ' + pages + ' 页 · 共 ' + all.length + ' 件</span>' +
+        '<button data-eqpage="1"' + (eqPage >= pages - 1 ? ' disabled' : '') + '>下一页 ›</button>' +
+      '</div>' +
+      (all.length === 0 ? '<div class="eq-hint eq-empty" style="text-align:center;margin-top:6px">背包里还没有装备<br>去「背包 → 🔨装备打造」制作，或打怪 / 神秘商店获取</div>' : '');
+
+    p.innerHTML = html;
+    $('rpgEqClose').onclick = closeEquipPanel;
+    p.querySelectorAll('[data-eqtab]').forEach(function (b) {
+      b.onclick = function () { eqPanelSlot = b.getAttribute('data-eqtab'); eqPage = 0; eqView = 'grid'; renderEquipPanel(); };
+    });
+    p.querySelectorAll('[data-eqdetail]').forEach(function (el) {
+      el.onclick = function () { eqView = 'detail'; eqDetailId = el.getAttribute('data-eqdetail'); renderEquipPanel(); };
+    });
+    p.querySelectorAll('[data-eqpage]').forEach(function (b) {
+      b.onclick = function () { eqPage += parseInt(b.getAttribute('data-eqpage'), 10); renderEquipPanel(); };
+    });
+  }
+  function wearEquip(slot, id) {
+    var pet = G.pets.find(function (x) { return x.uid === eqPanelUid; }); if (!pet) return;
+    pet.equips = pet.equips || {}; pet.equips[slot] = id;
+    persist(); renderDetail(); eqView = 'grid'; renderEquipPanel();
+    toast(pet.name + ' 穿上了 ' + (equipById(id) || {}).name);
+  }
+  function unwearEquip(slot) {
+    var pet = G.pets.find(function (x) { return x.uid === eqPanelUid; }); if (!pet) return;
+    pet.equips[slot] = null;
+    persist(); renderDetail(); eqView = 'grid'; renderEquipPanel();
+    toast('已脱下' + (EQUIP_SLOTS.find(function (s) { return s.key === slot; }) || {}).name + '装备');
+  }
+  /* ---------------- 装备打造（背包内独立入口，打造后进背包，不自动穿） ---------------- */
+  var forgeSlot = 'str';
+  function openForgePanel() {
+    var p = $('rpgForgePanel'); if (!p) return;
+    p.classList.remove('hidden'); renderForgePanel();
+  }
+  function closeForgePanel() { var p = $('rpgForgePanel'); if (p) p.classList.add('hidden'); }
+  function renderForgePanel() {
+    var p = $('rpgForgePanel'); if (!p) return;
+    var html = '<button class="eq-close" id="rpgForgeClose">×</button>' +
+      '<h4>🔨 装备打造</h4>' +
+      '<div class="eq-hint">每件需：<b style="color:#ffe9a8">装备书×' + FORGE_BOOK_COST + ' + 材料×' + EQUIP_MAT_COST + ' + 体力×' + EQUIP_STAMINA_COST + '</b>。打造出的装备进背包，再去幻兽装备格穿。</div>' +
+      '<div class="forge-slots">' + EQUIP_SLOTS.map(function (sl) {
+        return '<button class="forge-slot' + (forgeSlot === sl.key ? ' on' : '') + '" data-fslot="' + sl.key + '">' + sl.icon + ' ' + sl.name + '</button>';
+      }).join('') + '</div>' +
+      '<div class="eq-hint">选品阶打造（拥有的书/材 → 够不够）：</div>';
+    for (var g = 1; g <= 7; g++) {
+      var books = G.equipBooks[g] || 0, mats = G.equipMats[g] || 0;
+      var okBook = books >= FORGE_BOOK_COST, okMat = mats >= EQUIP_MAT_COST, okSt = G.stamina.cur >= EQUIP_STAMINA_COST;
+      var can = okBook && okMat && okSt;
+      var costTxt = '书<b style="color:' + (okBook ? '#8bc34a' : '#ef5350') + '">' + books + '/' + FORGE_BOOK_COST + '</b>' +
+        ' 材<b style="color:' + (okMat ? '#8bc34a' : '#ef5350') + '">' + mats + '/' + EQUIP_MAT_COST + '</b>' +
+        ' 力<b style="color:' + (okSt ? '#8bc34a' : '#ef5350') + '">' + G.stamina.cur + '/' + EQUIP_STAMINA_COST + '</b>';
+      var lack = !okBook ? '缺装备书' : !okMat ? '缺材料' : !okSt ? '缺体力' : '';
+      html += '<div class="eq-row"><span class="eq-n" style="font-size:10px">' + GRADE_NAME[g] +
+        ' <span style="color:#9fc7c0">' + costTxt + '</span>' +
+        (lack ? '<br><span style="color:#ef5350;font-size:9px">' + lack + '，去打怪/神秘商店获取</span>' : '') +
+        '</span><button data-forge="' + g + '"' + (can ? '' : ' disabled') + '>打造</button></div>';
+    }
+    p.innerHTML = html;
+    $('rpgForgeClose').onclick = closeForgePanel;
+    p.querySelectorAll('[data-fslot]').forEach(function (b) {
+      b.onclick = function () { forgeSlot = b.getAttribute('data-fslot'); renderForgePanel(); };
+    });
+    p.querySelectorAll('[data-forge]').forEach(function (b) {
+      b.onclick = function () { doForge(forgeSlot, parseInt(b.getAttribute('data-forge'), 10)); };
+    });
+  }
+  // 打造：扣书/材料/体力，生成装备进背包（不自动穿戴）
+  function doForge(slot, grade) {
+    if ((G.equipBooks[grade] || 0) < FORGE_BOOK_COST) { toast('缺少' + GRADE_NAME[grade] + '装备书'); return; }
+    if ((G.equipMats[grade] || 0) < EQUIP_MAT_COST) { toast('缺少' + GRADE_NAME[grade] + '材料'); return; }
+    if (!spendStamina(EQUIP_STAMINA_COST)) return;
+    G.equipBooks[grade] -= FORGE_BOOK_COST;
+    G.equipMats[grade] -= EQUIP_MAT_COST;
+    var e = makeEquip(slot, grade);
+    G.equipInv.push(e);
+    persist(); renderBag(); renderHero(); renderForgePanel();
+    toast('🔨 打造成功：' + e.name + '（' + equipDesc(e) + '）已放入背包');
+  }
   function getCoin() {
     var w = window.__wallet;
     return (w && typeof w.get === 'function') ? (w.get() || 0) : 0;
   }
+  var POTION_DAILY_LIMIT = 10;   // 体力药每天限用次数
+  // 使用体力药：+100，不超过上限；每天限 10 次
+  function useEnergyPotion() {
+    checkStaminaDaily();
+    var st = G.stamina;
+    if (!G.items.energy || G.items.energy <= 0) { toast('没有体力药了，去商店买'); return; }
+    if (st.potionUsed >= POTION_DAILY_LIMIT) { toast('今天的体力药已用完 ' + POTION_DAILY_LIMIT + '/10，明天再来'); return; }
+    if (st.cur >= st.max) { toast('体力已满（' + st.cur + '/' + st.max + '），先去打造装备消耗体力吧'); return; }
+    G.items.energy--;
+    st.potionUsed++;
+    st.cur = Math.min(st.max, st.cur + 100);
+    persist(); renderBag(); renderHero(); renderShop();
+    toast('🧪 恢复体力 +100 → ' + st.cur + '/' + st.max + '（今日 ' + st.potionUsed + '/' + POTION_DAILY_LIMIT + '）');
+  }
+  // 消耗体力（打造装备用）；不够返回 false
+  function spendStamina(cost) {
+    checkStaminaDaily();
+    if (G.stamina.cur < cost) { toast('体力不足（' + G.stamina.cur + '/' + G.stamina.max + '），用体力药或等明天补满'); return false; }
+    G.stamina.cur -= cost; persist(); renderHero(); return true;
+  }
   function renderShop() {
     var s = $('rpgShop'); if (!s) return;
     var coin = getCoin();
+    checkMysteryRefresh();
     var head = '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
       '<div class="rpg-mini" style="margin-bottom:10px">菜园卖菜赚金币，在这里换捕捉道具</div>';
+    // 神秘商店：每 2 小时刷新
+    var myst = '<div class="rpg-mystery">' +
+      '<div class="rpg-mystery-h">🔮 神秘商店 <span class="rpg-mystery-cd" id="rpgMysteryCd">' + mysteryTimeLeft() + ' 后刷新</span></div>' +
+      '<div class="rpg-mini" style="margin-bottom:5px">随机出售幻兽装备书、材料、技能书等，稀有品阶看运气</div>';
+    (G.mystery.items || []).forEach(function (it, idx) {
+      var can = coin >= it.price;
+      myst += '<div class="rpg-goods">' +
+        '<div class="rpg-goods-ic">' + it.icon + '</div>' +
+        '<div class="rpg-goods-info"><b>' + it.name + (it.qty ? ' ×' + it.qty : '') + '</b> ' +
+        '<span class="rpg-shop-coin">🪙' + it.price + '</span>' +
+        '<span class="rpg-mini">' + it.desc + '</span></div>' +
+        '<button class="rpg-buy" data-mbuy="' + idx + '"' + (can ? '' : ' disabled') + '>购买</button></div>';
+    });
+    myst += '</div>';
+    // 每 1 秒更新倒计时
+    if (window.__mysteryTimer) clearInterval(window.__mysteryTimer);
+    window.__mysteryTimer = setInterval(function () {
+      var cd = $('rpgMysteryCd');
+      if (cd && G.mystery) { cd.textContent = mysteryTimeLeft() + ' 后刷新'; }
+    }, 1000);
     var goods = SHOP.map(function (it) {
       var own = (it.id === PERFECT_ITEM) ? (G.items[PERFECT_ITEM] || 0) : (G.items[it.id] || 0);
       var can = coin >= it.price;
@@ -1652,7 +2171,10 @@
         '<button class="rpg-buy" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>购买</button>' +
         '</div>';
     }).join('');
-    s.innerHTML = head + goods;
+    s.innerHTML = head + myst + goods;
+    s.querySelectorAll('[data-mbuy]').forEach(function (b) {
+      b.onclick = function () { buyMystery(parseInt(b.getAttribute('data-mbuy'), 10)); };
+    });
     s.querySelectorAll('[data-buy]').forEach(function (b) {
       b.onclick = function () { buyItem(b.getAttribute('data-buy')); };
     });
@@ -1667,61 +2189,202 @@
     persist(); renderShop(); renderPanel(); renderBag();
     toast('买到 ' + it.name + ' ×' + it.qty);
   }
+  /* ---------------- 神秘商店（每 2 小时刷新） ---------------- */
+  var MYSTERY_INTERVAL = 2 * 60 * 60 * 1000;
+  // 检查/执行神秘商店刷新；到期或首次进入时生成新商品
+  function checkMysteryRefresh() {
+    if (!G.mystery) G.mystery = { items: [], nextAt: 0 };
+    var now = Date.now();
+    if (!G.mystery.items || !G.mystery.items.length || now >= (G.mystery.nextAt || 0)) {
+      rollMystery();
+      return true;
+    }
+    return false;
+  }
+  function rollMystery() {
+    var pool = [];
+    // 装备书 / 材料：品阶越高越稀有
+    for (var g = 1; g <= 7; g++) {
+      var w = Math.max(1, 9 - g);   // 1阶权重9，7阶权重2
+      for (var i = 0; i < w; i++) {
+        pool.push({ kind: 'book', grade: g, name: GRADE_NAME[g] + '装备书', icon: '📕',
+                    price: 40 + g * 45, desc: '打造' + GRADE_NAME[g] + '装备的配方' });
+        pool.push({ kind: 'mat', grade: g, name: GRADE_NAME[g] + '材料', icon: '🔩',
+                    price: 15 + g * 18, qty: 2, desc: GRADE_NAME[g] + '锻造材料 ×2' });
+      }
+    }
+    pool.push({ kind: 'item', item: 'book', name: '技能书', icon: '📖', price: 55, qty: 1, desc: '随机学一个技能' });
+    pool.push({ kind: 'item', item: 'energy', name: '体力药', icon: '🧪', price: 70, qty: 1, desc: '恢复100体力' });
+    pool.push({ kind: 'item', item: 'perfect', name: '必捕符', icon: '✨', price: 280, qty: 1, desc: '100%捕捉成功' });
+    // 抽 4 件不重复（按 kind+grade+item 去重）
+    var picked = [], used = {};
+    var guard = 0;
+    while (picked.length < 4 && guard++ < 60) {
+      var c = pool[Math.floor(Math.random() * pool.length)];
+      var key = c.kind + ':' + (c.grade || c.item || '');
+      if (used[key]) continue;
+      used[key] = true; picked.push(c);
+    }
+    G.mystery = { items: picked, nextAt: Date.now() + MYSTERY_INTERVAL };
+    persist();
+  }
+  function mysteryTimeLeft() {
+    var ms = Math.max(0, (G.mystery.nextAt || 0) - Date.now());
+    var m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function buyMystery(idx) {
+    var m = G.mystery; if (!m || !m.items) return;
+    var it = m.items[idx]; if (!it) return;
+    var w = window.__wallet;
+    if (!w || typeof w.spend !== 'function') { toast('钱包未就绪'); return; }
+    if (!w.spend(it.price)) { toast('金币不够，去菜园卖菜赚金币吧'); return; }
+    if (it.kind === 'book') G.equipBooks[it.grade] = (G.equipBooks[it.grade] || 0) + 1;
+    else if (it.kind === 'mat') G.equipMats[it.grade] = (G.equipMats[it.grade] || 0) + (it.qty || 1);
+    else G.items[it.item] = (G.items[it.item] || 0) + (it.qty || 1);
+    persist(); renderShop(); renderBag();
+    toast('神秘商店买到 ' + it.name + (it.qty ? ' ×' + it.qty : ''));
+  }
+  // 把背包所有东西汇总成统一条目；每项 {type,key,name,icon,qty,desc,grade}
+  // type: item(普通道具) / book(装备书,按品阶独立) / mat(材料,按品阶独立) / equip(成品装备)
+  function bagEntries() {
+    var list = [];
+    // 只收录实际持有（qty>0）的条目，空格不进列表 → 背包自动紧凑排列，不留空位
+    BAG_ITEMS.forEach(function (it) {
+      var n = G.items[it.id] || 0;
+      if (n <= 0) return;
+      list.push({ type: 'item', key: it.id, name: it.name, icon: it.icon, qty: n, desc: it.desc, grade: 0 });
+    });
+    for (var g = 1; g <= 7; g++) {
+      var bn = G.equipBooks[g] || 0;
+      if (bn <= 0) continue;
+      list.push({ type: 'book', key: 'book' + g, name: GRADE_NAME[g] + '装备书', icon: '📕',
+                  qty: bn, grade: g,
+                  desc: '打造' + GRADE_NAME[g] + '装备的配方。装备书×' + FORGE_BOOK_COST + ' + ' + GRADE_NAME[g] + '材料×' + EQUIP_MAT_COST + ' + 体力×' + EQUIP_STAMINA_COST + ' 可打造一件' + GRADE_NAME[g] + '装备。' });
+    }
+    for (var g2 = 1; g2 <= 7; g2++) {
+      var mn = G.equipMats[g2] || 0;
+      if (mn <= 0) continue;
+      list.push({ type: 'mat', key: 'mat' + g2, name: GRADE_NAME[g2] + '材料', icon: '🔩',
+                  qty: mn, grade: g2,
+                  desc: GRADE_NAME[g2] + '锻造材料。配合' + GRADE_NAME[g2] + '装备书打造' + GRADE_NAME[g2] + '装备。' });
+    }
+    (G.equipInv || []).forEach(function (e) {
+      var sl = EQUIP_SLOTS.find(function (s) { return s.key === e.slot; }) || EQUIP_SLOTS[0];
+      list.push({ type: 'equip', key: e.id, name: e.name, icon: sl.icon, qty: 1, grade: e.grade,
+                  desc: GRADE_NAME[e.grade] + ' · ' + sl.name + '装备 · ' + sl.desc + '<br>' + equipDesc(e) });
+    });
+    return list;
+  }
   function renderBag() {
     var s = $('rpgBag'); if (!s) return;
-    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>' +
-      '<div class="rpg-mini" style="margin-bottom:4px">一格一物 · 点道具看详情或使用</div>';
-    var cells = BAG_ITEMS.map(function (it) {
-      var own = G.items[it.id] || 0;
-      return '<div class="rpg-cell' + (own ? ' has' : '') + '" data-item="' + it.id + '" title="' + it.name + '：' + it.desc + '（持有 ' + own + '）">' +
-        (own ? '<span class="rpg-cell-ic">' + it.icon + '</span><span class="rpg-cell-n">' + own + '</span>' : '') + '</div>';
+    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span>' +
+      '<button id="rpgForgeEntry" class="rpg-forge-entry" title="用装备书+材料+体力打造装备">🔨 打造</button></h3>' +
+      '<div class="rpg-bag-tabs">' + BAG_TABS.map(function (t) {
+        return '<button data-bagtab="' + t.key + '" class="' + (bagTab === t.key ? 'on' : '') + '">' + t.name + '</button>';
+      }).join('') + '</div>';
+    // 按标签过滤
+    var entries = bagEntries().filter(function (en) {
+      if (bagTab === 'all') return true;
+      if (bagTab === 'item') return en.type === 'item';
+      if (bagTab === 'equip') return en.type === 'equip';
+      if (bagTab === 'mat') return en.type === 'book' || en.type === 'mat';
+      return true;
     });
-    while (cells.length < 15) cells.push('<div class="rpg-cell empty"></div>');
-    // 统计信息已挪到「人物」面板，背包保持纯方格，一屏放下不出滚动条
-    s.innerHTML = head + '<div class="rpg-bag-grid">' + cells.join('') + '</div>';
-    s.querySelectorAll('[data-item]').forEach(function (c) {
+    var totalPages = Math.max(1, Math.ceil(entries.length / BAG_PAGE_SIZE));
+    if (bagPage >= totalPages) bagPage = totalPages - 1;
+    var pageItems = entries.slice(bagPage * BAG_PAGE_SIZE, (bagPage + 1) * BAG_PAGE_SIZE);
+    // 只渲染实际持有的条目，自动紧凑排列，不再补虚线空格
+    var cells = pageItems.map(function (en) {
+      var gTag = en.grade ? '<span class="cell-g" style="color:' + GRADE_COLOR[en.grade] + '">' + en.grade + '</span>' : '';
+      return '<div class="rpg-cell has" data-btype="' + en.type + '" data-bkey="' + en.key + '" title="' + en.name + '（持有 ' + en.qty + '）">' +
+        gTag + '<span class="rpg-cell-ic">' + en.icon + '</span><span class="rpg-cell-n">' + en.qty + '</span></div>';
+    });
+    if (!cells.length) {
+      cells.push('<div class="rpg-bag-empty">' + (entries.length === 0 ? '这个分类还是空的<br><span>去打怪 / 商店 / 神秘商店获取物品</span>' : '这一页没有物品') + '</div>');
+    }
+    var pager = '<div class="rpg-bag-pager">' +
+      '<button data-bagpage="-1"' + (bagPage <= 0 ? ' disabled' : '') + '>‹ 上一页</button>' +
+      '<span>' + (bagPage + 1) + ' / ' + totalPages + ' 页</span>' +
+      '<button data-bagpage="1"' + (bagPage >= totalPages - 1 ? ' disabled' : '') + '>下一页 ›</button></div>';
+    s.innerHTML = head + '<div class="rpg-bag-grid">' + cells.join('') + '</div>' + pager;
+    // 标签切换
+    s.querySelectorAll('[data-bagtab]').forEach(function (b) {
+      b.onclick = function () { bagTab = b.getAttribute('data-bagtab'); bagPage = 0; renderBag(); };
+    });
+    // 翻页
+    s.querySelectorAll('[data-bagpage]').forEach(function (b) {
+      b.onclick = function () { bagPage += parseInt(b.getAttribute('data-bagpage'), 10); renderBag(); };
+    });
+    // 打造入口
+    var fe = $('rpgForgeEntry'); if (fe) fe.onclick = openForgePanel;
+    // 格子点击
+    s.querySelectorAll('[data-btype]').forEach(function (c) {
       c.onclick = function () {
-        var id = c.getAttribute('data-item');
-        var it = BAG_ITEMS.find(function (x) { return x.id === id; });
-        var own = G.items[id] || 0;
-        if (!it || own <= 0) { toast('没有' + (it ? it.name : '这个道具')); return; }
-        if (id === 'herb') {
-          var pet = teamPets()[0];
-          var p3 = pet && pets3d.find(function (q) { return q.uid === pet.uid; });
-          if (!p3) { toast('没有出战幻兽可以治疗'); return; }
-          var heal = Math.max(1, Math.round(p3.maxHp * 0.4));
-          p3.hp = Math.min(p3.maxHp, p3.hp + heal);
-          if (pet) pet.hp = Math.round(p3.hp);
-          G.items.herb--; persist(); renderBag();
-          toast('🌿 ' + pet.name + ' 恢复 ' + heal + ' 点气血');
-          return;
+        var type = c.getAttribute('data-btype'), key = c.getAttribute('data-bkey');
+        var en = bagEntries().find(function (x) { return x.type === type && String(x.key) === key; });
+        if (!en || en.qty <= 0) { toast('这格是空的'); return; }
+        if (type === 'item') { onBagItemClick(en); return; }
+        if (type === 'book' || type === 'mat') {
+          showItemTip(en.icon, en.name, en.qty, en.desc); return;
         }
-        if (id === 'dew') {
-          var mpPet = teamPets()[0];
-          if (!mpPet) { toast('没有出战幻兽'); return; }
-          var maxMp = petStat(mpPet).mp, gain = Math.max(1, Math.round(maxMp * 0.5));
-          mpPet.mp = Math.min(maxMp, (mpPet.mp || 0) + gain);
-          G.items.dew--; persist(); renderBag();
-          toast('💧 ' + mpPet.name + ' 恢复 ' + gain + ' 点魔法');
-          return;
+        if (type === 'equip') {
+          showItemTip(en.icon, en.name, 1, en.desc +
+            '<br><span style="color:#9fc7c0">打开幻兽 → 资质栏装备格 → 选这件穿上</span>');
         }
-        toast(it.name + '：' + it.desc + '（持有 ×' + own + '）');
       };
     });
   }
+  // 普通道具点击： herb/dew 直接使用，energy 弹带使用按钮的浮框，其余弹详情
+  function onBagItemClick(en) {
+    var id = en.key, own = en.qty;
+    if (id === 'herb') {
+      var pet = teamPets()[0];
+      var p3 = pet && pets3d.find(function (q) { return q.uid === pet.uid; });
+      if (!p3) { toast('没有出战幻兽可以治疗'); return; }
+      var heal = Math.max(1, Math.round(p3.maxHp * 0.4));
+      p3.hp = Math.min(p3.maxHp, p3.hp + heal);
+      if (pet) pet.hp = Math.round(p3.hp);
+      G.items.herb--; persist(); renderBag();
+      toast('🌿 ' + pet.name + ' 恢复 ' + heal + ' 点气血');
+      return;
+    }
+    if (id === 'dew') {
+      var mpPet = teamPets()[0];
+      if (!mpPet) { toast('没有出战幻兽'); return; }
+      var maxMp = petStat(mpPet).mp, gain = Math.max(1, Math.round(maxMp * 0.5));
+      mpPet.mp = Math.min(maxMp, (mpPet.mp || 0) + gain);
+      G.items.dew--; persist(); renderBag();
+      toast('💧 ' + mpPet.name + ' 恢复 ' + gain + ' 点魔法');
+      return;
+    }
+    if (id === 'energy') {
+      showItemTip(en.icon, en.name, own, en.desc + '<br>恢复 100 点体力，每天限用 10 次。',
+        '<button data-tipact="useEnergy">🧪 使用（+100 体力）</button>');
+      window.__tipActions = window.__tipActions || {};
+      window.__tipActions.useEnergy = function () { closeItemTip(); useEnergyPotion(); };
+      return;
+    }
+    showItemTip(en.icon, en.name, own, en.desc);
+  }
   function renderHero() {
     var h = $('rpgHero'); if (!h) return;
+    checkStaminaDaily();
     var main = window.S || {};
     var regions = (window.CONFIG && window.CONFIG.regions) || [];
     var reg = regions.find(function (r) { return r.id === main.region; });
     var team = teamPets();
     var avgLv = team.length ? Math.round(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 0;
     var itemCount = BAG_ITEMS.reduce(function (a, it) { return a + (G.items[it.id] || 0); }, 0);
+    var st = G.stamina, stPct = st.max > 0 ? Math.round(st.cur / st.max * 100) : 0;
     h.innerHTML =
       '<h3>🧍 人物 <span class="rpg-mini">乡下养虫少年</span></h3>' +
       '<div style="text-align:center;font-size:44px;line-height:1.2;margin:4px 0 8px">🧑‍🌾</div>' +
       '<div class="rpg-bag-stat"><span>所在地方</span><b>' + (reg ? reg.name : (main.region || '家乡')) + '</b></div>' +
       '<div class="rpg-bag-stat"><span>金币</span><b>🪙 ' + getCoin() + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>体力</span><b>' + st.cur + '/' + st.max + '（每日0点补满）</b></div>' +
+      '<div class="rpg-hpbar"><i style="width:' + stPct + '%"></i></div>' +
+      '<div class="rpg-mini" style="margin:-2px 0 4px">体力药今日已用 ' + st.potionUsed + '/' + POTION_DAILY_LIMIT + ' · 打造装备消耗体力</div>' +
       '<div class="rpg-bag-stat"><span>幻兽 / 出战</span><b>' + G.pets.length + ' / ' + team.length + '</b></div>' +
       '<div class="rpg-bag-stat"><span>出战平均等级</span><b>Lv.' + avgLv + '</b></div>' +
       '<div class="rpg-bag-stat"><span>背包道具</span><b>' + itemCount + ' 件</b></div>' +
@@ -1753,7 +2416,15 @@
     if (!pet) return;
     G.items.book--;
     var pool = SKILLS.filter(function (s) { return (pet.skills || []).indexOf(s.id) < 0; });
-    var pick = (pool.length ? pool : SKILLS)[Math.floor(Math.random() * (pool.length || SKILLS.length))];
+    if (!pool.length) pool = SKILLS.slice();
+    // 技能偏向：按幻兽类型优先抽对应类型技能（魔法→法术 / 物理→物理 / 防御→被动），70% 概率走偏好池
+    var wantType = (PET_TYPE[petType(pet)] || {}).skillType;
+    var favored = pool.filter(function (s) {
+      if (wantType === '被动') return s.kind === '被动';
+      return s.type === wantType;
+    });
+    if (favored.length && Math.random() < 0.7) pool = favored;
+    var pick = pool[Math.floor(Math.random() * pool.length)];
     var replaced = null;
     if ((pet.skills || []).length >= petStat(pet).slot) {
       var i = Math.floor(Math.random() * pet.skills.length);
@@ -1796,6 +2467,11 @@
         var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail();
       }
     }, 500);
+    // 跨天补满体力：游戏开着过零点也能自动恢复
+    setInterval(function () {
+      if (checkStaminaDaily()) { renderHero(); renderShop(); toast('🌅 新的一天，体力已补满 ' + G.stamina.cur + '/' + G.stamina.max); }
+      checkMysteryRefresh();
+    }, 15000);
     requestAnimationFrame(loop);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
@@ -1807,6 +2483,17 @@
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
     addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },
+    debugGiveEquip: function (kind, grade, n) {
+      if (kind === 'book') G.equipBooks[grade] = (G.equipBooks[grade] || 0) + (n || 1);
+      if (kind === 'mat') G.equipMats[grade] = (G.equipMats[grade] || 0) + (n || 1);
+      persist(); renderBag();
+    },
+    debugMakeGear: function (slot, grade) {
+      var e = makeEquip(slot || 'str', grade || 1);
+      G.equipInv.push(e); persist();
+      if (detailUid != null) renderDetail();
+      return e.id;
+    },
     shopConfig: function () { return SHOP; },
     buyItem: buyItem,
     getCoin: getCoin,
@@ -1828,12 +2515,13 @@
     },
     debugStar: function (n) { return starGlyph(n, 20); },
     // 测试钩子：查看任意等级/星级的幻兽面板（不改存档）
-    debugStat: function (lv, star, sid) {
+    debugStat: function (lv, star, sid, alloc) {
       var p = { sid: sid || SPECIES[0].id, star: star || 3, level: lv || 1, qualitySeed: 0.5 };
+      if (alloc && typeof alloc === 'object') p.alloc = alloc;   // 传自定义加点验证收益公式
       var st = petStat(p);
-      return { level: st.level, growth: st.growth, maxHp: st.maxHp, mp: st.mp, atk: st.atk,
-               def: st.def, spi: st.spi, spd: st.spd, quality: st.quality, points: st.points,
-               expNeed: expNeed(st.level) };
+      return { level: st.level, type: st.type, growth: st.growth, maxHp: st.maxHp, mp: st.mp,
+               atk: st.atk, def: st.def, spi: st.spi, fdef: st.fdef, spd: st.spd,
+               quality: st.quality, points: st.points, expNeed: expNeed(st.level) };
     },
     debugGrantExp: function (uid, n) {
       var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;

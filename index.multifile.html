@@ -490,7 +490,6 @@
           <div class="phase" id="phaseBadge">清晨</div>
           <div class="clock" id="clock">🕐 08:00</div>
           <div class="weather" id="weatherBadge">☀️ 晴天</div>
-          <button class="weather-btn" id="changeWeather">换天气 🔄</button>
         </div>
         <div class="rain hidden" id="rainFx"></div>
         <div class="fog hidden" id="fogFx"></div>
@@ -664,6 +663,17 @@
     <div class="pickNote">选一种已研究的虫子放进坑位（放养成本 <span id="pickCost">5</span> 🪙；换虫不额外收费）</div>
     <div class="pickGrid" id="pickGrid"></div>
     <button class="btn ghost" id="pickCancel">取消</button>
+  </div>
+</div>
+
+<div class="mask" id="resetMask">
+  <div class="pickPanel">
+    <h3>确定重置存档？</h3>
+    <div class="pickNote">会清空地点、图鉴、金币和全部幻兽数据，且无法恢复。</div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+      <button class="btn ghost" id="resetCancel">取消</button>
+      <button class="btn amber" id="resetConfirm">确定重置</button>
+    </div>
   </div>
 </div>
 
@@ -1825,7 +1835,7 @@ function initCamera(){
   sc.addEventListener('pointerdown', e=>{
     // 场景内的 UI 控件不启动地图拖拽：setPointerCapture 会把后续 pointerup
     // 重定向到 #scene，导致按钮的 click 永远不触发（用户反馈 UI 全失灵）。
-    if(e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin, .joystick, .rpg-detail, .rpg-detail-mask, .rpg-minimap, .rpg-panel, .rpg-shop, .rpg-bag, .rpg-capgame')) return;
+    if(e.target.closest('.spotHot, .svTop, .svBody, button, .hud, .areaNav, .zoomBox, .pin, .edgePin, .joystick, .rpg-detail, .rpg-detail-mask, .rpg-minimap, .rpg-panel, .rpg-shop, .rpg-bag, .rpg-capgame, .rpg-eqpanel, .rpg-itemtip')) return;
     drag={sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y, id:e.pointerId, touch:e.pointerType!=='mouse'};
     dragMoved=0; sc.classList.add('grabbing');
     const api=window.__scene3d;
@@ -2640,13 +2650,10 @@ window.addEventListener('resize',()=>{ if(window.fitCam) window.fitCam(); });
 $('svBack').onclick=closeSpot;
 $('svGo').onclick=()=>{ const sp=currentSpot; if(sp){ closeSpot(); collect(sp); } };
 $('pickCancel').onclick=()=>{ $('pickMask').classList.remove('show'); pickSlot=-1; };
-$('changeWeather').onclick=()=>{
-  const pool=CONFIG.weathers.map(w=>w.id).filter(id=>id!==S.weather);
-  S.weather=pool[rnd(pool.length)]; S.weatherEnd=Date.now()+120000; save();
-  renderScene(); renderSpots(); toast('天气变成 '+weatherById(S.weather).name+' 了！去采采看');
-};
-$('resetBtn').onclick=()=>{
-  if(!confirm('确定重置存档？会清空地点、图鉴、金币和全部幻兽数据。')) return;
+$('resetBtn').onclick=()=>{ $('resetMask').classList.add('show'); };
+$('resetCancel').onclick=()=>{ $('resetMask').classList.remove('show'); };
+$('resetConfirm').onclick=()=>{
+  $('resetMask').classList.remove('show');
   // 主线存档 + RPG 幻兽存档两套 key 都要清，否则重进游戏幻兽还在
   try{ localStorage.removeItem('yangchongji_rpg_v2'); }catch(e){}
   S=fresh(); save(); location.reload();
