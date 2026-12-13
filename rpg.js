@@ -1002,7 +1002,7 @@
   function injectCSS() {
     var css = '' +
       '.rpg-btn{position:absolute;z-index:30;font:600 14px/1 var(--font-sans,sans-serif);cursor:pointer;border:0;border-radius:10px;padding:10px 14px;box-shadow:0 3px 10px rgba(0,0,0,.18)}' +
-      '.rpg-entry{right:16px;top:96px;background:#ffb02e;color:#5a3a00}' +
+      '.rpg-entry{left:14px;top:128px;padding:8px 10px;font-size:12px;background:#ffb02e;color:#5a3a00}' +
       '.rpg-entry:hover{background:#ffc255}' +
       '.rpg-shop-entry{right:16px;top:142px;background:#4caf50;color:#fff}' +
       '.rpg-shop-entry:hover{background:#5ec45f}' +
@@ -1177,7 +1177,12 @@
 
     var entry = document.createElement('button');
     entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry';
-    entry.onclick = function () { togglePanel('rpgPanel', renderPanel); };
+    entry.onclick = function () {
+      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero'].forEach(function (id) { if ($(id)) $(id).classList.add('hidden'); });
+      var pet = G.pets.find(function (p) { return p.active; }) || G.pets[0];
+      if (!pet) { toast('还没有幻兽，先去野外捕捉'); return; }
+      openDetail(pet.uid);
+    };
     host.appendChild(entry);
 
     var panel = document.createElement('div');
@@ -1496,9 +1501,13 @@
       toast('右侧即为召唤兽资质与技能格');
     };
     $('rpgOpenPets').onclick = function () {
-      closeDetail();
-      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero'].forEach(function (id) { if ($(id)) $(id).classList.add('hidden'); });
-      var p = $('rpgPanel'); if (p) { p.classList.remove('hidden'); renderPanel(); }
+      var list = G.pets || [];
+      if (list.length < 2) { toast('暂时只有这一只幻兽'); return; }
+      var i = -1;
+      for (var j = 0; j < list.length; j++) if (list[j].uid === x.uid) { i = j; break; }
+      var next = list[(i + 1) % list.length];
+      allocDraft = null; detailUid = next.uid; renderDetail();
+      toast('已切换幻兽：' + next.name);
     };
     $('rpgSideSkill').onclick = function () { toast('点击金色技能格查看技能详情'); };
     $('rpgSideInner').onclick = function () { toast('内丹系统后续开放'); };
