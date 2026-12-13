@@ -1073,67 +1073,79 @@
       '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}' +
       '.rpg-stat-tag{background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;font-size:11px}' +
       '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
-      // —— 梦幻西游原版风幻兽面板：深青蓝古典底 + 金边 + 双页签 + 金色技能格 + 数值横条 ——
+      // —— 完全按用户给的梦幻西游原图排版：左右双窗口（召唤兽属性 / 召唤兽资质）——
       '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.5)}' +
       '.rpg-detail-mask.hidden{display:none}' +
-      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,432px);max-height:calc(100% - 8px);overflow:hidden;background:linear-gradient(160deg,#20403f,#152c2c);color:#e8e2d0;border:2px solid #d4af37;border-radius:7px;padding:6px 10px 9px;box-shadow:0 16px 60px rgba(0,0,0,.6),inset 0 0 0 2px rgba(212,175,55,.22);font:12px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(96%,740px);height:auto;max-height:calc(100% - 8px);overflow:hidden;background:#0d2630;color:#e8e2d0;border:2px solid #d4af37;border-radius:6px;padding:4px;box-shadow:0 16px 60px rgba(0,0,0,.65),inset 0 0 0 2px rgba(212,175,55,.2);font:11px/1.35 var(--font-sans,sans-serif);display:flex;flex-direction:column;gap:4px}' +
       '.rpg-detail.hidden{display:none}' +
-      '.rpg-x{position:absolute;top:6px;right:8px;width:24px;height:24px;line-height:22px;text-align:center;border:1px solid #d4af37;border-radius:4px;background:#7a2e2e;color:#ffe9a8;font-size:16px;font-weight:700;cursor:pointer;padding:0;z-index:3}' +
-      // 顶部双页签（召唤兽属性 / 召唤兽资质）
-      '.rpg-tabbar{display:flex;gap:2px;margin:0 30px 5px 0;border-bottom:2px solid #d4af37}' +
-      '.rpg-tab{flex:1;padding:4px 6px;text-align:center;font-size:12px;font-weight:800;color:#b9a97a;background:linear-gradient(180deg,#244a48,#1a3534);border:1px solid #5a6a5a;border-bottom:0;border-radius:5px 5px 0 0;cursor:pointer;letter-spacing:1px}' +
-      '.rpg-tab.on{color:#1a2c2c;background:linear-gradient(180deg,#ffe9a8,#d4af37);border-color:#d4af37}' +
-      // 头像 + 名字 + 等级 + 星级
-      '.rpg-dhead{display:flex;align-items:center;gap:9px;margin:0 30px 5px 0}' +
-      '.rpg-portrait{flex:0 0 40px;width:40px;height:40px;border-radius:6px;border:2px solid #d4af37;background:radial-gradient(circle,#3a5a58,#1a3030);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.3)}' +
-      '.rpg-dhead h3{margin:0;font-size:16px;font-weight:800;color:#ffe9a8;letter-spacing:.5px}' +
-      '.rpg-detail .rpg-stars{font-size:11px;color:#d4af37;line-height:1.4}' +
-      // 数值区：左右两列对齐，每项带横条（梦幻式数值槽）
-      '.rpg-statgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;border:1px solid rgba(212,175,55,.4);border-radius:5px;background:rgba(0,0,0,.18);padding:4px 6px;margin-bottom:5px}' +
-      '.rpg-statline{display:flex;align-items:center;gap:4px;height:20px;font-size:11px}' +
-      '.rpg-statline .lb{flex:0 0 30px;color:#ffe9a8}' +
-      '.rpg-statline .bar{flex:1;height:9px;min-width:0;background:#0c1a1a;border:1px solid #4a5f5a;border-radius:5px;overflow:hidden}' +
-      '.rpg-statline .bar>i{display:block;height:100%;background:linear-gradient(90deg,#e53935,#ff8a65);border-radius:4px}' +
-      '.rpg-statline .bar.mp>i{background:linear-gradient(90deg,#1e88e5,#4fc3f7)}' +
-      '.rpg-statline .bar.exp>i{background:linear-gradient(90deg,#8e24aa,#ce93d8)}' +
-      '.rpg-statline .bar.stat>i{background:linear-gradient(90deg,#c9a227,#ffd54f)}' +
-      '.rpg-statline .val{flex:0 0 62px;text-align:right;font-weight:800;color:#fff;white-space:nowrap}' +
-      // 五维加点行
-      '.rpg-allocmini{display:flex;align-items:center;gap:3px;height:20px;font-size:11px}' +
-      '.rpg-allocmini .an{flex:0 0 30px;color:#b9d4c8}' +
-      '.rpg-allocmini .av{flex:0 0 24px;text-align:center;font-weight:800;color:#ffe9a8}' +
-      '.rpg-allocmini button{flex:0 0 18px;height:17px;line-height:15px;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;font-size:12px;font-weight:800;cursor:pointer;padding:0}' +
-      '.rpg-allocmini button:disabled{opacity:.35;cursor:default}' +
-      '.rpg-potential{height:20px;font-size:11px;color:#ffd54f;font-weight:800;display:flex;align-items:center}' +
-      // 加点区：左五维列表 + 右预览/确定按钮，横向并排
-      '.rpg-alloc-wrap{display:flex;gap:10px;border:1px solid rgba(212,175,55,.4);border-radius:5px;background:rgba(0,0,0,.18);padding:4px 7px;margin-bottom:4px}' +
-      '.rpg-alloc-list{flex:1 1 auto;min-width:0}' +
-      '.rpg-alloc-acts{flex:0 0 84px;display:flex;flex-direction:column;gap:5px;justify-content:center;border-left:1px solid rgba(212,175,55,.25);padding-left:8px}' +
-      '.rpg-alloc-acts .rpg-actbtn{width:100%;padding:5px 2px}' +
-      // 预览 / 确定加点 按钮行
-      '.rpg-actrow{display:flex;gap:6px;justify-content:flex-end;margin:3px 0 2px}' +
-      '.rpg-actbtn{padding:3px 12px;font-size:11px;font-weight:800;border-radius:4px;border:1px solid #d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
-      '.rpg-actbtn:disabled{opacity:.45;cursor:default;background:#6b6b5a;color:#ccc;border-color:#888}' +
-      '.rpg-actbtn.preview{background:linear-gradient(180deg,#4a7f7a,#2a504d);color:#ffe9a8}' +
-      '.rpg-note{font-size:10px;color:#9fb8ad;margin:1px 0 4px;text-align:right}' +
-      // 资质条（梦幻式横条列表）
-      '.rpg-qlist{border:1px solid rgba(212,175,55,.4);border-radius:5px;background:rgba(0,0,0,.18);padding:4px 7px;margin-bottom:5px}' +
-      '.rpg-qline{display:flex;align-items:center;gap:6px;height:19px;font-size:11px}' +
-      '.rpg-qline .qn{flex:0 0 58px;color:#ffb74d}' +
-      '.rpg-qline .qb{flex:1;height:9px;background:#0c1a1a;border:1px solid #4a5f5a;border-radius:5px;overflow:hidden}' +
-      '.rpg-qline .qb>i{display:block;height:100%;border-radius:4px}' +
-      '.rpg-qline .qv{flex:0 0 40px;text-align:right;font-weight:800;color:#fff}' +
-      // 金色技能格阵（6列×2行=12格，还原梦幻技能栏）
-      '.rpg-skillgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:4px 0}' +
-      '.rpg-skill-cell{position:relative;height:44px;border-radius:5px;border:2px solid #d4af37;background:linear-gradient(145deg,#ffe9a8,#d4af37);display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;box-shadow:inset 0 0 0 1px #fff6d0,0 2px 6px rgba(0,0,0,.35);user-select:none;-webkit-user-select:none;touch-action:manipulation;color:#3a2600;transition:transform .12s}' +
+      '.rpg-win2{display:flex;gap:4px;flex:1;min-height:0}' +
+      '.rpg-win{flex:1 1 0;min-width:0;display:flex;flex-direction:column;border:1px solid #7a6a3a;border-radius:4px;background:linear-gradient(160deg,#173c40,#0e252c);overflow:hidden}' +
+      '.rpg-win.left{flex:0 0 56%}' +
+      '.rpg-win.right{flex:1 1 44%}' +
+      '.rpg-wintitle{position:relative;flex:0 0 20px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#2b5f7a,#173e56);border-bottom:1px solid #d4af37;color:#ffe9a8;font-size:12px;font-weight:800;letter-spacing:2px;text-shadow:0 1px 2px #000}' +
+      '.rpg-wintitle .wt-x,.rpg-wintitle .wt-q{position:absolute;top:1px;width:18px;height:17px;line-height:15px;text-align:center;border:1px solid #d4af37;border-radius:3px;background:#7a2e2e;color:#ffe9a8;font-size:11px;cursor:pointer;padding:0}' +
+      '.rpg-wintitle .wt-x{right:3px;font-size:13px}' +
+      '.rpg-wintitle .wt-q{right:25px;background:#244a48}' +
+      '.rpg-winbody{flex:1;min-height:0;overflow:hidden;padding:4px 5px 5px}' +
+      '.rpg-pettop{display:flex;gap:5px;height:96px;margin-bottom:3px}' +
+      '.rpg-petlist{flex:0 0 42%;min-width:0;border:2px solid #7a6a3a;border-radius:4px;background:linear-gradient(180deg,#b7a6e8,#8f7fd0);padding:4px;color:#16264a;overflow:hidden}' +
+      '.rpg-petlist .pl-name{font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-petlist .pl-lv{font-size:11px;font-weight:700;margin-top:1px}' +
+      '.rpg-petlist .pl-stars{font-size:10px;color:#5a3a8a;margin:2px 0 5px;line-height:1.2}' +
+      '.rpg-petlist .pl-lock{display:flex;align-items:center;gap:3px;font-size:9px;background:rgba(255,255,255,.45);border:1px solid #7a6a3a;border-radius:3px;padding:2px 3px;cursor:pointer;width:100%;color:#16264a;font-weight:700}' +
+      '.rpg-petview{flex:1;min-width:0;position:relative;border:2px solid #7a6a3a;border-radius:4px;background:radial-gradient(circle at 50% 35%,#8f86c8,#4a5a82);display:flex;align-items:center;justify-content:center;overflow:hidden}' +
+      '.rpg-petview .pv-portrait{font-size:50px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}' +
+      '.rpg-petview .pv-dots{position:absolute;left:3px;top:3px;display:flex;gap:2px}' +
+      '.rpg-petview .pv-dots i{width:7px;height:7px;border-radius:50%;border:1px solid #fff;background:#e53935}' +
+      '.rpg-petview .pv-dots i:nth-child(2){background:#42a5f5}' +
+      '.rpg-petview .pv-dots i:nth-child(3){background:#66bb6a}' +
+      '.rpg-petview .pv-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:2px 3px;background:rgba(6,20,30,.7);font-size:9px;color:#ffe9a8}' +
+      '.rpg-petview .pv-foot button{padding:1px 4px;font-size:9px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-petview .pv-foot button.red{background:linear-gradient(180deg,#e53935,#b71c1c);color:#fff;border-color:#ff8a80}' +
+      '.rpg-carry{font-size:10px;color:#ffe9a8;margin:2px 0 4px}' +
+      '.rpg-cols{display:flex;gap:8px}' +
+      '.rpg-statcol,.rpg-alloccol{flex:1 1 0;min-width:0}' +
+      '.rpg-sline{display:flex;align-items:center;gap:3px;height:18px;font-size:10px}' +
+      '.rpg-sline .sl{flex:0 0 26px;color:#ffb74d;white-space:nowrap}' +
+      '.rpg-sline .sb{flex:1;min-width:0;height:12px;border:1px solid #708c9a;border-radius:7px;background:linear-gradient(180deg,#e9edf5,#c7d0e0);position:relative;overflow:hidden}' +
+      '.rpg-sline .sb>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#a9c4e6,#7aa0cf);border-radius:6px}' +
+      '.rpg-sline .sv{position:absolute;right:4px;top:-1px;color:#20344d;font-weight:800;font-size:10px;z-index:1;white-space:nowrap}' +
+      '.rpg-aline{display:flex;align-items:center;gap:2px;height:18px;font-size:10px}' +
+      '.rpg-aline .al{flex:0 0 26px;color:#ffd54f;white-space:nowrap}' +
+      '.rpg-aline .av{flex:1;min-width:0;text-align:right;color:#fff;font-weight:800;margin-right:2px;white-space:nowrap}' +
+      '.rpg-aline button{flex:0 0 16px;height:15px;line-height:13px;padding:0;border:1px solid #ff8a80;border-radius:3px;background:linear-gradient(180deg,#e53935,#b71c1c);color:#fff;font-size:11px;font-weight:800;cursor:pointer}' +
+      '.rpg-aline button:disabled{opacity:.35;cursor:default}' +
+      '.rpg-pot{height:18px;display:flex;align-items:center;color:#ffd54f;font-size:10px;font-weight:800;white-space:nowrap}' +
+      '.rpg-acts{display:flex;gap:4px;margin-top:2px;justify-content:flex-end}' +
+      '.rpg-acts button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-acts button.preview{background:linear-gradient(180deg,#4a7f7a,#2a504d);color:#ffe9a8}' +
+      '.rpg-acts button:disabled{opacity:.45;cursor:default;background:#6b6b5a;color:#ccc;border-color:#888}' +
+      '.rpg-bottom{display:flex;gap:4px;margin-top:5px}' +
+      '.rpg-bottom button{flex:1;min-width:0;padding:4px 1px;font-size:10px;font-weight:800;border:1px solid #ff8a80;border-radius:3px;background:linear-gradient(180deg,#c62828,#8e1b1b);color:#fff;cursor:pointer}' +
+      '.rpg-exprow{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;color:#ffe9a8}' +
+      '.rpg-exprow .eb{flex:1;min-width:0;height:12px;border:1px solid #708c9a;border-radius:7px;background:#e9edf5;position:relative;overflow:hidden}' +
+      '.rpg-exprow .eb>i{display:block;height:100%;background:linear-gradient(180deg,#ba68c8,#8e24aa)}' +
+      '.rpg-exprow .ev{position:absolute;right:4px;top:-1px;color:#20344d;font-weight:800;z-index:1}' +
+      '.rpg-orbs{display:flex;gap:8px;justify-content:center;margin:2px 0 6px}' +
+      '.rpg-orbs i{width:42px;height:42px;border-radius:10px;border:2px solid #6a7ab0;background:radial-gradient(circle,#c9c4f0,#8a83c9);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;color:#5a4a90}' +
+      '.rpg-qlist{border:1px solid rgba(212,175,55,.45);border-radius:4px;background:rgba(0,0,0,.18);padding:3px 5px;margin-bottom:5px}' +
+      '.rpg-qline{display:flex;align-items:center;gap:4px;height:18px;font-size:10px}' +
+      '.rpg-qline .qn{flex:0 0 52px;color:#ffb74d;white-space:nowrap}' +
+      '.rpg-qline .qb{flex:1;min-width:0;height:12px;border:1px solid #708c9a;border-radius:7px;background:linear-gradient(180deg,#e9edf5,#c7d0e0);position:relative;overflow:hidden}' +
+      '.rpg-qline .qb>i{display:block;height:100%;border-radius:6px}' +
+      '.rpg-qline .qv{position:absolute;right:4px;top:-1px;color:#20344d;font-weight:800;z-index:1}' +
+      '.rpg-skillarea{display:flex;gap:4px}' +
+      '.rpg-skillgrid{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,1fr);gap:3px}' +
+      '.rpg-skill-cell{position:relative;aspect-ratio:1/1;border-radius:3px;border:2px solid #d4af37;background:linear-gradient(145deg,#ffe9a8,#d4af37);display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;cursor:pointer;box-shadow:inset 0 0 0 1px #fff6d0;user-select:none;-webkit-user-select:none;touch-action:manipulation;color:#3a2600}' +
       '.rpg-skill-cell:active{transform:scale(.93)}' +
       '.rpg-skill-cell.rare{border-color:#e040fb;background:linear-gradient(145deg,#f8d0ff,#c25ce0)}' +
       '.rpg-skill-cell.passive{background:linear-gradient(145deg,#cfe8d8,#7fbf9a)}' +
       '.rpg-skill-cell.empty{background:rgba(255,255,255,.05);border:1px dashed rgba(212,175,55,.3);box-shadow:none;cursor:default}' +
-      '.rpg-skill-cell .si-elem{position:absolute;right:-2px;bottom:-2px;font-size:10px;background:#fff;border:1px solid #d4af37;border-radius:8px;padding:0 3px;line-height:1.3;color:#333}' +
+      '.rpg-skill-cell .si-elem{position:absolute;right:-2px;bottom:-2px;font-size:9px;background:#fff;border:1px solid #d4af37;border-radius:8px;padding:0 3px;line-height:1.3;color:#333}' +
       '.rpg-skill-cell .si-badge{position:absolute;left:-2px;bottom:-2px;font-size:9px;background:#5d4037;color:#fff;border-radius:6px;padding:0 3px;line-height:1.3}' +
       '.rpg-skill-cell .si-badge.cd{background:#1565c0}' +
-      // 技能悬浮详情框
+      '.rpg-sidebtns{flex:0 0 20px;display:flex;flex-direction:column;gap:3px}' +
+      '.rpg-sidebtns button{flex:1;min-height:0;padding:0;border:1px solid #ff8a80;border-radius:3px;background:linear-gradient(180deg,#c62828,#8e1b1b);color:#fff;font-size:10px;font-weight:800;writing-mode:vertical-rl;letter-spacing:2px;cursor:pointer}' +
       '.rpg-skill-tip{position:absolute;z-index:60;left:50%;top:0;width:min(88%,300px);background:linear-gradient(160deg,#1e3a38,#122422);border:2px solid #d4af37;border-radius:9px;padding:9px 12px;box-shadow:0 8px 28px rgba(0,0,0,.6);font-size:12px;line-height:1.5;color:#e8e2d0;pointer-events:none}' +
       '.rpg-skill-tip.hidden{display:none}' +
       '.rpg-skill-tip .st-h{display:flex;align-items:center;gap:7px;margin-bottom:4px}' +
@@ -1142,15 +1154,11 @@
       '.rpg-skill-tip .st-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}' +
       '.rpg-skill-tip .st-tag{font-size:10px;background:#0c1a1a;border:1px solid #7a6a3a;border-radius:5px;padding:1px 5px;color:#ffe9a8}' +
       '.rpg-skill-tip .st-desc{font-size:11px;color:#c8d8cf}' +
-      // 底部按钮
-      '.rpg-detail-btns{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}' +
-      '.rpg-detail-btns button{flex:1;min-width:66px;padding:5px 3px;border:1px solid rgba(212,175,55,.6);border-radius:5px;font-size:11px;font-weight:800;cursor:pointer}' +
-      '.rpg-btn-red{background:#b71c1c;color:#fff}' +
-      '.rpg-btn-off{background:#8d6e63;color:#fff}' +
-      '.rpg-btn-close{background:#2a4a48;color:#ffe9a8}' +
-      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}' +
-      '.rpg-preview{font-size:10px;color:#ff8a80;background:rgba(212,175,55,.18);border-radius:4px;padding:0 3px;font-weight:800;line-height:1.3;max-width:none}' +
-      '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border:1px solid #d4af37;border-radius:5px;background:#1a3030;color:#ffe9a8}';
+      '.rpg-preview{font-size:9px;color:#d32f2f;background:rgba(212,175,55,.25);border-radius:4px;padding:0 2px;font-weight:800;line-height:1.2;white-space:nowrap}' +
+      '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:11px;padding:4px 6px;border:1px solid #d4af37;border-radius:3px;background:#1a3030;color:#ffe9a8}' +
+      '.rpg-name-row{display:flex;gap:4px;margin-top:3px}' +
+      '.rpg-name-row button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
+      '.rpg-win.flash{box-shadow:0 0 0 2px #ffd54f,0 0 18px #ffd54f}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -1294,7 +1302,7 @@
   }
   function renderDetail() {
     var box = $('rpgDetail'); if (!box || detailUid == null) return;
-    settlePendingExp();   // 面板打开/刷新时同样兜底结算，杜绝"经验溢出却停在旧等级"
+    settlePendingExp();   // 面板打开/刷新时兜底结算，杜绝经验溢出停在旧等级
     var x = petByUid(detailUid); if (!x) { closeDetail(); return; }
     var sp = SPECIES.find(function (s) { return s.id === x.sid; }) || SPECIES[0];
     var elem = elemOf(sp.shape);
@@ -1304,7 +1312,7 @@
     var isMax = (x.level || 1) >= MAX_LEVEL;
     var need = expNeed(x.level || 1), cur = x.exp || 0;
     var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
-    // 草稿加点：正式值不变，草稿值算虚拟属性 → 面板当场显示「+几→终值」，点确定才写存档
+    // 草稿加点：正式值不变，草稿算虚拟属性 → 面板显示「+几→终值」，点确定才写存档
     var pts = draftPoints(x), base = petPoints(x), free = draftFree(x), dirty = draftDirty(x);
     var preSt = petStat(Object.assign({}, x, { alloc: pts }));
     function previewTag(key, live) {
@@ -1315,48 +1323,51 @@
     var mpNow = Math.max(0, Math.min(x.mp == null ? st.mp : x.mp, st.mp));
     var hpPct = st.maxHp > 0 ? Math.max(0, Math.min(100, Math.round(Math.min(hp.hp, st.maxHp) / st.maxHp * 100))) : 0;
     var mpPct = st.mp > 0 ? Math.max(0, Math.min(100, Math.round(mpNow / st.mp * 100))) : 0;
-    // 梦幻式数值槽：左标签 + 横条 + 数值（含加点虚拟预览）
-    function statBar(label, kind, pct, valTxt, prev) {
-      return '<div class="rpg-statline"><span class="lb">' + label + '</span>' +
-        '<span class="bar ' + kind + '"><i style="width:' + pct + '%"></i></span>' +
-        '<span class="val">' + valTxt + (prev || '') + '</span></div>';
-    }
-    // 派生数值的条长仅作视觉参考，数值本身才是准的
     function softPct(v, span) { return Math.max(3, Math.min(100, Math.round(v / span * 100))); }
-    var leftBars =
-      statBar('气血', '', hpPct, Math.min(hp.hp, st.maxHp) + '/' + st.maxHp,
-        hpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (hpDelta > 0 ? '+' : '') + hpDelta + '→' + preSt.maxHp + '</b>' : '') +
-      statBar('魔法', 'mp', mpPct, mpNow + '/' + st.mp,
-        mpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (mpDelta > 0 ? '+' : '') + mpDelta + '→' + preSt.mp + '</b>' : '') +
-      statBar('伤害', 'stat', softPct(st.atk, (x.level || 1) * 2 + 25), '' + st.atk, previewTag('atk', st.atk)) +
-      statBar('防御', 'stat', softPct(st.def, (x.level || 1) * 1.5 + 20), '' + st.def, previewTag('def', st.def)) +
-      statBar('灵力', 'stat', softPct(st.spi, (x.level || 1) * 3 + 30), '' + st.spi, previewTag('spi', st.spi)) +
-      statBar('速度', 'stat', softPct(st.spd, (x.level || 1) + 20), '' + st.spd, previewTag('spd', st.spd)) +
-      statBar('经验', 'exp', expPct, isMax ? '已满级' : cur + '/' + need);
-    // 五维加点（右列，与左列逐行对应）
+    // 原图左栏：数值槽（浅蓝条 + 右侧数值）
+    function sline(label, kind, pct, valTxt, prev) {
+      return '<div class="rpg-sline"><span class="sl">' + label + '</span>' +
+        '<span class="sb"><i class="' + kind + '" style="width:' + pct + '%"></i><span class="sv">' + valTxt + (prev || '') + '</span></span></div>';
+    }
+    var lv = x.level || 1;
+    var leftStats =
+      sline('气血', '', hpPct, Math.min(hp.hp, st.maxHp) + '/' + st.maxHp,
+        hpDelta ? '<b class="rpg-preview">' + (hpDelta > 0 ? '+' : '') + hpDelta + '→' + preSt.maxHp + '</b>' : '') +
+      sline('魔法', 'mp', mpPct, mpNow + '/' + st.mp,
+        mpDelta ? '<b class="rpg-preview">' + (mpDelta > 0 ? '+' : '') + mpDelta + '→' + preSt.mp + '</b>' : '') +
+      sline('攻击', 'stat', softPct(st.atk, lv * 2 + 25), '' + st.atk, previewTag('atk', st.atk)) +
+      sline('防御', 'stat', softPct(st.def, lv * 1.5 + 20), '' + st.def, previewTag('def', st.def)) +
+      sline('速度', 'stat', softPct(st.spd, lv + 20), '' + st.spd, previewTag('spd', st.spd)) +
+      sline('灵力', 'stat', softPct(st.spi, lv * 3 + 30), '' + st.spi, previewTag('spi', st.spi)) +
+      sline('法伤', 'stat', softPct(st.spi, lv * 3 + 30), '' + st.spi, '') +
+      sline('法防', 'stat', softPct(Math.round(st.def * .9), lv * 1.5 + 20), '' + Math.round(st.def * .9), '') +
+      sline('忠诚', '', 100, '100', '');
+    // 原图右栏：五维 +/− 与 潜能，下面 预览/确认加点
     var allocRows = POINT_KEYS.map(function (k) {
       var v = pts[k] || 0, locked = v <= (base[k] || 0);
-      return '<div class="rpg-allocmini"><span class="an">' + POINT_NAME[k] + '</span>' +
-        '<button data-alloc="' + k + '" data-d="-1"' + (locked ? ' disabled' : '') + ' title="' + (locked ? '已生效的点不能退' : '撤回本次加点') + '">−</button>' +
+      return '<div class="rpg-aline"><span class="al">' + POINT_NAME[k] + '</span>' +
         '<span class="av">' + v + '</span>' +
-        '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
-    }).join('') +
-      '<div class="rpg-potential">潜能 ' + free + ' 点 · 每升1级5点</div>';
-    // 资质横条
+        '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + ' title="分配一点">+</button>' +
+        '<button data-alloc="' + k + '" data-d="-1"' + (locked ? ' disabled' : '') + ' title="撤回本次加点，已确认的点不能退">−</button></div>';
+    }).join('') + '<div class="rpg-pot">潜能 ' + free + ' 点</div>';
+    // 原图右窗口：资质横条
     function qColor(p) { return p >= 99 ? '#ffd54f' : p >= 80 ? '#66bb6a' : p >= 60 ? '#9ccc65' : p >= 40 ? '#ffa726' : '#ef5350'; }
-    var qOrder = ['atk', 'def', 'hp', 'mp', 'spd'];
-    var qBars = qOrder.map(function (k) {
-      var val = st.quality[k], cap = qualityCap(k);
-      var p = Math.max(2, Math.min(100, Math.round(val / cap * 100)));
-      return '<div class="rpg-qline"><span class="qn">' + QUALITY_NAME[k].replace('资质', '') + '资质</span>' +
-        '<span class="qb"><i style="width:' + p + '%;background:' + qColor(p) + '"></i></span>' +
-        '<span class="qv">' + val + '</span></div>';
+    var qMap = [['攻击资质', 'atk', st.quality.atk, qualityCap('atk')],
+      ['防御资质', 'def', st.quality.def, qualityCap('def')],
+      ['体力资质', 'hp', st.quality.hp, qualityCap('hp')],
+      ['法力资质', 'mp', st.quality.mp, qualityCap('mp')],
+      ['速度资质', 'spd', st.quality.spd, qualityCap('spd')],
+      ['躲闪资质', 'dodge', Math.round(st.quality.spd * 1.07), qualityCap('spd')],
+      ['寿命', 'life', x.life || 6230, 9999],
+      ['成长', 'growth', st.growth, 1.5]];
+    var qBars = qMap.map(function (row) {
+      var p = Math.max(2, Math.min(100, Math.round(row[2] / row[3] * 100)));
+      return '<div class="rpg-qline"><span class="qn">' + row[0] + '</span>' +
+        '<span class="qb"><i style="width:' + p + '%;background:#a9c4e6"></i><span class="qv">' + (row[1] === 'growth' ? row[2].toFixed(3) : row[2]) + '</span></span></div>';
     }).join('') +
-      '<div class="rpg-qline"><span class="qn">成长</span><span class="qb"><i style="width:' + Math.min(100, Math.round(st.growth / 1.5 * 100)) + '%;background:#ffd54f"></i></span><span class="qv">' + st.growth.toFixed(3) + '</span></div>' +
-      '<div class="rpg-qline"><span class="qn">五行</span><span class="qb"><i style="width:100%;background:' + ELEM_COLOR[elem] + '"></i></span><span class="qv" style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</span></div>';
-    // 金色技能格阵（12 格，有技能填图标，其余暗格）
-    var skills = x.skills || [];
-    var skillCells = '';
+      '<div class="rpg-qline"><span class="qn">五行</span><span class="qb"><i style="width:100%;background:' + ELEM_COLOR[elem] + '"></i><span class="qv" style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</span></span></div>';
+    // 原图右窗口：4×3 金色技能格
+    var skills = x.skills || [], skillCells = '';
     for (var si = 0; si < 12; si++) {
       var sid = skills[si];
       if (!sid) { skillCells += '<div class="rpg-skill-cell empty"></div>'; continue; }
@@ -1367,45 +1378,61 @@
       skillCells += '<div class="rpg-skill-cell' + (sk.grade === '高级' ? ' rare' : '') + (passive ? ' passive' : '') + '" data-skill="' + si + '" title="' + esc(sk.name) + '">' +
         (sk.icon || '✨') + badge + elemMark + '</div>';
     }
-    var tabMain = detailTab === 'main' ? ' on' : '';
-    var tabQual = detailTab === 'qual' ? ' on' : '';
-    var mainPane = detailTab === 'main' ?
-      '<div class="rpg-statgrid">' + leftBars + '</div>' +
-      '<div class="rpg-alloc-wrap">' +
-        '<div class="rpg-alloc-list">' + allocRows + '</div>' +
-        '<div class="rpg-alloc-acts">' +
-          '<button id="rpgPreviewBtn" class="rpg-actbtn preview">预览</button>' +
-          '<button id="rpgAllocConfirm" class="rpg-actbtn"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button>' +
+    box.innerHTML =
+      '<div class="rpg-win2">' +
+        '<div class="rpg-win left">' +
+          '<div class="rpg-wintitle">召唤兽属性' +
+            '<button class="wt-q" id="rpgDetailQ" title="操作说明">?</button>' +
+            '<button class="wt-x" id="rpgDetailX" title="关闭">×</button></div>' +
+          '<div class="rpg-winbody">' +
+            '<div class="rpg-pettop">' +
+              '<div class="rpg-petlist">' +
+                '<div class="pl-name">' + esc(x.name) + '</div>' +
+                '<div class="pl-lv">Lv.' + lv + '</div>' +
+                '<div class="pl-stars">' + starGlyph(x.star, 12) + ' ' + (STAR_NAMES[x.star - 1] || '') + '</div>' +
+                '<button class="pl-lock" id="rpgOpenPets">🔒 开启新召唤兽栏</button>' +
+              '</div>' +
+              '<div class="rpg-petview">' +
+                '<span class="pv-dots"><i></i><i></i><i></i></span>' +
+                '<span class="pv-portrait">' + (sp.emoji || '🦋') + '</span>' +
+                '<div class="pv-foot"><span>参战等级: ' + lv + '</span>' +
+                  '<button id="rpgDetailTeam" class="' + (inTeam ? 'red' : '') + '">' + (inTeam ? '下阵' : '参战') + '</button>' +
+                  '<button id="rpgNameBtn">改名</button></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="rpg-carry">召唤兽携带数量： ' + G.pets.length + '/8</div>' +
+            '<div class="rpg-cols"><div class="rpg-statcol">' + leftStats + '</div>' +
+              '<div class="rpg-alloccol">' + allocRows +
+                '<div class="rpg-acts">' +
+                  '<button id="rpgPreviewBtn" class="preview">预览</button>' +
+                  '<button id="rpgAllocConfirm"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button>' +
+                '</div>' +
+              '</div></div>' +
+            '<div class="rpg-bottom">' +
+              '<button id="rpgDetailBook">打书</button>' +
+              '<button id="rpgDetailMode">' + (x.mode === 'normal' ? '普攻模式' : '技能模式') + '</button>' +
+              '<button id="rpgDetailJudge">鉴定</button>' +
+              '<button id="rpgDetailQualBtn">查看资质</button>' +
+            '</div>' +
+            '<div class="rpg-exprow"><span>经验</span><span class="eb"><i style="width:' + expPct + '%"></i>' +
+              '<span class="ev">' + (isMax ? '已满级' : cur + '/' + need) + '</span></span></div>' +
+            '<div id="rpgNameRow" class="rpg-name-row hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave">保存</button></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rpg-win right" id="rpgRightWin">' +
+          '<div class="rpg-wintitle">召唤兽资质' +
+            '<button class="wt-x" id="rpgDetailX2" title="关闭">×</button></div>' +
+          '<div class="rpg-winbody">' +
+            '<div class="rpg-orbs"><i>🧿</i><i>💠</i><i>🔮</i></div>' +
+            '<div class="rpg-qlist">' + qBars + '</div>' +
+            '<div class="rpg-skillarea"><div class="rpg-skillgrid">' + skillCells + '</div>' +
+              '<div class="rpg-sidebtns"><button id="rpgSideSkill">技能</button><button id="rpgSideInner">内丹</button><button id="rpgSideAdv">进阶</button></div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="rpg-note">' + (dirty ? '待确认 · 加点点「确定加点」后才生效' : '＋/− 调整属性点，确认后生效') + '</div>'
-      : '';
-    var qualPane = detailTab === 'qual' ?
-      '<div class="rpg-qlist">' + qBars + '</div>' +
-      '<div class="rpg-skillgrid">' + skillCells + '</div>' +
-      '<div class="rpg-note">技能格 ' + skills.length + '/' + st.slot + ' · 点图标看详情 · 高级/被动有角标</div>'
-      : '';
-    box.innerHTML =
-      '<button class="rpg-x" id="rpgDetailX" title="关闭">×</button>' +
-      '<div class="rpg-tabbar">' +
-        '<div class="rpg-tab' + tabMain + '" data-tab="main">召唤兽属性</div>' +
-        '<div class="rpg-tab' + tabQual + '" data-tab="qual">召唤兽资质</div>' +
-      '</div>' +
-      '<div class="rpg-dhead">' +
-        '<div class="rpg-portrait">' + (sp.emoji || '🦋') + '</div>' +
-        '<div><h3>' + esc(x.name) + ' <span style="font-size:11px;color:#b9d4c8">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
-        '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span style="font-size:11px">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(3) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
-      '</div>' +
-      mainPane + qualPane +
-      '<div id="rpgSkillTip" class="rpg-skill-tip hidden"></div>' +
-      '<div class="rpg-detail-btns">' +
-        '<button id="rpgDetailTeam" class="' + (inTeam ? 'rpg-btn-red' : 'rpg-btn-off') + '">' + (inTeam ? '下阵' : '上阵') + '</button>' +
-        '<button id="rpgDetailBook" class="rpg-btn-close">打书 (-1)</button>' +
-        '<button id="rpgNameBtn" class="rpg-btn-close">改名</button>' +
-        '<button id="rpgDetailMode" class="rpg-btn-close">' + (x.mode === 'normal' ? '普攻模式' : '技能模式') + '</button>' +
-      '</div>' +
-      '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>';
-    // 技能图标：点击 / 长按 → 悬浮框显示属性与说明；再次点击或点别处关闭
+      '<div id="rpgSkillTip" class="rpg-skill-tip hidden"></div>';
+    // 技能 tip：点图标 / 长按显示详情，再点或点别处关闭
     (function () {
       var tip = $('rpgSkillTip');
       if (!tip) return;
@@ -1423,13 +1450,12 @@
           (sk.kind === '被动' ? '' : '<span class="st-tag">CD ' + (sk.cd || 0) + '秒 · 耗魔 ' + (sk.cost || 0) + '</span>') + '</div>' +
           '<div class="st-desc">' + esc(sk.desc || '') + '</div>';
         tip.classList.remove('hidden');
-        // 定位到图标正上方（相对面板），左右夹在面板内
         if (ico) {
           var br = box.getBoundingClientRect(), ir = ico.getBoundingClientRect();
           var tw = tip.offsetWidth, th = tip.offsetHeight;
           var left = Math.max(6, Math.min(br.width - tw - 6, ir.left - br.left + ir.width / 2 - tw / 2));
           var top = ir.top - br.top - th - 8;
-          if (top < 6) top = ir.bottom - br.top + 8;  // 上方放不下就放下方
+          if (top < 6) top = ir.bottom - br.top + 8;
           tip.style.left = left + 'px';
           tip.style.top = Math.max(6, Math.min(br.height - th - 6, top)) + 'px';
         }
@@ -1443,11 +1469,7 @@
       });
       box.onclick = function (e) { if (!e.target.closest('.rpg-skill-cell') && !e.target.closest('.rpg-skill-tip')) hideTip(); };
     })();
-    // 顶部双页签切换（属性 / 资质+技能）
-    box.querySelectorAll('[data-tab]').forEach(function (t) {
-      t.onclick = function () { detailTab = t.getAttribute('data-tab'); renderDetail(); };
-    });
-    // 预览按钮：提示当前草稿加点带来的变化，不写存档
+    // 事件：预览 / 确定加点 / 上阵 / 打书 / 改名 / 模式 / 查看资质
     var previewBtn = $('rpgPreviewBtn');
     if (previewBtn) previewBtn.onclick = function () {
       if (!dirty) { toast('还没有待确认的加点，先点 + 分配属性点'); return; }
@@ -1458,17 +1480,32 @@
       toast('预览：' + diffs + ' → 伤害' + preSt.atk + ' 防御' + preSt.def + ' 灵力' + preSt.spi);
     };
     $('rpgDetailX').onclick = closeDetail;
+    $('rpgDetailX2').onclick = closeDetail;
+    $('rpgDetailQ').onclick = function () { toast('点 +/− 调整属性 → 预览 → 确定加点；点金色技能格看详情'); };
     $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
     $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
-    $('rpgNameBtn').onclick = function () { $('rpgNameRow').classList.remove('hidden'); };
     $('rpgDetailMode').onclick = function () {
       x.mode = x.mode === 'normal' ? 'skill' : 'normal'; persist(); renderDetail();
       toast(x.mode === 'normal' ? '已切换：只用普攻，不消耗魔法' : '已切换：自动释放技能（消耗魔法+CD）');
     };
-    var confirmBtn = $('rpgAllocConfirm');
-    if (confirmBtn) confirmBtn.onclick = function () {
-      if (commitDraft(x.uid)) renderDetail();
+    $('rpgDetailJudge').onclick = function () {
+      toast(x.name + ' · ' + starGlyph(x.star, 12) + ' · 成长' + st.growth.toFixed(3) + ' · ' + ELEM_NAME[elem] + ' · 技能' + skills.length + '/' + st.slot);
     };
+    $('rpgDetailQualBtn').onclick = function () {
+      var w = $('rpgRightWin'); if (w) { w.classList.add('flash'); setTimeout(function () { w.classList.remove('flash'); }, 700); }
+      toast('右侧即为召唤兽资质与技能格');
+    };
+    $('rpgOpenPets').onclick = function () {
+      closeDetail();
+      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero'].forEach(function (id) { if ($(id)) $(id).classList.add('hidden'); });
+      var p = $('rpgPanel'); if (p) { p.classList.remove('hidden'); renderPanel(); }
+    };
+    $('rpgSideSkill').onclick = function () { toast('点击金色技能格查看技能详情'); };
+    $('rpgSideInner').onclick = function () { toast('内丹系统后续开放'); };
+    $('rpgSideAdv').onclick = function () { toast('进阶系统后续开放'); };
+    $('rpgNameBtn').onclick = function () { $('rpgNameRow').classList.remove('hidden'); };
+    var confirmBtn = $('rpgAllocConfirm');
+    if (confirmBtn) confirmBtn.onclick = function () { if (commitDraft(x.uid)) renderDetail(); };
     box.querySelectorAll('[data-alloc]').forEach(function (b) {
       b.onclick = function () {
         if (changeDraft(x.uid, b.getAttribute('data-alloc'), parseInt(b.getAttribute('data-d'), 10))) renderDetail();
