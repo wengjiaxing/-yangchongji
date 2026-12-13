@@ -9,8 +9,8 @@
    - 城市矩形安全区（村子/镇上），进区所有战斗实体停战归位。
    - 5 只出战宠编队跟随；玩家范围内有怪自动出击，攻击后回到玩家身边。
    - 玩家无血条；5 只宠全倒=战败自动回城；野外补给点靠近全队复活。
-   - BOSS 死后掉宝宝；钓鱼式捕捉（移动光标 × 范围点击），星级越高越难。
-   - 宝宝栏 + 梦幻原版打书（随机覆盖）。
+   - BOSS 死后掉幻兽；钓鱼式捕捉（移动光标 × 范围点击），星级越高越难。
+   - 幻兽栏 + 梦幻原版打书（随机覆盖）。
    开关：?rpg=0 整体关闭回退旧玩法。
 
    所有可调参数集中在下方【配置】区，改一行即全局生效（不写死在逻辑里）。
@@ -26,13 +26,59 @@
   var KEY = 'yangchongji_rpg_v2';
   var STAR_COLORS = ['#bdbdbd', '#4caf50', '#2196f3', '#9c27b0', '#ffc107', '#ff9800', '#e040fb'];
   var STAR_NAMES  = ['一星', '二星', '三星', '四星', '五星', '六星', '七星'];
+
+  /* ---- 星级 UI：只用 1 个五角星，5 个角各代表 1 星（用户拍板） ----
+     1白 / 2绿 / 3蓝 / 4紫 / 5橙（5角全亮、中心空）
+     6星：整颗实心变黄；7星：整颗实心变彩色（每角一色）            */
+  var STAR_UI = ['#ffffff', '#4caf50', '#42a5f5', '#ab47bc', '#ff9800', '#ffeb3b'];
+  var STAR_RAINBOW = ['#e53935', '#ff9800', '#ffeb3b', '#4caf50', '#2196f3'];
+  var _starGeo = (function () {
+    function pt(R, deg) {
+      var a = deg * Math.PI / 180;
+      return [(12 + R * Math.cos(a)).toFixed(2), (12 + R * Math.sin(a)).toFixed(2)];
+    }
+    var out = [], inn = [], i;
+    for (i = 0; i < 5; i++) { out.push(pt(10, -90 + i * 72)); inn.push(pt(3.82, -90 + 36 + i * 72)); }
+    var s = function (p) { return p[0] + ',' + p[1]; };
+    var outline = 'M' + out.map(function (p, k) { return s(p) + 'L' + s(inn[k]); }).join('') + 'Z';
+    var triangles = [];
+    for (i = 0; i < 5; i++) triangles.push('M' + s(out[i]) + 'L' + s(inn[(i + 4) % 5]) + 'L' + s(inn[i]) + 'Z');
+    return { outline: outline, triangles: triangles };
+  })();
+  function starGlyph(n, size) {
+    n = Math.max(1, Math.min(7, n | 0));
+    var sz = size || 15, inner = '', i;
+    if (n >= 7) {
+      for (i = 0; i < 5; i++) inner += '<path d="' + _starGeo.triangles[i] + '" fill="' + STAR_RAINBOW[i] + '"/>';
+      inner += '<path d="' + _starGeo.outline + '" fill="#ffeb3b" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>';
+    } else if (n === 6) {
+      inner = '<path d="' + _starGeo.outline + '" fill="' + STAR_UI[5] + '" stroke="rgba(0,0,0,.35)" stroke-width="1.6" stroke-linejoin="round"/>';
+    } else {
+      var col = STAR_UI[n - 1];
+      for (i = 0; i < n; i++) inner += '<path d="' + _starGeo.triangles[i] + '" fill="' + col + '"/>';
+      // 深色描边打底，保证 1 星白色在浅色面板上也看得见
+      inner += '<path d="' + _starGeo.outline + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2.6" stroke-linejoin="round"/>' +
+               '<path d="' + _starGeo.outline + '" fill="none" stroke="' + col + '" stroke-width="1.5" stroke-linejoin="round"/>';
+    }
+    return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz +
+           '" style="vertical-align:-2px;flex:none" aria-label="' + n + '星">' + inner + '</svg>';
+  }
   var RARITY_BONUS = { 1: 0, 2: 1, 3: 2 };
   var BASE_STAR_W = [40, 28, 16, 9, 4, 2, 1];
 
-  // 出战编队：5 只宠相对玩家的偏移（世界单位），越靠前越贴身
+  // 出战编队：围在玩家身边的固定环形站位（不旋转）
   var FORMATION = [
-    { x: -22, z: 18 }, { x: 22, z: 18 }, { x: -30, z: 30 }, { x: 30, z: 30 }, { x: 0, z: 40 }
-  ];
+    { x: -34, z: 16 }, { x: 34, z: 16 }, { x: -46, z: 36 }, { x: 46, z: 36 }, { x: 0, z: 54 }
+  ]; // 旧队形保留仅供调试 API 兼容，实际已不用
+  var ORBIT_R = 26;                  // 环绕半径（世界单位，约 1.6 格，贴近玩家身边）
+  var ORBIT_PHASE = -Math.PI / 2;    // 固定起始角：1 号幻兽在玩家正前方（屏幕上方）
+  var PET_SIZE = 12;                 // 出征幻兽体型（由原 18 缩小 1/3）
+  var PET_LABEL_GAP = 3;             // 标签相对幻兽顶部的抬高量（贴近头顶）
+  // 第 i 只幻兽相对玩家的固定环绕位置（均匀分布，始终围在身边，不转圈）
+  function orbitPos(i, total, t, px, pz) {
+    var a = ORBIT_PHASE + (i / Math.max(1, total)) * Math.PI * 2;
+    return { x: px + Math.cos(a) * ORBIT_R, z: pz + Math.sin(a) * ORBIT_R };
+  }
   var TEAM_SIZE = 5;                 // 出战宠数量
   var AGGRO_R = 16 * T;              // 玩家索敌半径（有怪进这个范围，宠出击）
   var ATTACK_R = 5 * T;              // 宠攻击命中距离
@@ -81,25 +127,32 @@
   var PERFECT_ITEM = 'perfect';      // 100%捕获道具 id
   // 商店：用主游戏金币（window.__wallet）购买捕捉道具，打通菜园赚钱→RPG花费的闭环
   var SHOP = [
-    { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉宝宝必备，每次消耗 1 张' },
-    { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给宝宝打书，随机学一个新技能' },
+    { id: 'net',     name: '捕捉网',   icon: '🕸', price: 20,  qty: 5, desc: '捕捉幻兽必备，每次消耗 1 张' },
+    { id: 'book',    name: '技能书',   icon: '📖', price: 50,  qty: 1, desc: '给幻兽打书，随机学一个新技能' },
     { id: 'perfect', name: '必捕符',   icon: '✨', price: 300, qty: 1, desc: '下一次捕捉 100% 成功，跳过小游戏' }
   ];
+  // 背包物品总表：商店三件 + 战斗掉落两件（梦幻式一格一物）
+  var BAG_ITEMS = SHOP.map(function (it) {
+    return { id: it.id, name: it.name, icon: it.icon, desc: it.desc };
+  }).concat([
+    { id: 'herb', name: '草药', icon: '🌿', desc: '使用后恢复出战幻兽 40% 气血' },
+    { id: 'dew',  name: '甘露', icon: '💧', desc: '使用后恢复出战幻兽 50% 魔法' }
+  ]);
 
-  // 虫池（占位：沿用配置里的虫种 id/name/shape/region/rarity）
+  // 虫池：emoji 与主游戏孵化揭晓用的美术完全一致，怪物/幻兽直接用这套图
   var SPECIES = [
-    { id: 'cai_shui', name: '菜粉蝶', shape: 'butterfly', region: 'shui', rarity: 1 },
-    { id: 'jin_shan', name: '金凤蝶', shape: 'butterfly', region: 'shan', rarity: 2 },
-    { id: 'ting_shui', name: '红蜻蜓', shape: 'dragonfly', region: 'shui', rarity: 1 },
-    { id: 'yudai',    name: '玉带凤蝶', shape: 'butterfly', region: 'shui', rarity: 3 },
-    { id: 'yinghuo',  name: '萤火虫', shape: 'beetle', region: 'shui', rarity: 3 },
-    { id: 'dujiao',   name: '独角仙', shape: 'beetle', region: 'shan', rarity: 2 },
-    { id: 'huhu',     name: '中华虎凤蝶', shape: 'butterfly', region: 'shan', rarity: 3 },
-    { id: 'xishuai',  name: '蟋蟀', shape: 'cricket', region: 'tian', rarity: 2 },
-    { id: 'biwei',    name: '碧伟蜓', shape: 'dragonfly', region: 'all', rarity: 2 },
-    { id: 'qixing',   name: '七星瓢虫', shape: 'bug', region: 'tian', rarity: 1 },
-    { id: 'tanglang', name: '螳螂', shape: 'mantis', region: 'tian', rarity: 2 },
-    { id: 'meifeng',  name: '美凤蝶', shape: 'butterfly', region: 'tian', rarity: 3 }
+    { id: 'cai_shui', name: '菜粉蝶', shape: 'butterfly', region: 'shui', rarity: 1, emoji: '🦋' },
+    { id: 'jin_shan', name: '金凤蝶', shape: 'butterfly', region: 'shan', rarity: 2, emoji: '🦋' },
+    { id: 'ting_shui', name: '红蜻蜓', shape: 'dragonfly', region: 'shui', rarity: 1, emoji: '🪰' },
+    { id: 'yudai',    name: '玉带凤蝶', shape: 'butterfly', region: 'shui', rarity: 3, emoji: '🦋' },
+    { id: 'yinghuo',  name: '萤火虫', shape: 'beetle', region: 'shui', rarity: 3, emoji: '✨' },
+    { id: 'dujiao',   name: '独角仙', shape: 'beetle', region: 'shan', rarity: 2, emoji: '🪲' },
+    { id: 'huhu',     name: '中华虎凤蝶', shape: 'butterfly', region: 'shan', rarity: 3, emoji: '🦋' },
+    { id: 'xishuai',  name: '蟋蟀', shape: 'cricket', region: 'tian', rarity: 2, emoji: '🦗' },
+    { id: 'biwei',    name: '碧伟蜓', shape: 'dragonfly', region: 'all', rarity: 2, emoji: '🪰' },
+    { id: 'qixing',   name: '七星瓢虫', shape: 'bug', region: 'tian', rarity: 1, emoji: '🐞' },
+    { id: 'tanglang', name: '螳螂', shape: 'mantis', region: 'tian', rarity: 2, emoji: '🦗' },
+    { id: 'meifeng',  name: '美凤蝶', shape: 'butterfly', region: 'tian', rarity: 3, emoji: '🦋' }
   ];
   function elemOf(shape) {
     if (shape === 'butterfly' || shape === 'moth') return 'wind';
@@ -113,30 +166,40 @@
   var BEATS = { water: 'shell', shell: 'leap', leap: 'wind', wind: 'water' };
   var HOME_BONUS = { shui: 'water', shan: 'shell', tian: 'leap' };
 
+  // 技能：type 物理(吃伤害)/法术(吃灵力)；elem 决定系别加成，技能书随机获得
   var SKILLS = [
-    { id: 'pounce',  name: '扑击',   power: 12, elem: null },
-    { id: 'bite',    name: '啃咬',   power: 16, elem: null },
-    { id: 'wing',    name: '翅风',   power: 14, elem: 'wind' },
-    { id: 'surf',    name: '浪涌',   power: 15, elem: 'water' },
-    { id: 'shell',   name: '岩甲撞', power: 15, elem: 'shell' },
-    { id: 'chirp',   name: '鸣震',   power: 14, elem: 'leap' },
-    { id: 'glow',    name: '闪光',   power: 18, elem: null },
-    { id: 'sting',   name: '毒刺',   power: 17, elem: null },
-    { id: 'rush',    name: '疾冲',   power: 20, elem: null },
-    { id: 'guard',   name: '硬壳',   power: 8,  elem: null }
+    { id: 'pounce', name: '扑击',   icon: '🐾', power: 12, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 0, cost: 0, desc: '基础扑击，无消耗无冷却，稳定输出。' },
+    { id: 'bite',   name: '啃咬',   icon: '🦷', power: 16, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 2, cost: 2, desc: '用力咬击，消耗少量魔法。' },
+    { id: 'wing',   name: '翅风',   icon: '🌪️', power: 14, elem: 'wind',  type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '风刃法术，靠灵力输出，野外风系加成。' },
+    { id: 'surf',   name: '浪涌',   icon: '🌊', power: 15, elem: 'water', type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '水浪法术，水乡作战加成。' },
+    { id: 'shell',  name: '岩甲撞', icon: '🪨', power: 15, elem: 'shell', type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '硬壳冲撞，山林地区加成。' },
+    { id: 'chirp',  name: '鸣震',   icon: '🔊', power: 14, elem: 'leap',  type: '法术', grade: '普通', kind: '主动', cd: 3, cost: 4, desc: '高频鸣叫，田间地头加成。' },
+    { id: 'glow',   name: '闪光',   icon: '✨', power: 18, elem: null,   type: '法术', grade: '普通', kind: '主动', cd: 4, cost: 6, desc: '强光爆闪，威力较高。' },
+    { id: 'sting',  name: '毒刺',   icon: '🦂', power: 17, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 3, cost: 5, desc: '毒针突刺，威力较高。' },
+    { id: 'rush',   name: '疾冲',   icon: '💨', power: 20, elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 4, cost: 7, desc: '全速冲刺，普通技能里威力最高。' },
+    { id: 'guard',  name: '硬壳',   icon: '🛡️', power: 8,  elem: null,   type: '物理', grade: '普通', kind: '主动', cd: 2, cost: 2, desc: '缩壳反击，威力低但稳。' },
+    { id: 'thunder', name: '雷击',  icon: '⚡', power: 28, elem: 'wind',  type: '法术', grade: '高级', kind: '主动', cd: 6, cost: 12, desc: '天雷轰击，高级法术，威力远超普通技能。' },
+    { id: 'crush',  name: '碾压',  icon: '💥', power: 32, elem: null,   type: '物理', grade: '高级', kind: '主动', cd: 7, cost: 14, desc: '巨力碾压，高级物理技能，无视属性加成。' },
+    { id: 'strong', name: '高级强力', icon: '💪', power: 0, elem: null, type: '被动', grade: '高级', kind: '被动', cd: 0, cost: 0, desc: '永久提升物理伤害 15%，无冷却。' },
+    { id: 'agility', name: '高级敏捷', icon: '🌀', power: 0, elem: null, type: '被动', grade: '高级', kind: '被动', cd: 0, cost: 0, desc: '永久提升速度 20%，无冷却。' },
+    { id: 'armor',  name: '高级防御', icon: '🛡️', power: 0, elem: null, type: '被动', grade: '高级', kind: '被动', cd: 0, cost: 0, desc: '永久提升防御 15%，无冷却。' },
+    { id: 'vigor',  name: '健壮',   icon: '❤️', power: 0, elem: null, type: '被动', grade: '普通', kind: '被动', cd: 0, cost: 0, desc: '永久提升气血上限 10%，无冷却。' },
+    { id: 'focus',  name: '凝神',   icon: '🔮', power: 0, elem: null, type: '被动', grade: '普通', kind: '被动', cd: 0, cost: 0, desc: '永久提升灵力 10%，无冷却。' }
   ];
   var skillById = function (id) { return SKILLS.find(function (s) { return s.id === id; }) || SKILLS[0]; };
 
   /* ============================ 存档 ============================ */
   function freshSave() {
-    // 一期送 5 只不同星级宝宝，直接凑满编队可玩
+    // 一期送 5 只不同星级幻兽，直接凑满编队可玩
     var seeds = [
       ['cai_shui', 3], ['ting_shui', 2], ['dujiao', 4], ['qixing', 1], ['yinghuo', 5]
     ];
     return {
       pets: seeds.map(function (s, i) {
         var sp = SPECIES.find(function (x) { return x.id === s[0]; });
-        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'], level: 1 };
+        // active: 是否出战。每只幻兽独立标记，下阵后不再占用编队位
+        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'],
+                 level: 1, exp: 0, qualitySeed: Math.random(), active: true };
       }),
       active: 1, uidSeq: seeds.length + 1,
       items: { net: 8, book: 5, perfect: 1 },
@@ -149,6 +212,14 @@
       if (!raw || typeof raw !== 'object') return freshSave();
       var d = freshSave();
       raw.pets = Array.isArray(raw.pets) && raw.pets.length ? raw.pets : d.pets;
+      // 旧存档迁移：active 编队标记 + 等级/经验/资质种子（首次读档按当前等级补经验起点）
+      raw.pets.forEach(function (p, i) {
+        if (typeof p.active !== 'boolean') p.active = i < TEAM_SIZE;
+        p.level = clampLv(p.level || 1);
+        if (typeof p.exp !== 'number' || p.exp < 0) p.exp = 0;
+        if (typeof p.mp !== 'number') p.mp = -1;   // -1=旧档未初始化，start 后按资质回满
+        if (!p.qualitySeed) p.qualitySeed = Math.random();   // 同星级个体资质微差异的种子
+      });
       raw.items = Object.assign({}, d.items, raw.items || {});
       raw.uidSeq = raw.uidSeq || raw.pets.length + 1;
       raw.active = raw.active || raw.pets[0].uid;
@@ -160,6 +231,22 @@
   }
   var G = loadSave();
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
+  // 存档经验结算（在 start() 里调用：此时 MAX_LEVEL / expNeed / addExp 都已就绪）
+  // 历史版本只堆积 exp 没升级，导致面板显示“经验已满却不升级”。这里统一补结算。
+  function settlePendingExp() {
+    var changed = false;
+    G.pets.forEach(function (pet) {
+      var guard = 0;
+      if (typeof pet.mp !== 'number' || pet.mp < 0) { pet.mp = petStat(pet).mp; changed = true; }  // 新档/旧档魔法值初始化
+      // 升级前先固化旧分配，这样补结算升出来的等级才会发 5 点/级的自由点
+      if ((pet.exp || 0) >= expNeed(pet.level)) petPoints(pet);
+      while (pet.level < MAX_LEVEL && (pet.exp || 0) >= expNeed(pet.level) && guard++ < 500) {
+        pet.exp -= expNeed(pet.level); pet.level++; changed = true;
+      }
+      if (pet.level >= MAX_LEVEL) { pet.exp = 0; }
+    });
+    if (changed) persist();
+  }
 
   /* ============================ 工具 ============================ */
   function $(id) { return document.getElementById(id); }
@@ -180,17 +267,196 @@
     for (var k = 0; k < w.length; k++) { r -= w[k]; if (r <= 0) return k + 1; }
     return 1;
   }
+  /* ===== 幻兽成长体系（梦幻西游召唤兽公式，适配本游戏） =====
+     五维=体质/魔力/力量/耐力/敏捷；每级5点潜力按系别自动分配
+     成长率由星级决定（1★1.00 → 7★1.30），资质由系别倾向×星级档位决定
+     派生属性走梦幻公式：气血/魔法/伤害/防御/速度/灵力，满级 150 */
+  var MAX_LEVEL = 150;
+  var GROWTH_BY_STAR = [1.00, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30];
+  var QUALITY_BASE = { hp: 4500, mp: 1300, atk: 1200, def: 1100, spd: 1200 };
+  // 系别资质倾向（梦幻式：甲壳血防高、飞行速度快、水生法资高、鸣跃攻资高）
+  var QUALITY_TREND = {
+    wind:  { hp: .85, mp: 1.00, atk: 1.00, def: .90, spd: 1.25 },
+    water: { hp: 1.00, mp: 1.30, atk: .85, def: .95, spd: 1.00 },
+    shell: { hp: 1.25, mp: .85, atk: .95, def: 1.25, spd: .80 },
+    leap:  { hp: 1.00, mp: .85, atk: 1.25, def: 1.00, spd: 1.10 }
+  };
+  // 每级 5 点潜力按系别分配：[体质, 魔力, 力量, 耐力, 敏捷]
+  var POINT_TREND = {
+    wind:  [1, 0, 2, 0, 2],
+    water: [2, 2, 0, 0, 1],
+    shell: [2, 0, 1, 2, 0],
+    leap:  [1, 0, 3, 0, 1]
+  };
+  var POINT_KEYS = ['body', 'magic', 'strength', 'stamina', 'agile'];
+  var POINT_NAME = { body: '体质', magic: '魔力', strength: '力量', stamina: '耐力', agile: '敏捷' };
+  var QUALITY_NAME = { hp: '体力资质', mp: '法力资质', atk: '攻击资质', def: '防御资质', spd: '速度资质' };
+  // 资质满值：该项在所有系别里的最高倾向 × 7星档位 × 个体上限，用来画"差多少满"的进度条
+  function qualityCap(k) {
+    var maxTrend = 0;
+    Object.keys(QUALITY_TREND).forEach(function (e) { maxTrend = Math.max(maxTrend, QUALITY_TREND[e][k]); });
+    return Math.round(QUALITY_BASE[k] * maxTrend * (0.60 + 7 * 0.08) * 1.04);
+  }
+  function clampLv(n) { return Math.max(1, Math.min(MAX_LEVEL, Math.round(n || 1))); }
+  function petElem(pet) {
+    var sp = SPECIES.find(function (s) { return s.id === (pet && pet.sid); }) || SPECIES[0];
+    return elemOf(sp.shape);
+  }
+  // 五项资质：系别倾向 × 星级档位（1★0.68 → 7★1.16）
+  function petQuality(pet) {
+    var star = Math.max(1, Math.min(7, pet.star || 3));
+    var trend = QUALITY_TREND[petElem(pet)] || QUALITY_TREND.leap;
+    var starMul = 0.60 + star * 0.08;
+    var seed = typeof pet.qualitySeed === 'number' ? pet.qualitySeed : 0.5;
+    var q = { growth: GROWTH_BY_STAR[star - 1] };
+    // 同种同星的个体资质在 ±4% 内浮动，让每只幻兽略有不同
+    Object.keys(QUALITY_BASE).forEach(function (k) {
+      var ind = 0.96 + (Math.sin(seed * 97.3 + k.charCodeAt(0) * 1.7) * 0.5 + 0.5) * 0.08;
+      q[k] = Math.round(QUALITY_BASE[k] * trend[k] * starMul * ind);
+    });
+    return q;
+  }
+  // 五维属性点：按系别比例自动分配 L×5 点（仅用于新宠初始化 / 旧存档迁移，之后玩家自行分配）
+  function autoPoints(pet) {
+    var L = clampLv(pet.level), trend = POINT_TREND[petElem(pet)] || POINT_TREND.leap;
+    var total = L * 5, sum = trend.reduce(function (a, b) { return a + b; }, 0), assigned = 0;
+    var pts = {};
+    POINT_KEYS.forEach(function (k, i) {
+      if (i === POINT_KEYS.length - 1) pts[k] = total - assigned;
+      else { pts[k] = Math.round(total * trend[i] / sum); assigned += pts[k]; }
+    });
+    return pts;
+  }
+  // 五维属性点：优先读玩家分配结果 pet.alloc；旧存档首次访问时按当前等级自动分配并固化（数值不变）
+  function petPoints(pet) {
+    if (!pet.alloc || typeof pet.alloc !== 'object') pet.alloc = autoPoints(pet);
+    return pet.alloc;
+  }
+  // 剩余可自由分配点数 = 当前等级应得总点数 − 已分配点数
+  function freePoints(pet) {
+    var pts = petPoints(pet), used = 0;
+    POINT_KEYS.forEach(function (k) { used += (pts[k] || 0); });
+    return Math.max(0, clampLv(pet.level) * 5 - used);
+  }
+  /* ---- 加点草稿：面板上 +/− 只改草稿，不写存档、不改属性；点「确定加点」才正式生效 ----
+     用户拍板：加完必须点确定才生效；确定后已生效的点不能退回来。 */
+  var allocDraft = null;   // { uid: 幻兽uid, points: { 体质: n, ... } }
+  function draftPoints(pet) {
+    if (!allocDraft || allocDraft.uid !== pet.uid) {
+      var base = petPoints(pet), copy = {};
+      POINT_KEYS.forEach(function (k) { copy[k] = base[k] || 0; });
+      allocDraft = { uid: pet.uid, points: copy };
+    }
+    return allocDraft.points;
+  }
+  function draftFree(pet) {
+    var pts = draftPoints(pet), used = 0;
+    POINT_KEYS.forEach(function (k) { used += (pts[k] || 0); });
+    return Math.max(0, clampLv(pet.level) * 5 - used);
+  }
+  function draftDirty(pet) {
+    var d = draftPoints(pet), b = petPoints(pet);
+    return POINT_KEYS.some(function (k) { return (d[k] || 0) !== (b[k] || 0); });
+  }
+  function changeDraft(uid, key, delta) {
+    var pet = petByUid(uid);
+    if (!pet || POINT_KEYS.indexOf(key) < 0) return false;
+    var pts = draftPoints(pet), base = petPoints(pet);
+    if (delta > 0) {
+      if (draftFree(pet) <= 0) { toast('没有可分配的属性点了，升级后再来'); return false; }
+      pts[key] = (pts[key] || 0) + 1;
+    } else {
+      var v = pts[key] || 0;
+      if (v <= 0) return false;
+      // 已确认生效的点数不许退；只有本次尚未确定的加点可以撤回重投
+      if (v <= (base[key] || 0)) { toast('已生效的属性点不能退，升级后再分配'); return false; }
+      pts[key] = v - 1;
+    }
+    return true;
+  }
+  function commitDraft(uid) {
+    var pet = petByUid(uid);
+    if (!pet || !allocDraft || allocDraft.uid !== uid) return false;
+    if (!draftDirty(pet)) { toast('还没有待确认的加点'); return false; }
+    var draft = draftPoints(pet), base = petPoints(pet), used = 0;
+    POINT_KEYS.forEach(function (k) { used += draft[k] || 0; });
+    if (used > clampLv(pet.level) * 5) { toast('属性点超出上限，请重新分配'); allocDraft = null; return false; }
+    POINT_KEYS.forEach(function (k) { base[k] = draft[k] || 0; });
+    persist();
+    allocDraft = null;
+    syncPetHpAfterAlloc(pet);
+    toast('加点已确定，属性正式生效');
+    return true;
+  }
+  // 玩家加点底层（系统/调试直接生效用；面板 UI 走草稿 + 确定）
+  function allocatePoint(uid, key, delta) {
+    var pet = petByUid(uid);
+    if (!pet || POINT_KEYS.indexOf(key) < 0) return false;
+    var pts = petPoints(pet);
+    if (delta > 0) {
+      if (freePoints(pet) <= 0) { toast('没有可分配的属性点了，升级后再来'); return false; }
+      pts[key] = (pts[key] || 0) + 1;
+    } else {
+      if ((pts[key] || 0) <= 0) return false;
+      pts[key]--;
+    }
+    persist();
+    syncPetHpAfterAlloc(pet);
+    return true;
+  }
+  // 属性变了，同步场景实体血量上限（按原血量比例缩放）
+  function syncPetHpAfterAlloc(pet) {
+    var p3 = pets3d.find(function (q) { return q.uid === pet.uid; });
+    if (p3) {
+      var ns = petStat(pet), ratio = p3.maxHp ? p3.hp / p3.maxHp : 1;
+      p3.maxHp = ns.maxHp; p3.hp = Math.max(1, Math.round(ns.maxHp * ratio));
+      if (p3.hp >= ns.maxHp) p3.down = false;
+    }
+  }
   function petStat(pet) {
-    var star = pet.star || 3;
-    return { maxHp: 60 + star * 22 + (pet.level - 1) * 8, atk: 8 + star * 4 + (pet.level - 1) * 2, slot: star };
+    var star = Math.max(1, Math.min(7, pet.star || 3));
+    var L = clampLv(pet.level), q = petQuality(pet), g = q.growth, pts = petPoints(pet);
+    // 梦幻端游公式 + 少量 0 级基础值（宝宝出生自带属性）
+    var maxHp = Math.round(q.hp * .03 + L * q.hp / 1000 + pts.body * g * 6);
+    var mp    = Math.round(q.mp * .04 + L * q.mp / 500 + pts.magic * g * 3);
+    var atk   = Math.round(q.atk * .02 + L * q.atk * (14 + 10 * g) / 7500 + pts.strength * g);
+    var def   = Math.round(q.def * .015 + L * q.def * (9.4 + 19 / 3 * g) / 7500 + pts.stamina * g * 4 / 3);
+    var spd   = Math.round(q.spd * .01 + pts.agile * q.spd / 1000);
+    var spi   = Math.round(q.mp * .02 + L * (q.mp + 1662) * (1 + g) / 7500 +
+                 pts.body * .3 + pts.stamina * .2 + pts.strength * .4 + pts.magic * .7);
+    // 被动技能常驻加成（无 CD，学会即永久生效）
+    var sk = pet.skills || [];
+    if (sk.indexOf('strong') >= 0)  atk    = Math.round(atk * 1.15);
+    if (sk.indexOf('agility') >= 0) spd    = Math.round(spd * 1.2);
+    if (sk.indexOf('armor') >= 0)   def    = Math.round(def * 1.15);
+    if (sk.indexOf('vigor') >= 0)   maxHp  = Math.round(maxHp * 1.1);
+    if (sk.indexOf('focus') >= 0)   spi    = Math.round(spi * 1.1);
+    return { maxHp: maxHp, mp: mp, atk: atk, def: def, spd: spd, spi: spi,
+             growth: g, quality: q, points: pts, slot: star, level: L };
   }
   function dmgOf(pet, skill) {
     var st = petStat(pet);
-    var elem = skill.elem || elemOf(pet.sid ? (SPECIES.find(function (s) { return s.id === pet.sid; }) || {}).shape : '');
-    var base = st.atk + skill.power;
+    var elem = skill.elem || petElem(pet);
+    // 法系技能走灵力，物理技能走伤害
+    var base = (skill.elem ? st.spi : st.atk) + skill.power;
     var region = (window.S && window.S.region) || 'shui';
     if (HOME_BONUS[region] === elem) base *= 1.3;
     return Math.round(base * (0.85 + Math.random() * 0.3));
+  }
+  // 升级经验曲线（梦幻式随等级递增）
+  function expNeed(level) { return Math.round(100 * Math.pow(level, 1.5) + 100 * level); }
+  function addExp(pet, amount) {
+    if (pet.level >= MAX_LEVEL) return 0;
+    // 升级前先把当前等级的自动分配固化为 alloc，这样每升 1 级新增的 5 点才真正变成可自由分配的点
+    petPoints(pet);
+    pet.exp = (pet.exp || 0) + amount;
+    var ups = 0;
+    while (pet.level < MAX_LEVEL && pet.exp >= expNeed(pet.level)) {
+      pet.exp -= expNeed(pet.level); pet.level++; ups++;
+    }
+    if (pet.level >= MAX_LEVEL) pet.exp = 0;
+    if (ups > 0) pet.mp = petStat(pet).mp;   // 升级回满魔法
+    return ups;
   }
   function inCity(x, z) {
     return CITIES.some(function (c) { return x >= c.x1 && x <= c.x2 && z >= c.z1 && z <= c.z2; });
@@ -203,29 +469,30 @@
   /* ============================ 3D 实体 ============================ */
   var scene = null, camera = null, api = null;
   var pets3d = [], bosses = [], drops = [], floaters = [], supplyMeshes = [];
-  function makeBugTexture(shape, color) {
-    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  function makeBugTexture(emoji, color) {
+    // 直接用孵化揭晓那套 emoji 当美术：canvas 画大 emoji，各设备系统自带彩色字体
+    var S = 128;
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
     var x = c.getContext('2d');
-    x.fillStyle = color;
-    if (shape === 'butterfly' || shape === 'moth') {
-      x.beginPath(); x.ellipse(22, 30, 12, 16, -.4, 0, 7); x.ellipse(42, 30, 12, 16, .4, 0, 7); x.fill();
-      x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.ellipse(22, 30, 5, 8, -.4, 0, 7); x.ellipse(42, 30, 5, 8, .4, 0, 7); x.fill();
-    } else if (shape === 'dragonfly' || shape === 'mayfly') {
-      x.strokeStyle = color; x.lineWidth = 3;
-      [[10, 20], [10, 44], [54, 20], [54, 44]].forEach(function (p) { x.beginPath(); x.moveTo(32, 32); x.lineTo(p[0], p[1]); x.stroke(); });
-      x.beginPath(); x.ellipse(32, 34, 5, 18, 0, 0, 7); x.fill();
-    } else {
-      x.beginPath(); x.ellipse(32, 34, 18, 14, 0, 0, 7); x.fill();
-      x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(30, 20, 4, 28);
+    x.clearRect(0, 0, S, S);
+    // 星级光晕底色（低透明），让虫在场景里更醒目
+    if (color) {
+      var grd = x.createRadialGradient(S/2, S/2, 8, S/2, S/2, S/2);
+      grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalAlpha = .26; x.fillStyle = grd;
+      x.beginPath(); x.arc(S/2, S/2, S/2, 0, 6.2832); x.fill(); x.globalAlpha = 1;
     }
+    x.font = '96px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(emoji || '🦋', S/2, S/2 + 6);
     var t = new THREE.CanvasTexture(c);
     if (t.colorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
-  function makeBugMesh(shape, color, h, star) {
+  function makeBugMesh(sp, color, h, star) {
     var g = new THREE.Group();
     var m = new THREE.Mesh(new THREE.PlaneGeometry(h, h),
-      new THREE.MeshLambertMaterial({ map: makeBugTexture(shape, color), transparent: true, alphaTest: .25, side: THREE.DoubleSide }));
+      new THREE.MeshBasicMaterial({ map: makeBugTexture(sp.emoji, color), transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: false }));
     m.position.y = h / 2; m.frustumCulled = false;
     g.add(m);
     if (star) {
@@ -234,7 +501,14 @@
       ring.rotation.x = -Math.PI / 2; ring.position.y = 1; g.add(ring);
     }
     scene.add(g);
-    return { group: g, body: m };
+    return { group: g, body: m, size: h };
+  }
+  // 让竖直虫面片始终正对相机（billboard）：否则俯视 3D 相机下平面转到侧面会变成一条线看不见
+  function faceCamera(mesh) {
+    if (!camera || !mesh) return;
+    var cp = camera.position;
+    var gp = mesh.parent ? mesh.parent.position : mesh.position;
+    mesh.rotation.y = Math.atan2(cp.x - gp.x, cp.z - gp.z);
   }
   function makeSupplyMesh(s) {
     var g = new THREE.Group();
@@ -248,7 +522,8 @@
   }
 
   /* ---------------- 队伍 ---------------- */
-  function teamPets() { return G.pets.slice(0, TEAM_SIZE); }
+  // 出战编队：按每只幻兽自己的 active 标记决定，最多 TEAM_SIZE 只
+  function teamPets() { return G.pets.filter(function (p) { return p.active; }).slice(0, TEAM_SIZE); }
   function syncTeamMeshes() {
     var team = teamPets();
     // 移除多余的（队伍缩小时）
@@ -258,17 +533,29 @@
       var st = petStat(pet);
       if (!pets3d[i] || pets3d[i].uid !== pet.uid) {
         if (pets3d[i]) { scene.remove(pets3d[i].vis.group); if (pets3d[i].bar) pets3d[i].bar.el.remove(); }
-        pets3d[i] = { uid: pet.uid, slot: i, vis: makeBugMesh(sp.shape, ELEM_COLOR[elemOf(sp.shape)], 15, pet.star),
+        pets3d[i] = { uid: pet.uid, slot: i, vis: makeBugMesh(sp, ELEM_COLOR[elemOf(sp.shape)], PET_SIZE, pet.star),
                       hp: st.maxHp, maxHp: st.maxHp, atkCd: Math.random(), down: false, target: null, state: 'follow',
                       tx: 0, tz: 0, phase: Math.random() * 6.28 };
         var pp = api.getPlayer();
-        pets3d[i].vis.group.position.set(pp.x + FORMATION[i].x, 0, pp.z + FORMATION[i].z);
+        var op = orbitPos(i, team.length, performance.now(), pp.x, pp.z);
+        pets3d[i].vis.group.position.set(op.x, 0, op.z);
       } else {
         pets3d[i].slot = i; pets3d[i].maxHp = st.maxHp;
       }
     });
   }
   function petByUid(uid) { return G.pets.find(function (p) { return p.uid === uid; }); }
+  // 幻兽血量：出战中的读 3D 实体实时值；待命的读存档字段（缺省视为满血）
+  function petHp(pet) {
+    var max = petStat(pet).maxHp;
+    var p3 = pets3d.find(function (p) { return p.uid === pet.uid; });
+    if (p3) return { hp: Math.max(0, Math.round(p3.hp)), max: p3.maxHp || max };
+    return { hp: pet.hp != null ? Math.max(0, Math.min(pet.hp, max)) : max, max: max };
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
   function popFloater(x, z, text, color) { floaters.push({ x: x, z: z, text: text, color: color, t: 0 }); }
 
   /* ---------------- 刷新 / 战斗 ---------------- */
@@ -285,11 +572,19 @@
       if (!inCity(c.x, c.z) && c.x > 0 && c.z > 0 && c.x < 88 * T && c.z < 60 * T) { pt = c; break; }
     }
     if (!pt) pt = { x: pp.x + 14 * T, z: pp.z };
-    var hp = 55 + star * 30;
-    var vis = makeBugMesh(sp.shape, STAR_COLORS[star - 1], 20 + star * 2, star);
+    // 野怪等级跟随出战队伍平均等级，属性用与幻兽相同的成长公式（按虫种/星级）
+    var team = teamPets();
+    var bossLv = team.length
+      ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length)
+      : 1;
+    var fake = { sid: sp.id, star: star, level: bossLv, qualitySeed: Math.random() };
+    var bst = petStat(fake);
+    var hp = Math.max(30, Math.round(bst.maxHp * 1.1));   // 野怪血量略高于同级幻兽
+    // 怪物本身就是昆虫（孵化美术），加大尺寸让它一眼看得见
+    var vis = makeBugMesh(sp, STAR_COLORS[star - 1], 30 + star * 3, star);
     bosses.push({
-      sp: sp, star: star, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
-      atk: 5 + star * 3, home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
+      sp: sp, star: star, level: bossLv, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
+      atk: Math.max(4, Math.round(bst.atk * .35)), home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
       vis: vis, phase: Math.random() * 6.28, dead: false, respawn: 0, hitCd: 0
     });
   }
@@ -304,19 +599,46 @@
   }
   function killBoss(b) {
     b.dead = true; b.respawn = 18; b.vis.group.visible = false;
-    G.bossKills++; persist();
-    popFloater(b.x, b.z, '击败！', '#ffd54f');
-    var vis = makeBugMesh(b.sp.shape, STAR_COLORS[b.star - 1], 14, b.star);
+    G.bossKills++;
+    // 击杀经验：按野怪等级与星级结算，给全部幻兽（含待命，倒地的也给——都该有经验）
+    var gain = Math.max(6, Math.round(expNeed(b.level || 1) * (0.18 + b.star * 0.04)));
+    var ups = [];
+    G.pets.forEach(function (pet) {
+      var p3 = pets3d.find(function (q) { return q.uid === pet.uid; });
+      var before = pet.level;
+      var lvUps = addExp(pet, gain);
+      if (lvUps > 0) {
+        ups.push(pet.name + ' Lv.' + before + '→' + pet.level);
+        if (p3) { var ns = petStat(pet); p3.maxHp = ns.maxHp; p3.hp = ns.maxHp; p3.down = false; }
+      }
+    });
+    // 掉落：金币进钱包、道具进背包（全局共享，不绑定任何幻兽）
+    var coinGain = Math.round(6 + (b.level || 1) * 2 + b.star * 4);
+    var wallet = window.__wallet;
+    if (wallet && typeof wallet.add === 'function') wallet.add(coinGain);
+    var roll = Math.random(), dropTxt = '';
+    if (roll < 0.18) { G.items.book = (G.items.book || 0) + 1; dropTxt = ' 📖技能书'; }
+    else if (roll < 0.42) { G.items.net = (G.items.net || 0) + 2; dropTxt = ' 🕸捕捉网×2'; }
+    else if (roll < 0.62) { G.items.herb = (G.items.herb || 0) + 1; dropTxt = ' 🌿草药'; }
+    else if (roll < 0.72) { G.items.dew = (G.items.dew || 0) + 1; dropTxt = ' 💧甘露'; }
+    else if (roll < 0.76) { G.items[PERFECT_ITEM] = (G.items[PERFECT_ITEM] || 0) + 1; dropTxt = ' ✨必捕符'; }
+    persist();
+    popFloater(b.x, b.z, '+' + gain + ' EXP', '#ffd54f');
+    if (ups.length) toast('⬆️ ' + ups.join('、'));
+    var vis = makeBugMesh(b.sp, STAR_COLORS[b.star - 1], 22, b.star);
     vis.group.position.set(b.x + 6, 0, b.z + 6);
     drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false });
-    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 宝宝出现了！靠近点捕捉');
-    renderPanel();
+    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 出现！掉落 🪙' + coinGain + dropTxt + '，靠近点捕捉');
+    renderPanel(); renderBag(); renderShop();
+    // 经验/等级变了：属性面板若开着，同步刷新，避免显示停在旧值让人误以为"经验满了不升级"
+    if (detailUid != null) renderDetail();
   }
   function reviveAll(reason) {
     pets3d.forEach(function (p) {
       p.hp = p.maxHp; p.down = false; p.target = null; p.state = 'follow';
       p.vis.body.visible = true; p.vis.body.material.opacity = 1;
     });
+    G.pets.forEach(function (pet) { pet.mp = petStat(pet).mp; });  // 补给点回满魔法
     if (reason) toast(reason);
   }
   var last = 0, defeatCd = 0;
@@ -335,14 +657,15 @@
       if (pet.down) {
         pet.vis.body.visible = true;
         pet.vis.body.material.opacity = .28;
-        pet.vis.body.rotation.y += dt * .3;
+        faceCamera(pet.vis.body);
         return;
       }
       pet.vis.body.visible = true;
       if (pet.vis.body.material.opacity !== 1) pet.vis.body.material.opacity = 1;
       pet.atkCd -= dt;
-      var form = FORMATION[Math.min(i, FORMATION.length - 1)];
-      var hx = px + form.x, hz = pz + form.z;
+      // 归位点 = 环绕玩家的当前位置（随整体旋转）
+      var form = orbitPos(i, pets3d.length, ts, px, pz);
+      var hx = form.x, hz = form.z;
 
       if (safeNow) {
         // 城市：停战归位
@@ -369,9 +692,21 @@
         } else if (pet.atkCd <= 0) {
           pet.atkCd = 1.05;
           var cfgPet = petByUid(pet.uid) || teamPets()[i];
-          var skill = skillById(cfgPet.skills && cfgPet.skills[0] || 'pounce');
-          var elemSkills = (cfgPet.skills || []).map(skillById).filter(function (s) { return s.elem; });
-          if (elemSkills.length) skill = elemSkills[Math.floor(Math.random() * elemSkills.length)];
+          var nowMs = performance.now();
+          if (!pet.cdMap) pet.cdMap = {};
+          var skill = skillById('pounce');   // 普攻兜底：零消耗零冷却，魔法不够也能打
+          if (cfgPet.mode !== 'normal') {
+            var usable = (cfgPet.skills || []).map(skillById).filter(function (s) {
+              return s.kind !== '被动' && (pet.cdMap[s.id] || 0) <= nowMs && (cfgPet.mp || 0) >= (s.cost || 0);
+            });
+            if (usable.length) {
+              var elemSkills = usable.filter(function (s) { return s.elem; });
+              var pool = elemSkills.length ? elemSkills : usable;
+              skill = pool[Math.floor(Math.random() * pool.length)];
+              if (skill.cost) cfgPet.mp = Math.max(0, (cfgPet.mp || 0) - skill.cost);
+              if (skill.cd) pet.cdMap[skill.id] = nowMs + skill.cd * 1000;
+            }
+          }
           var dmg = dmgOf(cfgPet, skill);
           if (BEATS[skill.elem] === tb.elem) dmg = Math.round(dmg * 1.5);
           tb.hp -= dmg;
@@ -389,8 +724,8 @@
                  z: g.z + (hz - g.z) * Math.min(1, dt * FOLLOW_K) };
       }
       if (dest) { g.x = dest.x; g.z = dest.z; }
-      pet.vis.body.rotation.y += dt * 2.2;
-      pet.vis.body.position.y = 15 / 2 + Math.sin(ts / 260 + pet.phase) * 1.2;
+      faceCamera(pet.vis.body);
+      pet.vis.body.position.y = pet.vis.size / 2 + Math.sin(ts / 260 + pet.phase) * 1.2;
     });
 
     // BOSS：城市停战归位 / 野外索敌 / 攻击最近宠
@@ -398,8 +733,15 @@
       if (b.dead) {
         b.respawn -= dt;
         if (b.respawn <= 0) {
-          b.dead = false; b.hp = b.maxHp; b.x = b.home.x; b.z = b.home.z;
+          b.dead = false; b.x = b.home.x; b.z = b.home.z;
           b.star = rollStar(b.sp);
+          // 重生：等级跟随队伍，属性按新星级重算
+          var team = teamPets();
+          b.level = team.length
+            ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 1;
+          var bst = petStat({ sid: b.sp.id, star: b.star, level: b.level, qualitySeed: Math.random() });
+          b.maxHp = Math.max(30, Math.round(bst.maxHp * 1.1)); b.hp = b.maxHp;
+          b.atk = Math.max(4, Math.round(bst.atk * .35));
           b.vis.group.visible = true;
           b.vis.group.children[1] && (b.vis.group.children[1].material.color.set(STAR_COLORS[b.star - 1]));
         }
@@ -427,8 +769,8 @@
         }
       }
       b.vis.group.position.x = b.x; b.vis.group.position.z = b.z;
-      b.vis.body.position.y = (20 + b.star * 2) / 2 + Math.sin(ts / 300 + b.phase) * 1.5;
-      b.vis.body.rotation.y += dt;
+      b.vis.body.position.y = b.vis.size / 2 + Math.sin(ts / 300 + b.phase) * 1.5;
+      faceCamera(b.vis.body);
     });
 
     // 补给点：靠近 → 全队复活
@@ -448,11 +790,11 @@
       reviveAll('全队力竭，自动回城休整…');
     }
 
-    // 掉落宝宝
+    // 掉落幻兽
     drops.forEach(function (d) {
       d.t += dt;
-      d.vis.body.rotation.y += dt * 1.5;
-      d.vis.body.position.y = 9 + Math.sin(d.t * 3) * 2;
+      faceCamera(d.vis.body);
+      d.vis.body.position.y = d.vis.size / 2 + Math.sin(d.t * 3) * 2;
       var dx = px - d.x, dz = pz - d.z;
       d.near = (dx * dx + dz * dz) < (5 * T) * (5 * T);
     });
@@ -467,46 +809,74 @@
     if (ent.bar || !fxLayer) return;
     var el = document.createElement('div');
     el.className = 'rpg-bar';
-    el.style.cssText = 'position:absolute;z-index:33;transform:translate(-50%,-50%);pointer-events:none;width:46px';
+    // 锚点对齐到底部（translate -100%）：整块标签浮在投影点上方，即幻兽头顶
+    // 不设固定宽度：绝对定位默认 shrink-to-fit，宽度跟着文字走，避免长名字溢出互相压盖
+    el.style.cssText = 'position:absolute;z-index:33;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap';
+    // 无底板：文字靠描边阴影保证可读，画面更干净
+    el.style.padding = '0';
+    // 去掉底板后靠多方向描边保证文字在任意背景上都看得清
+    var outline = 'text-shadow:0 0 3px #000,1px 1px 2px #000,-1px -1px 2px #000,1px -1px 2px #000,-1px 1px 2px #000';
     var label = document.createElement('div');
-    label.style.cssText = 'font:700 10px/1 sans-serif;text-shadow:0 1px 2px #000;text-align:center;color:#fff;margin-bottom:2px';
+    label.style.cssText = 'font:700 10px/1.2 sans-serif;' + outline + ';text-align:center;color:#fff;margin-bottom:1px;white-space:nowrap';
+    var hpText = document.createElement('div');
+    hpText.style.cssText = 'font:700 9px/1 sans-serif;' + outline + ';text-align:center;color:#ffe9a8;margin-bottom:2px;white-space:nowrap';
     var track = document.createElement('div');
-    track.style.cssText = 'height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden';
+    track.style.cssText = 'height:5px;width:60px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden;margin:0 auto';
     var fill = document.createElement('div');
     fill.style.cssText = 'height:100%;background:#e53935;width:100%';
-    track.appendChild(fill); el.appendChild(label); el.appendChild(track);
+    track.appendChild(fill); el.appendChild(label); el.appendChild(hpText); el.appendChild(track);
     fxLayer.appendChild(el);
-    ent.bar = { el: el, fill: fill, label: label };
+    ent.bar = { el: el, fill: fill, label: label, hpText: hpText };
   }
   function updateBars(ts) {
     if (!fxLayer || !camera) return;
-    var W = window.innerWidth, H = window.innerHeight;
-    function place(ent, wx, wz, height, name, star, hp, maxHp, color) {
+    // 关键：画布与标签层都在 #scene 内，投影必须用叠加层实际尺寸，不能用 window。
+    // PC 上 #scene 比窗口小一大截（标题栏/边距），用 window 会让所有标签整体偏移 → "位置不同步"。
+    var W = fxLayer.clientWidth || window.innerWidth;
+    var H = fxLayer.clientHeight || window.innerHeight;
+    function place(ent, wx, wz, height, name, star, level, hp, maxHp, color) {
       ensureBar(ent);
       if (!ent.bar) return;
       var v = new THREE.Vector3(wx, height, wz).project(camera);
-      if (v.z > 1) { ent.bar.el.style.display = 'none'; return; }
-      ent.bar.el.style.display = 'block';
-      ent.bar.el.style.left = ((v.x * .5 + .5) * W) + 'px';
-      ent.bar.el.style.top = ((-v.y * .5 + .5) * H) + 'px';
+      var isPet = ent.__barKind === 'pet';
+      // 每只幻兽标签全部显示（重叠没关系）；BOSS 仅在超出远裁剪时隐藏
+      if (!isPet && v.z > 1) { ent.bar.el.style.display = 'none'; return; }
+      var el = ent.bar.el;
+      el.style.display = 'block';
       ent.bar.fill.style.width = Math.max(0, Math.round(hp / maxHp * 100)) + '%';
       ent.bar.fill.style.background = color;
-      ent.bar.label.textContent = (star ? '★'.repeat(star) + ' ' : '') + name;
+      // 一个五角星按星级拆角填充 + 名字 + 等级
+      var html = starGlyph(star, 13) + '<span style="vertical-align:middle">' +
+                 esc(name) + (level ? ' Lv.' + level : '') + '</span>';
+      if (ent.bar.labelHTML !== html) { ent.bar.label.innerHTML = html; ent.bar.labelHTML = html; }
+      ent.bar.hpText.textContent = '❤' + Math.max(0, Math.round(hp)) + '/' + Math.round(maxHp);
+      // 严格按投影定位，贴在幻兽头顶；不做夹取/错高，保证位置与实体同步
+      var cx = (v.x * .5 + .5) * W, by = (-v.y * .5 + .5) * H;
+      if (!isFinite(cx)) cx = W / 2;
+      if (!isFinite(by)) by = H / 2;
+      el.style.left = cx + 'px';
+      el.style.top = by + 'px'; // 锚点=底边（translate -100%）
     }
     bosses.forEach(function (b) {
-      if (!b.bar && !b.dead) place(b, b.x, b.z, 26 + b.star * 2, b.sp.name, b.star, b.hp, b.maxHp, '#e53935');
+      var bh = 34 + b.star * 2;
+      b.__barKind = 'boss';
+      if (!b.bar && !b.dead) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
       else if (b.dead && b.bar) { b.bar.el.remove(); b.bar = null; }
-      else if (b.bar) place(b, b.x, b.z, 26 + b.star * 2, b.sp.name, b.star, b.hp, b.maxHp, '#e53935');
+      else if (b.bar) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
     });
     pets3d.forEach(function (p3) {
       var cfg = petByUid(p3.uid) || {};
-      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, 22,
-            (cfg.name || '宠') + (p3.down ? '(倒)' : ''), 0, p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
+      p3.__barKind = 'pet';
+      // 标签高度跟随幻兽体型，缩小后仍贴在头顶
+      place(p3, p3.vis.group.position.x, p3.vis.group.position.z, PET_SIZE + PET_LABEL_GAP,
+            (cfg.name || '宠') + (p3.down ? '(倒)' : ''), cfg.star || 0, cfg.level || 1,
+            p3.hp, p3.maxHp, p3.down ? '#999' : '#4caf50');
     });
   }
   function updateFloaters(ts) {
     if (!fxLayer || !camera) return;
-    var W = window.innerWidth, H = window.innerHeight;
+    var W = fxLayer.clientWidth || window.innerWidth;
+    var H = fxLayer.clientHeight || window.innerHeight;
     floaters = floaters.filter(function (f) {
       f.t += 0.016;
       if (f.t > 1.1) { if (f.el) f.el.remove(); return false; }
@@ -535,6 +905,7 @@
     G.items.net--;
     var cfg = CAPTURE[d.star - 1] || CAPTURE[0];
     cap = { d: d, cfg: cfg, pos: 0, dir: 1, zoneX: randZone(cfg.zone), hits: 0, tries: 0, hist: [] };
+    $('rpgCapTitle').innerHTML = '捕捉 ' + starGlyph(d.star, 16) + ' ' + esc(d.sp.name) + '幻兽';
     $('rpgCapGame').classList.remove('hidden');
     drawCap();
     var lastT = 0;
@@ -563,7 +934,6 @@
     var z = $('rpgCapZone');
     z.style.left = (cap.zoneX * 100) + '%';
     z.style.width = (cfg.zone * 100) + '%';
-    $('rpgCapTitle').textContent = '捕捉 ' + '★'.repeat(cap.d.star) + ' ' + cap.d.sp.name + '宝宝';
     $('rpgCapScore').textContent = '命中 ' + cap.hits + '/' + cfg.need + ' · 剩余机会 ' + (cfg.tries - cap.tries);
     // 命中格
     var cells = '';
@@ -613,16 +983,18 @@
     var capBtn = $('rpgCapture'); if (capBtn) capBtn.style.display = 'none';
     if (success) {
       var uid = G.uidSeq++;
-      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'], level: 1 });
+      // 新捕获的幻兽默认待命，玩家可在幻兽栏手动上阵
+      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'],
+                    level: 1, exp: 0, mp: -1, qualitySeed: Math.random(), active: false });
       G.captures++;
       syncTeamMeshes();
     }
     persist(); renderPanel(); renderBag(); closeCap();
-    toast(overrideMsg || (success ? ('✨ 捕捉成功！' + '★'.repeat(d.star) + ' ' + d.sp.name + ' 已入栏') : '捕捉失败…宝宝逃走了'));
+    toast(overrideMsg || (success ? ('✨ 捕捉成功！' + '★'.repeat(d.star) + ' ' + d.sp.name + ' 已入栏') : '捕捉失败…幻兽逃走了'));
   }
   function doCapture() {
     var d = drops.find(function (x) { return x.near; });
-    if (!d) { toast('先走近宝宝再捕捉'); return; }
+    if (!d) { toast('先走近幻兽再捕捉'); return; }
     openCapture(d);
   }
 
@@ -636,7 +1008,9 @@
       '.rpg-shop-entry:hover{background:#5ec45f}' +
       '.rpg-bag-entry{right:16px;top:188px;background:#2196f3;color:#fff}' +
       '.rpg-bag-entry:hover{background:#42a5f5}' +
-      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:64vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-hero-entry{left:16px;top:96px;background:#8e24aa;color:#fff}' +
+      '.rpg-hero-entry:hover{background:#a142c4}' +
+      '.rpg-shop,.rpg-bag{position:absolute;z-index:40;right:16px;top:234px;width:300px;max-height:calc(100% - 250px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-shop.hidden,.rpg-bag.hidden{display:none}' +
       '.rpg-shop-coin{font-weight:700;color:#e69100}' +
       '.rpg-goods{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
@@ -649,13 +1023,22 @@
       '.rpg-bag-item{border:1px solid var(--border,#ddd);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}' +
       '.rpg-bag-item .rpg-goods-ic{font-size:22px}' +
       '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
+      // 梦幻式背包：一格一物，正方形格子 + 右下角数量
+      '.rpg-bag h3,.rpg-shop h3{margin:0 0 4px;font-size:15px}' +
+      '.rpg-bag-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}' +
+      '.rpg-cell{position:relative;height:50px;border:1px solid rgba(201,162,39,.5);border-radius:7px;background:linear-gradient(160deg,#fffaf0,#f1e2c4);display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}' +
+      '.rpg-cell:active{transform:scale(.95)}' +
+      '.rpg-cell.empty{background:rgba(0,0,0,.04);border:1px dashed rgba(201,162,39,.3);cursor:default;transform:none}' +
+      '.rpg-cell-ic{font-size:25px;line-height:1}' +
+      '.rpg-cell-n{position:absolute;right:2px;bottom:1px;font-size:10px;font-weight:800;color:#c62828;background:rgba(255,255,255,.85);border-radius:5px;padding:0 3px}' +
       '.rpg-bag-stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border,#eee)}' +
-      '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;width:300px;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-panel{position:absolute;z-index:40;right:16px;top:140px;bottom:14px;width:300px;max-height:none;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:1px solid var(--border,#ddd);border-radius:14px;padding:14px;padding-bottom:24px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 var(--font-sans,sans-serif)}' +
       '.rpg-panel.hidden{display:none}' +
       '.rpg-panel h3{margin:0 0 8px;font-size:15px;font-weight:600}' +
       '.rpg-pet{border:1px solid var(--border,#ddd);border-radius:10px;padding:8px;margin-bottom:8px}' +
       '.rpg-pet.active{border-color:#ffb02e;background:rgba(255,176,46,.08)}' +
-      '.rpg-stars{letter-spacing:1px;font-size:12px}' +
+      '.rpg-stars{letter-spacing:0;font-size:12px;white-space:nowrap}' +
+      '.rpg-stars svg{vertical-align:-3px}' +
       '.rpg-skill{display:inline-block;background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;margin:3px 3px 0 0;font-size:11px}' +
       '.rpg-mini{font-size:11px;color:var(--muted-foreground,#888)}' +
       '.rpg-act{background:#4caf50;color:#fff;border:0;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer;margin-top:5px}' +
@@ -677,7 +1060,79 @@
       '.rpg-cap-cell{width:18px;height:8px;border-radius:4px;background:var(--muted,#ddd)}' +
       '.rpg-cap-cell.hit{background:#4caf50}' +
       '.rpg-cap-hit{width:100%;background:#e91e63;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px;cursor:pointer}' +
-      '.rpg-cap-tip{font-size:11px;color:var(--muted-foreground,#888);text-align:center;margin-top:8px}';
+      '.rpg-cap-tip{font-size:11px;color:var(--muted-foreground,#888);text-align:center;margin-top:8px}' +
+      // —— 幻兽：血量 / 上阵下阵 / 独立属性面板 ——
+      '.rpg-act.red{background:#e53935;color:#fff}' +
+      '.rpg-act.detail{background:#2196f3;color:#fff}' +
+      '.rpg-hpbar{height:8px;background:rgba(0,0,0,.13);border-radius:6px;overflow:hidden;margin:4px 0}' +
+      '.rpg-hpbar>i{display:block;height:100%;background:linear-gradient(90deg,#43a047,#8bc34a);transition:width .25s}' +
+      '.rpg-hpbar.low>i{background:linear-gradient(90deg,#e53935,#ff9800)}' +
+      '.rpg-expbar{height:6px;background:rgba(0,0,0,.10);border-radius:6px;overflow:hidden;margin:4px 0}' +
+      '.rpg-expbar>i{display:block;height:100%;background:linear-gradient(90deg,#7e57c2,#ab47bc)}' +
+      '.rpg-sec-title{font-size:11px;font-weight:700;color:var(--muted-foreground,#888);margin:10px 0 2px;border-bottom:1px solid var(--border,#eee)}' +
+      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}' +
+      '.rpg-stat-tag{background:var(--muted,#f0f0f0);border-radius:6px;padding:2px 6px;font-size:11px}' +
+      '.rpg-name{cursor:pointer;border-bottom:1px dashed currentColor}' +
+      // —— 梦幻西游风幻兽面板：暖金/宣纸配色，宽松不拥挤，无滚动条 ——
+      '.rpg-detail-mask{position:absolute;inset:0;z-index:44;background:rgba(0,0,0,.5)}' +
+      '.rpg-detail-mask.hidden{display:none}' +
+      '.rpg-detail{position:absolute;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,430px);max-height:calc(100% - 8px);overflow:hidden;background:linear-gradient(160deg,#fffaf0,#f6ead2);color:#4a3826;border:2px solid #c9a227;border-radius:14px;padding:9px 13px 10px;box-shadow:0 16px 60px rgba(0,0,0,.55),inset 0 0 0 3px rgba(255,255,255,.5);font:12px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-detail.hidden{display:none}' +
+      '.rpg-x{position:absolute;top:9px;right:11px;width:28px;height:28px;line-height:26px;text-align:center;border:0;border-radius:50%;background:#c9a227;color:#fff;font-size:19px;font-weight:700;cursor:pointer;padding:0;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.2)}' +
+      '.rpg-dhead{display:flex;align-items:center;gap:10px;margin:0 30px 4px 0}' +
+      '.rpg-portrait{flex:0 0 44px;width:44px;height:44px;border-radius:10px;border:2px solid #c9a227;background:radial-gradient(circle,#fff8e1,#f0d9a8);display:flex;align-items:center;justify-content:center;font-size:28px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.15)}' +
+      '.rpg-dhead h3{margin:0;font-size:17px;font-weight:800;color:#5a3a00;letter-spacing:.5px}' +
+      '.rpg-detail .rpg-stars{font-size:13px;color:#c8901e;line-height:1.3}' +
+      '.rpg-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;font-size:12px}' +
+      '.rpg-detail-row b{max-width:62%;text-align:right;font-weight:700;color:#5a3a00}' +
+      '.rpg-detail-hp{margin:4px 0;font-size:11px;background:rgba(201,162,39,.10);border-radius:7px;padding:3px 9px;display:flex;justify-content:space-between}' +
+      '.rpg-detail-hp b{color:#5a3a00}' +
+      '.rpg-sec-title{font-size:10px;font-weight:800;color:#8a6d1f;margin:4px 0 2px;border-bottom:1px solid rgba(201,162,39,.45);padding-bottom:1px;letter-spacing:1px}' +
+      '.rpg-qgrid{display:flex;gap:5px;margin:2px 0;flex-wrap:wrap}' +
+      '.rpg-qchip{position:relative;flex:1 1 60px;text-align:center;font-size:10px;line-height:1.5;color:#6b5236;background:rgba(201,162,39,.08);border:1px solid rgba(201,162,39,.3);border-radius:7px;padding:2px 3px 4px;overflow:hidden}' +
+      '.rpg-qchip b{color:#5a3a00;font-weight:800}' +
+      '.rpg-qchip i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px}' +
+      '.rpg-stat-line{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}' +
+      '.rpg-alloc-row{display:flex;align-items:center;gap:4px;font-size:11px;padding:0}' +
+      '.rpg-alloc-row .n{flex:0 0 38px;color:#6b5236}' +
+      '.rpg-alloc-row .v{flex:0 0 22px;text-align:center;font-weight:800;color:#5a3a00}' +
+      '.rpg-alloc-row button{flex:0 0 18px;height:18px;line-height:16px;border:1px solid #c9a227;border-radius:5px;background:#fff8e1;color:#5a3a00;font-size:12px;font-weight:700;cursor:pointer;padding:0}' +
+      '.rpg-alloc-row button:disabled{opacity:.35;cursor:default}' +
+      '.rpg-alloc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}' +
+      // 梦幻式属性区：左加点 / 右面板数值，逐行对应，不再拆成上下两块
+      '.rpg-attr-combo{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:1px;margin:2px 0 3px;border-top:1px dashed rgba(201,162,39,.3);padding-top:2px}' +
+      '.rpg-attr-combo .rpg-detail-row{display:flex;justify-content:space-between;align-items:center;height:18px}' +
+      '.rpg-num{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}' +
+      '.rpg-preview{font-size:10px;color:#c62828;background:rgba(201,162,39,.16);border-radius:4px;padding:0 3px;font-weight:800;line-height:1.3;max-width:none}' +
+      '.rpg-alloc-tip{font-size:10px;color:#a98c46;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-free{color:#c62828;font-weight:800}' +
+      // 加点确认按钮：嵌在属性点标题行右侧，不额外占面板高度
+      '.rpg-confirm{position:absolute;right:0;top:-4px;font-size:10px;font-weight:800;line-height:1.4;padding:2px 9px;border-radius:9px;border:1px solid #c9a227;background:#e9e0cc;color:#8d8065;cursor:default;box-shadow:none}' +
+      '.rpg-confirm.on{background:linear-gradient(180deg,#ffe082,#ffb300);color:#4a2600;cursor:pointer;box-shadow:0 2px 8px rgba(201,162,39,.55)}' +
+      // 技能图标格子（梦幻式）：横排方块图标，点/长按弹悬浮框
+      '.rpg-skill-bar{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}' +
+      '.rpg-skill-ico{position:relative;width:40px;height:40px;border-radius:9px;border:2px solid #c9a227;background:radial-gradient(circle at 50% 35%,#fffdf5,#f3e2bd);display:flex;align-items:center;justify-content:center;font-size:23px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .12s;user-select:none;-webkit-user-select:none;touch-action:manipulation}' +
+      '.rpg-skill-ico:active{transform:scale(.92)}' +
+      '.rpg-skill-ico.magic{border-color:#7e57c2;background:radial-gradient(circle at 50% 35%,#faf5ff,#e8dbf7)}' +
+      '.rpg-skill-ico .si-elem{position:absolute;right:-3px;bottom:-3px;font-size:11px;background:#fff;border:1px solid #c9a227;border-radius:8px;padding:0 3px;line-height:1.3}' +
+      '.rpg-skill-ico.rare{border-color:#e040fb;background:radial-gradient(circle at 50% 35%,#fff,#f3d9ff);box-shadow:0 2px 8px rgba(224,64,251,.4)}' +
+      '.rpg-skill-ico.passive{border-style:dashed;opacity:.92}' +
+      '.rpg-skill-ico .si-badge{position:absolute;left:-3px;bottom:-3px;font-size:9px;background:#5d4037;color:#fff;border-radius:6px;padding:0 3px;line-height:1.3}' +
+      '.rpg-skill-ico .si-badge.cd{background:#1565c0}' +
+      '.rpg-skill-tip{position:absolute;z-index:60;left:50%;top:0;width:min(88%,300px);background:linear-gradient(160deg,#fffdf6,#f5e7c8);border:2px solid #c9a227;border-radius:12px;padding:9px 12px;box-shadow:0 8px 28px rgba(0,0,0,.5);font-size:12px;line-height:1.5;color:#4a3826;pointer-events:none}' +
+      '.rpg-skill-tip.hidden{display:none}' +
+      '.rpg-skill-tip .st-h{display:flex;align-items:center;gap:7px;margin-bottom:4px}' +
+      '.rpg-skill-tip .st-h .st-ic{font-size:24px}' +
+      '.rpg-skill-tip .st-h b{font-size:14px;color:#5a3a00}' +
+      '.rpg-skill-tip .st-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}' +
+      '.rpg-skill-tip .st-tag{font-size:10px;background:#fff;border:1px solid #d9c089;border-radius:5px;padding:1px 5px;color:#6b5236}' +
+      '.rpg-skill-tip .st-desc{font-size:11px;color:#6b5236}' +
+      '.rpg-detail-btns{display:flex;gap:7px;margin-top:5px;flex-wrap:wrap}' +
+      '.rpg-detail-btns button{flex:1;min-width:70px;padding:6px 4px;border:0;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer}' +
+      '.rpg-btn-red{background:#c62828;color:#fff}' +
+      '.rpg-btn-off{background:#c9a227;color:#fff}' +
+      '.rpg-btn-close{background:#8d6e63;color:#fff}' +
+      '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border:1px solid #c9a227;border-radius:7px;background:#fffdf6;color:#4a3826}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -685,7 +1140,8 @@
     var host = $('scene') || document.body;
     // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
     function togglePanel(id, render) {
-      ['rpgPanel', 'rpgShop', 'rpgBag'].forEach(function (x) {
+      closeDetail();
+      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero'].forEach(function (x) {
         if (x !== id && $(x)) $(x).classList.add('hidden');
       });
       var el = $(id), willShow = el.classList.contains('hidden');
@@ -717,8 +1173,22 @@
     var bag = document.createElement('div');
     bag.className = 'rpg-bag hidden'; bag.id = 'rpgBag'; host.appendChild(bag);
 
+    var heroEntry = document.createElement('button');
+    heroEntry.className = 'rpg-btn rpg-hero-entry'; heroEntry.id = 'rpgHeroEntry'; heroEntry.textContent = '🧍 人物';
+    heroEntry.onclick = function () { togglePanel('rpgHero', renderHero); };
+    host.appendChild(heroEntry);
+    var heroPanel = document.createElement('div');
+    heroPanel.className = 'rpg-bag hidden'; heroPanel.id = 'rpgHero'; host.appendChild(heroPanel);
+
+    // 幻兽独立属性面板（遮罩 + 卡片）
+    var mask = document.createElement('div');
+    mask.className = 'rpg-detail-mask hidden'; mask.id = 'rpgDetailMask';
+    mask.onclick = closeDetail; host.appendChild(mask);
+    var detail = document.createElement('div');
+    detail.className = 'rpg-detail hidden'; detail.id = 'rpgDetail'; host.appendChild(detail);
+
     var cap = document.createElement('button');
-    cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉宝宝';
+    cap.className = 'rpg-btn rpg-capture'; cap.id = 'rpgCapture'; cap.textContent = '🕸 捕捉幻兽';
     cap.onclick = doCapture; host.appendChild(cap);
 
     var toastEl = document.createElement('div');
@@ -727,7 +1197,7 @@
     var game = document.createElement('div');
     game.className = 'rpg-capgame hidden'; game.id = 'rpgCapGame';
     game.innerHTML =
-      '<div class="rpg-cap-h"><b id="rpgCapTitle">捕捉宝宝</b><span class="rpg-cap-score" id="rpgCapScore"></span></div>' +
+      '<div class="rpg-cap-h"><b id="rpgCapTitle">捕捉幻兽</b><span class="rpg-cap-score" id="rpgCapScore"></span></div>' +
       '<div style="font-size:11px;color:var(--muted-foreground,#888)">光标进入绿色范围时点击，点早/点晚都算失误</div>' +
       '<div class="rpg-cap-track" id="rpgCapTrack"><div class="rpg-cap-zone" id="rpgCapZone"></div><div class="rpg-cap-cursor" id="rpgCapCursor"></div></div>' +
       '<div class="rpg-cap-cells" id="rpgCapCells"></div>' +
@@ -744,32 +1214,209 @@
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
-    var head = '<h3>🐾 宝宝栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>';
+    settlePendingExp();   // 显示前兜底结算：运行期只要经验溢出就立刻升级，不再只靠启动时那一次
+    var head = '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>';
     var team = teamPets();
-    var list = G.pets.map(function (x) {
+    // 出战的排前面，一眼看清编队；每只幻兽保留自己的独立数据
+    var ordered = G.pets.slice().sort(function (a, b) { return (b.active ? 1 : 0) - (a.active ? 1 : 0); });
+    var list = ordered.map(function (x) {
       var inTeam = team.indexOf(x) >= 0;
       var elem = elemOf((SPECIES.find(function (s) { return s.id === x.sid; }) || {}).shape);
       var st = petStat(x);
+      var hp = petHp(x);
+      var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
+      var isMax = (x.level || 1) >= MAX_LEVEL;
+      var need = expNeed(x.level || 1), cur = x.exp || 0;
+      var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
       var skills = (x.skills || []).map(function (id) {
         var sk = skillById(id);
         return '<span class="rpg-skill">' + sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '') + '</span>';
       }).join('');
       return '<div class="rpg-pet ' + (inTeam ? 'active' : '') + '">' +
-        '<div><b>' + x.name + '</b> <span class="rpg-stars">' + '★'.repeat(x.star) + '☆'.repeat(7 - x.star) + '</span> ' +
+        '<div><b class="rpg-name" data-detail="' + x.uid + '">' + esc(x.name) + '</b> ' +
+        '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + starGlyph(x.star, 16) + '</span> ' +
         '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
+        '<div class="rpg-mini">❤ ' + hp.hp + '/' + hp.max + '　⚔ ' + st.atk + '　🛡 ' + st.def + '</div>' +
+        '<div class="rpg-mini">' + (isMax ? '等级已满 ' + MAX_LEVEL : 'EXP ' + cur + '/' + need) + ' · 成长 ' + st.growth.toFixed(2) + '</div>' +
         '<div>' + skills + '</div>' +
-        '<button class="rpg-act ' + (inTeam ? 'gray' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '出战中' : '上阵') + '</button> ' +
+        '<button class="rpg-act ' + (inTeam ? 'red' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '下阵' : '上阵') + '</button> ' +
+        '<button class="rpg-act detail" data-detail="' + x.uid + '">属性</button> ' +
         '<button class="rpg-act book" data-book="' + x.uid + '">打书 (-1)</button>' +
         '</div>';
     }).join('');
     p.innerHTML = head + list + '<div class="rpg-mini">击败 ' + G.bossKills + ' · 捕获 ' + G.captures + ' · 战败 ' + G.defeats + ' · 出战 ' + team.length + '/' + TEAM_SIZE + '</div>';
     p.querySelectorAll('[data-act]').forEach(function (b) {
-      b.onclick = function () { swapInTeam(+b.getAttribute('data-act')); };
+      b.onclick = function () { toggleTeam(+b.getAttribute('data-act')); };
+    });
+    p.querySelectorAll('[data-detail]').forEach(function (b) {
+      b.onclick = function () { openDetail(+b.getAttribute('data-detail')); };
     });
     p.querySelectorAll('[data-book]').forEach(function (b) {
       b.onclick = function () { doBook(+b.getAttribute('data-book')); };
     });
-    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 宝宝 ' + G.pets.length;
+    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 幻兽 ' + G.pets.length;
+  }
+  /* ---------------- 幻兽独立属性面板 ---------------- */
+  var detailUid = null;
+  function openDetail(uid) {
+    if (!petByUid(uid)) return;
+    detailUid = uid;
+    var mask = $('rpgDetailMask'), box = $('rpgDetail');
+    if (mask) mask.classList.remove('hidden');
+    if (box) { box.classList.remove('hidden'); renderDetail(); }
+  }
+  function closeDetail() {
+    detailUid = null;
+    allocDraft = null;   // 未点「确定加点」的草稿直接丢弃，不写存档
+    var mask = $('rpgDetailMask'), box = $('rpgDetail');
+    if (mask) mask.classList.add('hidden');
+    if (box) box.classList.add('hidden');
+  }
+  function renderDetail() {
+    var box = $('rpgDetail'); if (!box || detailUid == null) return;
+    settlePendingExp();   // 面板打开/刷新时同样兜底结算，杜绝"经验溢出却停在旧等级"
+    var x = petByUid(detailUid); if (!x) { closeDetail(); return; }
+    var sp = SPECIES.find(function (s) { return s.id === x.sid; }) || SPECIES[0];
+    var elem = elemOf(sp.shape);
+    var st = petStat(x);
+    var hp = petHp(x);
+    var pct = Math.max(0, Math.min(100, Math.round(hp.hp / hp.max * 100)));
+    // 技能图标格子（梦幻式）：点击/长按弹出悬浮框看详情
+    var skillList = (x.skills || []).map(function (id, idx) {
+      var sk = skillById(id);
+      var elemMark = sk.elem ? '<span class="si-elem" style="color:' + ELEM_COLOR[sk.elem] + '">' + ELEM_NAME[sk.elem].slice(0, 1) + '</span>' : '';
+      var passive = sk.kind === '被动';
+      var badge = passive ? '<span class="si-badge">被</span>' : (sk.cd ? '<span class="si-badge cd">' + sk.cd + 's</span>' : '');
+      return '<div class="rpg-skill-ico' + (sk.type === '法术' ? ' magic' : '') + (sk.grade === '高级' ? ' rare' : '') + (passive ? ' passive' : '') + '" data-skill="' + idx + '" title="' + esc(sk.name) + '">' +
+        (sk.icon || '✨') + badge + elemMark + '</div>';
+    }).join('') || '<div class="rpg-mini">（暂无技能，打书可获得）</div>';
+    var inTeam = !!x.active;
+    var isMax = (x.level || 1) >= MAX_LEVEL;
+    var need = expNeed(x.level || 1), cur = x.exp || 0;
+    var expPct = isMax ? 100 : Math.max(0, Math.min(100, Math.round(cur / need * 100)));
+    // 梦幻式排布：左列面板属性（含虚拟预览）、右列五维加点，逐行一一对应
+    var pts = draftPoints(x), base = petPoints(x), free = draftFree(x), dirty = draftDirty(x);
+    // 用草稿点数算一遍虚拟属性；与正式值对比，加点时立刻显示「+几→预览值」，点确定后才真正生效
+    var preSt = petStat(Object.assign({}, x, { alloc: pts }));
+    function previewTag(key, live) {
+      var d = preSt[key] - live;
+      return d ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (d > 0 ? '+' : '') + d + '→' + preSt[key] + '</b>' : '';
+    }
+    var hpDelta = preSt.maxHp - st.maxHp;   // 以当前正式上限为基准，避免升级未同步时误显示预览
+    var mpDelta = preSt.mp - st.mp;
+    var mpNow = Math.max(0, Math.min(x.mp == null ? st.mp : x.mp, st.mp));
+    var statRows = [
+      { name: '伤害', ico: '⚔', key: 'atk', val: st.atk },
+      { name: '防御', ico: '🛡', key: 'def', val: st.def },
+      { name: '灵力', ico: '💫', key: 'spi', val: st.spi },
+      { name: '速度', ico: '💨', key: 'spd', val: st.spd },
+      { name: '魔法', ico: '🔮', key: 'mp', val: st.mp }
+    ];
+    var comboRows = POINT_KEYS.map(function (k, i) {
+      var v = pts[k] || 0, locked = v <= (base[k] || 0), s = statRows[i];
+      var left = '<span class="rpg-detail-row"><span>' + s.ico + s.name + '</span><span class="rpg-num"><b>' + s.val + '</b>' + previewTag(s.key, s.val) + '</span></span>';
+      var right = '<div class="rpg-alloc-row"><span class="n">' + POINT_NAME[k] + '</span>' +
+        '<button data-alloc="' + k + '" data-d="-1"' + (locked ? ' disabled' : '') + ' title="' + (locked ? '已生效的点不能退' : '撤回本次加点') + '">−</button>' +
+        '<span class="v">' + v + '</span>' +
+        '<button data-alloc="' + k + '" data-d="1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
+      return left + right;
+    }).join('');
+    comboRows +=
+      '<span class="rpg-detail-row"><span>🎯技能</span><b>' + (x.skills || []).length + '/' + st.slot + '</b></span>' +
+      '<div class="rpg-alloc-tip">' + (dirty ? '待确认 · 点「确定加点」生效' : '＋/− 调整后点「确定加点」生效') + '</div>';
+    // 五项资质：紧凑横排标签（数值/满值），省空间；悬浮不变，整体一屏放下
+    function qColor(p) { return p >= 99 ? '#c9a227' : p >= 80 ? '#43a047' : p >= 60 ? '#8bc34a' : p >= 40 ? '#d4a017' : '#ef5350'; }
+    var qLine = Object.keys(QUALITY_NAME).map(function (k) {
+      var val = st.quality[k], cap = qualityCap(k);
+      var p = Math.max(2, Math.min(100, Math.round(val / cap * 100)));
+      return '<div class="rpg-qchip" title="' + QUALITY_NAME[k] + ' ' + val + '/' + cap + '">' +
+        QUALITY_NAME[k].replace('资质', '') + ' <b style="color:' + qColor(p) + '">' + val + '</b>' +
+        '<i style="width:' + p + '%;background:' + qColor(p) + '"></i></div>';
+    }).join('');
+    box.innerHTML =
+      '<button class="rpg-x" id="rpgDetailX" title="关闭">×</button>' +
+      '<div class="rpg-dhead">' +
+        '<div class="rpg-portrait">' + (sp.emoji || '🦋') + '</div>' +
+        '<div><h3>' + esc(x.name) + ' <span style="font-size:11px;color:#8a6d1f">Lv.' + (x.level || 1) + '/' + MAX_LEVEL + '</span></h3>' +
+        '<div class="rpg-stars">' + starGlyph(x.star, 14) + ' <span style="font-size:11px">' + (STAR_NAMES[x.star - 1] || '') + ' · 成长 ' + st.growth.toFixed(2) + ' · <b style="color:' + ELEM_COLOR[elem] + '">' + ELEM_NAME[elem] + '</b> · ' + (inTeam ? '出战' : '待命') + '</span></div></div>' +
+      '</div>' +
+      '<div class="rpg-detail-hp"><span>❤️ 血量 <b>' + Math.min(hp.hp, st.maxHp) + '/' + st.maxHp + '</b>' + (hpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (hpDelta > 0 ? '+' : '') + hpDelta + '→' + preSt.maxHp + '</b>' : '') + '</span>' +
+        '<span>💧 魔法 <b>' + mpNow + '/' + st.mp + '</b>' + (mpDelta ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (mpDelta > 0 ? '+' : '') + mpDelta + '→' + preSt.mp + '</b>' : '') + '</span>' +
+        '<span>✨ 经验 <b>' + (isMax ? '已满级' : cur + '/' + need) + '</b></span></div>' +
+      '<div class="rpg-sec-title">资质</div><div class="rpg-qgrid">' + qLine + '</div>' +
+      '<div class="rpg-sec-title" style="position:relative;padding-right:78px">属性 · 剩余 <span class="rpg-free">' + free + '</span> 点 <span class="rpg-mini">（每升1级5点）</span>' +
+        '<button id="rpgAllocConfirm" class="rpg-confirm' + (dirty ? ' on' : '') + '"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button></div>' +
+      '<div class="rpg-attr-combo">' + comboRows + '</div>' +
+      '<div class="rpg-sec-title">🎯 技能 <span class="rpg-mini" style="font-weight:400">（点图标看详情）</span></div>' +
+      '<div class="rpg-skill-bar">' + skillList + '</div>' +
+      '<div id="rpgSkillTip" class="rpg-skill-tip hidden"></div>' +
+      '<div class="rpg-detail-btns">' +
+        '<button id="rpgDetailTeam" class="' + (inTeam ? 'rpg-btn-red' : 'rpg-btn-off') + '">' + (inTeam ? '下阵' : '上阵') + '</button>' +
+        '<button id="rpgDetailBook" class="rpg-btn-close">打书 (-1)</button>' +
+        '<button id="rpgNameBtn" class="rpg-btn-close">改名</button>' +
+        '<button id="rpgDetailMode" class="rpg-btn-close">' + (x.mode === 'normal' ? '普攻模式' : '技能模式') + '</button>' +
+      '</div>' +
+      '<div id="rpgNameRow" class="rpg-stat-line hidden"><input id="rpgNameInput" class="rpg-name-input" maxlength="12" value="' + esc(x.name) + '"><button id="rpgNameSave" class="rpg-act">保存</button></div>';
+    // 技能图标：点击 / 长按 → 悬浮框显示属性与说明；再次点击或点别处关闭
+    (function () {
+      var tip = $('rpgSkillTip');
+      if (!tip) return;
+      var holdTimer = null;
+      function showTip(idx, ico) {
+        var sk = skillById((x.skills || [])[idx]); if (!sk) return;
+        var typeColor = sk.type === '法术' ? '#7e57c2' : '#c62828';
+        var elemTag = sk.elem ? ELEM_NAME[sk.elem] + '系' : '无属性';
+        tip.innerHTML =
+          '<div class="st-h"><span class="st-ic">' + (sk.icon || '✨') + '</span><b>' + esc(sk.name) +
+            (sk.grade === '高级' ? ' <span style="font-size:10px;color:#e040fb">高级</span>' : '') + '</b></div>' +
+          '<div class="st-tags"><span class="st-tag" style="color:' + typeColor + '">' + (sk.kind === '被动' ? '被动' : (sk.type || (sk.elem ? '法术' : '物理'))) + '</span>' +
+          '<span class="st-tag">' + (sk.grade || '普通') + '</span>' +
+          '<span class="st-tag">' + elemTag + '</span><span class="st-tag">威力 ' + sk.power + '</span>' +
+          (sk.kind === '被动' ? '' : '<span class="st-tag">CD ' + (sk.cd || 0) + '秒 · 耗魔 ' + (sk.cost || 0) + '</span>') + '</div>' +
+          '<div class="st-desc">' + esc(sk.desc || '') + '</div>';
+        tip.classList.remove('hidden');
+        // 定位到图标正上方（相对面板），左右夹在面板内
+        if (ico) {
+          var br = box.getBoundingClientRect(), ir = ico.getBoundingClientRect();
+          var tw = tip.offsetWidth, th = tip.offsetHeight;
+          var left = Math.max(6, Math.min(br.width - tw - 6, ir.left - br.left + ir.width / 2 - tw / 2));
+          var top = ir.top - br.top - th - 8;
+          if (top < 6) top = ir.bottom - br.top + 8;  // 上方放不下就放下方
+          tip.style.left = left + 'px';
+          tip.style.top = Math.max(6, Math.min(br.height - th - 6, top)) + 'px';
+        }
+      }
+      function hideTip() { tip.classList.add('hidden'); }
+      box.querySelectorAll('[data-skill]').forEach(function (ico) {
+        var idx = parseInt(ico.getAttribute('data-skill'), 10);
+        ico.onclick = function (e) { e.stopPropagation(); tip.classList.contains('hidden') ? showTip(idx, ico) : hideTip(); };
+        ico.onpointerdown = ico.ontouchstart = function () { holdTimer = setTimeout(function () { showTip(idx, ico); }, 380); };
+        ico.onpointerup = ico.ontouchend = ico.onpointerleave = function () { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+      });
+      box.onclick = function (e) { if (!e.target.closest('.rpg-skill-ico') && !e.target.closest('.rpg-skill-tip')) hideTip(); };
+    })();
+    $('rpgDetailX').onclick = closeDetail;
+    $('rpgDetailTeam').onclick = function () { toggleTeam(x.uid); renderDetail(); };
+    $('rpgDetailBook').onclick = function () { doBook(x.uid); renderDetail(); };
+    $('rpgNameBtn').onclick = function () { $('rpgNameRow').classList.remove('hidden'); };
+    $('rpgDetailMode').onclick = function () {
+      x.mode = x.mode === 'normal' ? 'skill' : 'normal'; persist(); renderDetail();
+      toast(x.mode === 'normal' ? '已切换：只用普攻，不消耗魔法' : '已切换：自动释放技能（消耗魔法+CD）');
+    };
+    var confirmBtn = $('rpgAllocConfirm');
+    if (confirmBtn) confirmBtn.onclick = function () {
+      if (commitDraft(x.uid)) renderDetail();
+    };
+    box.querySelectorAll('[data-alloc]').forEach(function (b) {
+      b.onclick = function () {
+        if (changeDraft(x.uid, b.getAttribute('data-alloc'), parseInt(b.getAttribute('data-d'), 10))) renderDetail();
+      };
+    });
+    $('rpgNameSave').onclick = function () {
+      var v = ($('rpgNameInput').value || '').trim();
+      if (!v) { toast('名字不能为空'); return; }
+      x.name = v; persist(); renderPanel(); renderDetail(); toast('已改名为 ' + v);
+    };
   }
   function getCoin() {
     var w = window.__wallet;
@@ -808,31 +1455,83 @@
   }
   function renderBag() {
     var s = $('rpgBag'); if (!s) return;
-    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>';
-    var items = SHOP.map(function (it) {
+    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span></h3>' +
+      '<div class="rpg-mini" style="margin-bottom:4px">一格一物 · 点道具看详情或使用</div>';
+    var cells = BAG_ITEMS.map(function (it) {
       var own = G.items[it.id] || 0;
-      return '<div class="rpg-bag-item">' +
-        '<span class="rpg-goods-ic">' + it.icon + '</span>' +
-        '<div class="rpg-goods-info"><b>' + it.name + '</b>' +
-        '<span class="rpg-mini">' + it.desc + '</span></div>' +
-        '<span class="rpg-bag-qty">×' + own + '</span></div>';
-    }).join('');
-    var stats =
-      '<div style="margin-top:12px;font-size:12px">' +
-      '<div class="rpg-bag-stat"><span>宝宝数量</span><b>' + G.pets.length + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>出战编队</span><b>' + teamPets().length + '/' + TEAM_SIZE + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>击败 BOSS</span><b>' + G.bossKills + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>成功捕获</span><b>' + G.captures + '</b></div>' +
-      '<div class="rpg-bag-stat"><span>战败回城</span><b>' + G.defeats + '</b></div>' +
-      '</div>';
-    s.innerHTML = head + items + stats;
+      return '<div class="rpg-cell' + (own ? ' has' : '') + '" data-item="' + it.id + '" title="' + it.name + '：' + it.desc + '（持有 ' + own + '）">' +
+        (own ? '<span class="rpg-cell-ic">' + it.icon + '</span><span class="rpg-cell-n">' + own + '</span>' : '') + '</div>';
+    });
+    while (cells.length < 15) cells.push('<div class="rpg-cell empty"></div>');
+    // 统计信息已挪到「人物」面板，背包保持纯方格，一屏放下不出滚动条
+    s.innerHTML = head + '<div class="rpg-bag-grid">' + cells.join('') + '</div>';
+    s.querySelectorAll('[data-item]').forEach(function (c) {
+      c.onclick = function () {
+        var id = c.getAttribute('data-item');
+        var it = BAG_ITEMS.find(function (x) { return x.id === id; });
+        var own = G.items[id] || 0;
+        if (!it || own <= 0) { toast('没有' + (it ? it.name : '这个道具')); return; }
+        if (id === 'herb') {
+          var pet = teamPets()[0];
+          var p3 = pet && pets3d.find(function (q) { return q.uid === pet.uid; });
+          if (!p3) { toast('没有出战幻兽可以治疗'); return; }
+          var heal = Math.max(1, Math.round(p3.maxHp * 0.4));
+          p3.hp = Math.min(p3.maxHp, p3.hp + heal);
+          if (pet) pet.hp = Math.round(p3.hp);
+          G.items.herb--; persist(); renderBag();
+          toast('🌿 ' + pet.name + ' 恢复 ' + heal + ' 点气血');
+          return;
+        }
+        if (id === 'dew') {
+          var mpPet = teamPets()[0];
+          if (!mpPet) { toast('没有出战幻兽'); return; }
+          var maxMp = petStat(mpPet).mp, gain = Math.max(1, Math.round(maxMp * 0.5));
+          mpPet.mp = Math.min(maxMp, (mpPet.mp || 0) + gain);
+          G.items.dew--; persist(); renderBag();
+          toast('💧 ' + mpPet.name + ' 恢复 ' + gain + ' 点魔法');
+          return;
+        }
+        toast(it.name + '：' + it.desc + '（持有 ×' + own + '）');
+      };
+    });
   }
-  function swapInTeam(uid) {
-    var i = G.pets.findIndex(function (x) { return x.uid === uid; });
-    if (i < 0 || i < TEAM_SIZE) return;   // 已在出战队
-    var t = G.pets.splice(i, 1)[0];
-    G.pets.splice(TEAM_SIZE - 1, 0, t);   // 换掉出战队最后一只的位置
-    persist(); syncTeamMeshes(); renderPanel(); toast(t.name + ' 已上阵');
+  function renderHero() {
+    var h = $('rpgHero'); if (!h) return;
+    var main = window.S || {};
+    var regions = (window.CONFIG && window.CONFIG.regions) || [];
+    var reg = regions.find(function (r) { return r.id === main.region; });
+    var team = teamPets();
+    var avgLv = team.length ? Math.round(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 0;
+    var itemCount = BAG_ITEMS.reduce(function (a, it) { return a + (G.items[it.id] || 0); }, 0);
+    h.innerHTML =
+      '<h3>🧍 人物 <span class="rpg-mini">乡下养虫少年</span></h3>' +
+      '<div style="text-align:center;font-size:44px;line-height:1.2;margin:4px 0 8px">🧑‍🌾</div>' +
+      '<div class="rpg-bag-stat"><span>所在地方</span><b>' + (reg ? reg.name : (main.region || '家乡')) + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>金币</span><b>🪙 ' + getCoin() + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>幻兽 / 出战</span><b>' + G.pets.length + ' / ' + team.length + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>出战平均等级</span><b>Lv.' + avgLv + '</b></div>' +
+      '<div class="rpg-bag-stat"><span>背包道具</span><b>' + itemCount + ' 件</b></div>' +
+      '<div class="rpg-bag-stat"><span>击败 / 捕获</span><b>' + G.bossKills + ' / ' + G.captures + '</b></div>' +
+      '<div class="rpg-mini" style="margin-top:8px">人物成长后续开放：人物等级、装备、五行相克</div>';
+  }
+  // 上阵 / 下阵：每只幻兽按自己的 active 标记独立控制，不再靠数组位置顶替
+  function toggleTeam(uid) {
+    var pet = G.pets.find(function (x) { return x.uid === uid; });
+    if (!pet) return;
+    if (pet.active) {
+      var p3 = pets3d.find(function (p) { return p.uid === uid; });
+      if (p3) pet.hp = Math.max(0, Math.round(p3.hp));  // 记住下阵时的血量，待命时显示
+      pet.active = false;
+      toast(pet.name + ' 已下阵');
+    } else {
+      if (teamPets().length >= TEAM_SIZE) {
+        toast('出战已满 ' + TEAM_SIZE + ' 只，请先下阵一只');
+        return;
+      }
+      pet.active = true;
+      toast(pet.name + ' 已上阵');
+    }
+    persist(); syncTeamMeshes(); renderPanel(); renderBag();
   }
   function doBook(uid) {
     if (G.items.book <= 0) { toast('技能书用完了'); return; }
@@ -858,6 +1557,7 @@
     api = window.__scene3d;
     if (!api) { setTimeout(start, 120); return; }
     scene = api.scene; camera = api.camera;
+    settlePendingExp();   // 补结算历史存档堆积的经验，修复"经验满不升级"
     buildUI();
     syncTeamMeshes();
     SUPPLIES.forEach(function (s) { supplyMeshes.push(makeSupplyMesh(s)); });
@@ -875,8 +1575,10 @@
     setInterval(function () {
       var main = $('mainScreen');
       var vis = main && !main.classList.contains('hidden');
-      var e = $('rpgEntry'); if (e) e.style.display = vis ? 'block' : 'none';
-      if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); }
+      ['rpgEntry', 'rpgShopEntry', 'rpgBagEntry', 'rpgHeroEntry'].forEach(function (id) {
+        var el = $(id); if (el) el.style.display = vis ? 'block' : 'none';
+      });
+      if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail(); }
     }, 500);
     requestAnimationFrame(loop);
   }
@@ -898,10 +1600,108 @@
     debugPets: function () {
       return pets3d.map(function (p) {
         return { uid: p.uid, hp: Math.round(p.hp), maxHp: p.maxHp, down: p.down, state: p.state,
-                 x: Math.round(p.vis.group.position.x), z: Math.round(p.vis.group.position.z) };
+                 size: p.vis.size, x: Math.round(p.vis.group.position.x), z: Math.round(p.vis.group.position.z) };
       });
     },
     debugCity: function (x, z) { return { inCity: inCity(x, z), name: cityName(x, z) }; },
+    // 测试钩子：查看环绕队形在任意时刻的位置，以及任意星级的五角星 SVG
+    debugOrbit: function (t) {
+      var pp = api.getPlayer(), out = [];
+      for (var i = 0; i < TEAM_SIZE; i++) out.push(orbitPos(i, TEAM_SIZE, t || 0, pp.x, pp.z));
+      return out;
+    },
+    debugStar: function (n) { return starGlyph(n, 20); },
+    // 测试钩子：查看任意等级/星级的幻兽面板（不改存档）
+    debugStat: function (lv, star, sid) {
+      var p = { sid: sid || SPECIES[0].id, star: star || 3, level: lv || 1, qualitySeed: 0.5 };
+      var st = petStat(p);
+      return { level: st.level, growth: st.growth, maxHp: st.maxHp, mp: st.mp, atk: st.atk,
+               def: st.def, spi: st.spi, spd: st.spd, quality: st.quality, points: st.points,
+               expNeed: expNeed(st.level) };
+    },
+    debugGrantExp: function (uid, n) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
+      if (detailUid != null) renderDetail();
+      return { before: before, after: pet.level, ups: ups, exp: pet.exp, free: freePoints(pet) };
+    },
+    debugExp: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      return { level: pet.level, exp: pet.exp, need: expNeed(pet.level),
+               overflow: (pet.exp || 0) >= expNeed(pet.level), free: freePoints(pet) };
+    },
+    // 模拟异常存档：直接把经验写成溢出（不走 addExp），用来验证渲染前兜底结算
+    debugForceOverflow: function (uid, amount) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      pet.exp = expNeed(pet.level) + (amount || 10);
+      return { level: pet.level, exp: pet.exp, need: expNeed(pet.level) };
+    },
+    debugSkill: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      var p3 = pets3d.find(function (q) { return q.uid === uid; });
+      var st = petStat(pet);
+      return { mp: pet.mp, maxMp: st.mp, mode: pet.mode || 'skill',
+               skills: (pet.skills || []).map(function (id) {
+                 var s = skillById(id);
+                 return { id: s.id, grade: s.grade, kind: s.kind, cd: s.cd, cost: s.cost, power: s.power };
+               }),
+               cdMap: p3 ? JSON.parse(JSON.stringify(p3.cdMap || {})) : null,
+               atk: st.atk, def: st.def, spd: st.spd };
+    },
+    debugGrantSkill: function (uid, id) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      pet.skills = pet.skills || [];
+      if (pet.skills.indexOf(id) < 0) pet.skills.push(id);
+      persist(); renderPanel(); if (detailUid != null) renderDetail();
+      return pet.skills.slice();
+    },
+    debugKillFirst: function () {
+      var b = bosses.find(function (x) { return !x.dead; }); if (!b) return null;
+      var coinBefore = getCoin(), itemBefore = JSON.parse(JSON.stringify(G.items));
+      killBoss(b);
+      return { coinBefore: coinBefore, coinAfter: getCoin(),
+               itemBefore: itemBefore, itemAfter: JSON.parse(JSON.stringify(G.items)), bossKills: G.bossKills };
+    },
+    // 测试：注入“经验溢出但未升级”的旧档状态，再跑结算，验证修复
+    debugSettle: function () {
+      if (!G.pets.length) return null;
+      var p = G.pets[0];
+      p.level = 1; p.exp = 1000;
+      var before = { level: p.level, exp: p.exp };
+      settlePendingExp();
+      return { before: before, after: { level: p.level, exp: p.exp } };
+    },
+    debugPoints: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      var st = petStat(pet);
+      return { level: pet.level, alloc: JSON.parse(JSON.stringify(st.points)), free: freePoints(pet),
+               maxHp: st.maxHp, atk: st.atk, def: st.def, spd: st.spd };
+    },
+    debugAllocate: function (uid, key, delta) {
+      var ok = allocatePoint(uid, key, delta);
+      var pet = G.pets.find(function (x) { return x.uid === uid; });
+      return { ok: ok, alloc: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
+               free: pet ? freePoints(pet) : null };
+    },
+    // 加点草稿探针：验证「+/- 不改正式属性，点确定才生效」
+    debugDraft: function (uid) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      return { draft: JSON.parse(JSON.stringify(draftPoints(pet))), live: JSON.parse(JSON.stringify(petPoints(pet))),
+               dirty: draftDirty(pet), free: draftFree(pet), atk: petStat(pet).atk };
+    },
+    debugDraftChange: function (uid, key, delta) {
+      var ok = changeDraft(uid, key, delta);
+      var pet = G.pets.find(function (x) { return x.uid === uid; });
+      return { ok: ok, draft: pet ? JSON.parse(JSON.stringify(draftPoints(pet))) : null,
+               live: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
+               dirty: pet ? draftDirty(pet) : null, atk: pet ? petStat(pet).atk : null };
+    },
+    debugDraftCommit: function (uid) {
+      var ok = commitDraft(uid);
+      var pet = G.pets.find(function (x) { return x.uid === uid; });
+      return { ok: ok, live: pet ? JSON.parse(JSON.stringify(petPoints(pet))) : null,
+               free: pet ? freePoints(pet) : null, atk: pet ? petStat(pet).atk : null };
+    },
     // 测试钩子：让前 n 只宠倒下（n>=5 触发全灭回城）；-1 表示全部打残但留一口气
     debugDown: function (n) {
       if (n === -1) { pets3d.forEach(function (p) { p.hp = 1; }); return; }
