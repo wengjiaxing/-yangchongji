@@ -5266,7 +5266,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-petlist .pl-item:hover{background:rgba(255,255,255,.35)}' +
       '.rpg-petlist .pl-item.on{background:#ffe9a8;color:#5a3a00;box-shadow:inset 0 0 0 1px #7a6a3a}' +
       '.rpg-petview{flex:1;min-width:0;position:relative;border:2px solid #7a6a3a;border-radius:4px;background:radial-gradient(circle at 50% 35%,#8f86c8,#4a5a82);display:flex;align-items:center;justify-content:center;overflow:hidden}' +
-      '.rpg-petview .pv-portrait{font-size:50px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}' +
+      '.rpg-petview .pv-portrait{font-size:50px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));margin-top:8px}' +
+      '.rpg-petview .pv-name{position:absolute;left:0;right:0;top:2px;text-align:center;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;letter-spacing:1px}' +
       '.rpg-petview .pv-dots{position:absolute;left:3px;top:3px;display:flex;gap:2px}' +
       '.rpg-petview .pv-dots i{width:7px;height:7px;border-radius:50%;border:1px solid #fff;background:#e53935}' +
       '.rpg-petview .pv-dots i:nth-child(2){background:#42a5f5}' +
@@ -5576,6 +5577,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
               '<div class="rpg-petlist">' + petItems + '</div>' +
               '<div class="rpg-petview">' +
                 '<span class="pv-dots"><i></i><i></i><i></i></span>' +
+                '<div class="pv-name">' + esc(x.name) + ' Lv.' + lv + '</div>' +
                 '<span class="pv-portrait">' + (sp.emoji || '🦋') + '</span>' +
                 '<div class="pv-foot"><span>参战等级: ' + lv + '</span>' +
                   '<button id="rpgDetailTeam" class="' + (inTeam ? 'red' : '') + '">' + (inTeam ? '下阵' : '参战') + '</button>' +
@@ -5677,6 +5679,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         var uid = parseInt(el.getAttribute('data-pet'), 10);
         if (uid === detailUid) return;
         allocDraft = null; detailUid = uid; renderDetail();
+        toast('已切换幻兽：' + (petByUid(uid) || {}).name);
       };
     });
     $('rpgSideSkill').onclick = function () { toast('点击金色技能格查看技能详情'); };
