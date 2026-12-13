@@ -760,6 +760,7 @@
           b.hitCd = 1.5;
           var dmg = Math.round(b.atk * (0.8 + Math.random() * 0.4));
           nearPet.pet.hp -= dmg;
+          nearPet.pet.labelUntil = Date.now() + LABEL_SHOW_MS;   // 受击时头顶标签亮起
           var pg = nearPet.pet.vis.group.position;
           popFloater(pg.x, pg.z, '-' + dmg, '#e53935');
           if (nearPet.pet.hp <= 0) {
@@ -805,6 +806,8 @@
 
   /* ---------------- 血条 + 飘字 ---------------- */
   var fxLayer = null;
+  var LABEL_SHOW_MS = 5000;          // 登录/受击后标签亮起的时长
+  var labelGlobalUntil = 0;          // 全局显示截止（进入游戏时亮 5 秒）
   function ensureBar(ent) {
     if (ent.bar || !fxLayer) return;
     var el = document.createElement('div');
@@ -839,8 +842,12 @@
       if (!ent.bar) return;
       var v = new THREE.Vector3(wx, height, wz).project(camera);
       var isPet = ent.__barKind === 'pet';
-      // 每只幻兽标签全部显示（重叠没关系）；BOSS 仅在超出远裁剪时隐藏
-      if (!isPet && v.z > 1) { ent.bar.el.style.display = 'none'; return; }
+      var now = Date.now();
+      // 幻兽标签：默认隐藏，登录/受击后亮 LABEL_SHOW_MS；BOSS 常显但超出远裁剪隐藏
+      if (isPet) {
+        var until = Math.max(labelGlobalUntil, ent.labelUntil || 0);
+        if (now > until) { ent.bar.el.style.display = 'none'; return; }
+      } else if (v.z > 1) { ent.bar.el.style.display = 'none'; return; }
       var el = ent.bar.el;
       el.style.display = 'block';
       ent.bar.fill.style.width = Math.max(0, Math.round(hp / maxHp * 100)) + '%';
@@ -1152,7 +1159,15 @@
       '.rpg-name-input{flex:1;min-width:0;font:inherit;font-size:11px;padding:4px 6px;border:1px solid #d4af37;border-radius:3px;background:#1a3030;color:#ffe9a8}' +
       '.rpg-name-row{display:flex;gap:4px;margin-top:3px}' +
       '.rpg-name-row button{padding:3px 8px;font-size:10px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
-      '.rpg-win.flash{box-shadow:0 0 0 2px #ffd54f,0 0 18px #ffd54f}';
+      '.rpg-win.flash{box-shadow:0 0 0 2px #ffd54f,0 0 18px #ffd54f}' +
+      // 场景功能菜单：把散落按钮收进一个可展开分组，保持画面干净
+      '.rpg-funcbtn{position:absolute;right:14px;top:96px;z-index:31;width:42px;height:42px;line-height:40px;text-align:center;border-radius:50%;background:rgba(60,120,80,.92);color:#fff;font-size:20px;font-weight:900;border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer}' +
+      '.rpg-funcmenu{position:absolute;right:14px;top:146px;z-index:32;width:168px;max-height:calc(100% - 160px);overflow-y:auto;background:rgba(255,255,255,.97);border-radius:14px;padding:8px;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:6px}' +
+      '.rpg-funcmenu.hidden{display:none}' +
+      '.rpg-fcgroup{display:flex;flex-direction:column;gap:4px}' +
+      '.rpg-fctitle{font-size:9px;font-weight:800;color:#8a9a7a;padding:0 2px 1px}' +
+      '.rpg-fcrow{display:flex;flex-wrap:wrap;gap:4px}' +
+      '.rpg-funcmenu .rpg-btn,.rpg-funcmenu .areaChip,.rpg-funcmenu button{position:static!important;right:auto!important;left:auto!important;top:auto!important;bottom:auto!important;flex:1 1 auto;min-width:54px;margin:0!important;padding:6px 4px!important;font:700 11px/1.2 var(--font-sans,sans-serif)!important;border-radius:8px!important;box-shadow:none!important;white-space:nowrap;text-align:center}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -1236,6 +1251,36 @@
     fxLayer = document.createElement('div');
     fxLayer.style.cssText = 'position:absolute;inset:0;z-index:34;pointer-events:none';
     host.appendChild(fxLayer);
+    integrateButtons();
+  }
+  // 把散落在场景上的功能按钮收进一个可展开菜单（按功能分组），摇杆/捕捉按钮留在场景
+  function integrateButtons() {
+    var host = $('scene'); if (!host) return;
+    var btn = document.createElement('button');
+    btn.className = 'rpg-funcbtn'; btn.id = 'rpgFuncBtn'; btn.textContent = '⚙️';
+    btn.title = '功能菜单'; host.appendChild(btn);
+    var menu = document.createElement('div');
+    menu.className = 'rpg-funcmenu hidden'; menu.id = 'rpgFuncMenu';
+    menu.innerHTML =
+      '<div class="rpg-fcgroup"><div class="rpg-fctitle">角色</div><div class="rpg-fcrow" id="fcRole"></div></div>' +
+      '<div class="rpg-fcgroup"><div class="rpg-fctitle">物品</div><div class="rpg-fcrow" id="fcItem"></div></div>' +
+      '<div class="rpg-fcgroup"><div class="rpg-fctitle">地点</div><div class="rpg-fcrow" id="fcArea"></div></div>' +
+      '<div class="rpg-fcgroup"><div class="rpg-fctitle">视图</div><div class="rpg-fcrow" id="fcView"></div></div>';
+    host.appendChild(menu);
+    function move(id, group) { var el = $(id); if (el) $(group).appendChild(el); }
+    move('rpgHeroEntry', 'fcRole'); move('rpgEntry', 'fcRole');
+    move('rpgBagEntry', 'fcItem'); move('rpgShopEntry', 'fcItem');
+    move('zoomIn', 'fcView'); move('zoomOut', 'fcView'); move('changeWeather', 'fcView');
+    host.querySelectorAll('.areaNav .areaChip').forEach(function (el) { $('fcArea').appendChild(el); });
+    var an = host.querySelector('.areaNav'); if (an) an.style.display = 'none';
+    var zb = host.querySelector('.zoomBox'); if (zb) zb.style.display = 'none';
+    btn.onclick = function (e) { e.stopPropagation(); menu.classList.toggle('hidden'); };
+    menu.onclick = function (e) { e.stopPropagation(); };
+    setTimeout(function () {
+      document.addEventListener('pointerdown', function (e) {
+        if (!menu.classList.contains('hidden') && e.target !== btn && !menu.contains(e.target)) menu.classList.add('hidden');
+      });
+    }, 0);
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
@@ -1660,6 +1705,7 @@
     if (!api) { setTimeout(start, 120); return; }
     scene = api.scene; camera = api.camera;
     settlePendingExp();   // 补结算历史存档堆积的经验，修复"经验满不升级"
+    labelGlobalUntil = Date.now() + LABEL_SHOW_MS;   // 登录/刷新后头顶标签亮 5 秒
     buildUI();
     syncTeamMeshes();
     SUPPLIES.forEach(function (s) { supplyMeshes.push(makeSupplyMesh(s)); });
@@ -1680,7 +1726,11 @@
       ['rpgEntry', 'rpgShopEntry', 'rpgBagEntry', 'rpgHeroEntry'].forEach(function (id) {
         var el = $(id); if (el) el.style.display = vis ? 'block' : 'none';
       });
-      if (!vis) { var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail(); }
+      var fb = $('rpgFuncBtn'); if (fb) fb.style.display = vis ? 'block' : 'none';
+      if (!vis) {
+        var fm = $('rpgFuncMenu'); if (fm) fm.classList.add('hidden');
+        var p = $('rpgPanel'); if (p) p.classList.add('hidden'); closeDetail();
+      }
     }, 500);
     requestAnimationFrame(loop);
   }
@@ -1726,6 +1776,18 @@
       var before = pet.level, ups = addExp(pet, n || 0); persist(); renderPanel();
       if (detailUid != null) renderDetail();
       return { before: before, after: pet.level, ups: ups, exp: pet.exp, free: freePoints(pet) };
+    },
+    debugLabels: function () {
+      updateBars(performance.now());   // 强制刷新一帧，绕过无头浏览器 rAF 限制
+      var shown = 0, total = 0;
+      document.querySelectorAll('.rpg-bar').forEach(function (b) { total++; if (b.style.display !== 'none') shown++; });
+      return { shown: shown, total: total, globalUntil: labelGlobalUntil, now: Date.now() };
+    },
+    debugHideLabels: function () { labelGlobalUntil = 0; },
+    debugHitLabel: function (uid) {
+      var p3 = pets3d.find(function (q) { return q.uid === uid; });
+      if (p3) p3.labelUntil = Date.now() + LABEL_SHOW_MS;
+      return !!p3;
     },
     debugExp: function (uid) {
       var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;

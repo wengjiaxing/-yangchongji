@@ -183,17 +183,17 @@
   .scene.isNight .lampHalo{opacity:1}
 
   /* ---------- 时间进度条 ---------- */
-  .timeline{background:#fff;border-radius:14px;padding:8px 12px 6px;box-shadow:var(--shadow);margin-bottom:0;flex:0 0 auto}
-  .tl-head{display:flex;align-items:center;font-size:11px;font-weight:800;margin-bottom:5px}
+  .timeline{background:#fff;border-radius:10px;padding:4px 10px 3px;box-shadow:var(--shadow);margin-bottom:0;flex:0 0 auto}
+  .tl-head{display:flex;align-items:center;font-size:10px;font-weight:800;margin-bottom:1px}
   .tl-head .spacer{flex:1}
   .tl-head .t{color:var(--sub);font-weight:700}
-  .tl-track{position:relative;height:32px;margin:0 6px}
-  .tl-rail{position:absolute;top:21px;left:0;right:0;height:5px;background:linear-gradient(90deg,#2a3358,#e0a060 25%,#ffe08a 50%,#e0a060 75%,#2a3358);border-radius:5px}
-  .tl-nodes{position:absolute;top:19px;left:0;right:0;height:9px}
-  .tl-nodes i{position:absolute;width:2px;height:9px;background:rgba(255,255,255,.85);border-radius:2px;top:0}
-  .tl-sun{position:absolute;font-size:20px;transform:translate(-50%,-50%);transition:left .8s linear,top .8s linear;z-index:3;
+  .tl-track{position:relative;height:18px;margin:0 6px}
+  .tl-rail{position:absolute;top:12px;left:0;right:0;height:4px;background:linear-gradient(90deg,#2a3358,#e0a060 25%,#ffe08a 50%,#e0a060 75%,#2a3358);border-radius:4px}
+  .tl-nodes{position:absolute;top:11px;left:0;right:0;height:6px}
+  .tl-nodes i{position:absolute;width:1px;height:6px;background:rgba(255,255,255,.85);border-radius:2px;top:0}
+  .tl-sun{position:absolute;font-size:14px;transform:translate(-50%,-50%);transition:left .8s linear,top .8s linear;z-index:3;
     filter:drop-shadow(0 0 5px rgba(255,210,100,.9))}
-  .tl-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--sub);margin:2px 6px 0}
+  .tl-labels{display:flex;justify-content:space-between;font-size:8px;color:var(--sub);margin:0 6px}
 
   /* ---------- 采集点 ---------- */
   .spotGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -2037,7 +2037,7 @@ function renderScene(){
   placeBody(icon, body.x, body.y, SUN_PREV);
   // 下方时间轴是 24 小时直线轨道，按 hour/24 走
   $('tlSun').textContent=body.sun?'☀️':'🌙';
-  placeBody($('tlSun'), hour/24*100, 30-24*Math.sin(hour/24*Math.PI), TL_PREV);
+  placeBody($('tlSun'), hour/24*100, 13-10*Math.sin(hour/24*Math.PI), TL_PREV);
   $('scene').classList.toggle('isNight', isNight());
 
   const t=clockText();
