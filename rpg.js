@@ -1607,6 +1607,7 @@
     };
     $('rpgDetailQualBtn').onclick = function () { toast('这个按钮先留着，后续安排功能'); };
     box.querySelectorAll('[data-pet]').forEach(function (el) {
+      el.onpointerdown = function (e) { e.stopPropagation(); };   // 防 #scene 拖拽 setPointerCapture 吞掉桌面端 click
       el.onclick = function () {
         var uid = parseInt(el.getAttribute('data-pet'), 10);
         if (uid === detailUid) return;
