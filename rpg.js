@@ -1170,7 +1170,7 @@
     }
 
     var entry = document.createElement('button');
-    entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry';
+    entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry'; entry.textContent = '🐾 幻兽';
     entry.onclick = function () {
       ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero'].forEach(function (id) { if ($(id)) $(id).classList.add('hidden'); });
       var pet = G.pets.find(function (p) { return p.active; }) || G.pets[0];
@@ -1279,7 +1279,7 @@
     p.querySelectorAll('[data-book]').forEach(function (b) {
       b.onclick = function () { doBook(+b.getAttribute('data-book')); };
     });
-    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 幻兽 ' + G.pets.length;
+    var entry = $('rpgEntry'); if (entry) entry.textContent = '🐾 幻兽';
   }
   /* ---------------- 幻兽独立属性面板 ---------------- */
   var detailUid = null;

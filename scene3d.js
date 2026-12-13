@@ -16,8 +16,8 @@
   /* ---------- 风格参数（对齐 STYLE_SAMPLES 的 ② 治愈田园） ---------- */
   var STYLE = {
     sky: 0xd8eef2, fog: 0xd8eef2,
-    hemiSky: 0xf0fbfd, hemiGnd: 0x9db885, hemi: 1.0,
-    sun: 0xfff4e2, sunI: 1.25, fill: 0.5, sunPos: [14, 30, 16],
+    hemiSky: 0xf0fbfd, hemiGnd: 0x9db885, hemi: 0.62,
+    sun: 0xfff4e2, sunI: 0.8, fill: 0.28, sunPos: [14, 30, 16],
     grass: 0x9fc884, grass2: 0x92bd79, grass3: 0xb0d397, path: 0xead9b6,
     wall: ['#faf0dc', '#f7e2c8', '#f0ebd8'], timber: '#a07a52', timber2: '#b18d63',
     roof: ['#c9805e', '#d99a6a', '#b8825e'], stone: '#c4bbab',
@@ -33,8 +33,8 @@
   if (GHIBLI) {
     Object.assign(STYLE, {
       sky: 0xcfe4e0, fog: 0xd6e6dc,
-      hemiSky: 0xfdf6e6, hemiGnd: 0xa8bd8e, hemi: 1.05,
-      sun: 0xfff0d0, sunI: 1.15, fill: 0.62,
+      hemiSky: 0xfdf6e6, hemiGnd: 0xa8bd8e, hemi: 0.65,
+      sun: 0xfff0d0, sunI: 0.8, fill: 0.28,
       grass: 0xa9c98a, grass2: 0x9cc07e, grass3: 0xbcd69c, path: 0xe8d8b4,
       water: 0x8fc9c9,
       nightSky: 0x1a2440, nightFog: 0x243150
