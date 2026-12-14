@@ -27,7 +27,7 @@ const puppeteer=require('puppeteer-core');
  }));
  console.log('入口/配置',JSON.stringify(entries));
  // 2) 点击商店入口，面板显示
- await p.click('#rpgShopEntry');
+ await p.click('[data-fn="shop"]');
  const shown=await p.evaluate(()=>!document.getElementById('rpgShop').classList.contains('hidden'));
  console.log('点击入口后面板显示:',shown);
  // 3) 买捕捉网（20币，+5）
@@ -50,9 +50,9 @@ const puppeteer=require('puppeteer-core');
  // 6) 页面顶部金币数字同步
  console.log('顶部金币DOM:',await p.evaluate(()=>document.getElementById('coinVal')&&document.getElementById('coinVal').textContent));
  // 截图
- await p.click('#rpgShopEntry'); // 再点一下关掉再开，确保状态稳定
+ await p.click('[data-fn="shop"]'); // 再点一下关掉再开，确保状态稳定
  const isHidden=await p.evaluate(()=>document.getElementById('rpgShop').classList.contains('hidden'));
- if(isHidden) await p.click('#rpgShopEntry');
+ if(isHidden) await p.click('[data-fn="shop"]');
  await p.screenshot({path:'tools/shop-view.png'});
  console.log('pageerror:',errs.length,errs.slice(0,3));
  await b.close();

@@ -42,8 +42,9 @@ const puppeteer = require('puppeteer-core');
   // 通过面板点击孵化（走真实 UI 路径）
   const hatchResult = await p.evaluate(() => {
     const api = window.__rpg;
-    // 打开繁殖面板
-    document.querySelector('[data-fn="breed"]').click();
+    // 打开繁殖面板（繁殖已收进幻兽二级菜单）
+    document.querySelector('[data-fn="pet"]').click();
+    document.querySelector('#rpgPetMenu [data-pm="breed"]').click();
     const eggs = api.getEggs();
     const before = api.getState().pets.length;
     // 点第一个可孵化的按钮

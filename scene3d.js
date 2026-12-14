@@ -105,13 +105,28 @@
     '.edgePin.locked{opacity:.7}',
     '.scene.isNight .edgePin{background:rgba(38,52,42,.92)}',
     '.scene.isNight .edgePin .nm{color:#e8f2e2}',
-    '.scene.isNight .edgePin .dst{color:#9db19a}'
+    '.scene.isNight .edgePin .dst{color:#9db19a}',
+    /* 副本内隐藏主世界的采集点与 NPC，避免独立地图被主场景元素污染 */
+    '.scene.in-dungeon #hotLayer{display:none}',
+    '.scene.in-dungeon .areaNav{display:none}',
+    '.scene.in-dungeon .npcLayer,.scene.in-dungeon [data-npc]{display:none}'
   ].join('');
   document.head.appendChild(pinStyle);
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(STYLE.sky);
   scene.fog = new THREE.Fog(STYLE.fog, 420, 1050);
+  // 主世界层：把主地图的地面/建筑/装饰统一挂到这里。
+  // 进副本时整层隐藏，露出下面独立搭建的副本地图，做到"不复用主场景"。
+  var mainWorld = new THREE.Group();
+  scene.add(mainWorld);
+  // 副本地图层：三张独立地图各自一个 Group，按需显隐。
+  var dungeonWorld = new THREE.Group();
+  dungeonWorld.visible = false;
+  scene.add(dungeonWorld);
+  var dungeonMaps = {};      // id -> {group, theme}
+  var dungeonActive = null; // 当前副本 id，null=主世界
+  var dungeonTheme = null;  // 副本天空/雾配色，供 applySkyTone 覆盖
   var camera = new THREE.PerspectiveCamera(42, 1, 0.5, 1400);
 
   /* ---------- 灯光 ---------- */
@@ -228,7 +243,7 @@
   var ground = new THREE.Mesh(gGeo, M.grass);
   ground.position.set(WPX / 2, 0, HPX / 2);
   ground.receiveShadow = true;
-  scene.add(ground);
+  mainWorld.add(ground);
 
   // 草地色块：低饱和 + 低不透明度，避免绘本风场景里出现突兀的浅色多边形
   for (var i = 0; i < 90; i++) {
@@ -239,7 +254,7 @@
     patch.rotation.x = -Math.PI / 2;
     patch.position.set(px, 0.6, pz);
     patch.receiveShadow = true;
-    scene.add(patch);
+    mainWorld.add(patch);
   }
 
   /* ---------- 石板路（连接各区域） ---------- */
@@ -255,7 +270,7 @@
       var s = .85 + Math.random() * .35; d.scale.set(s, 1, s);
       d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
     }
-    inst.receiveShadow = true; scene.add(inst);
+    inst.receiveShadow = true; mainWorld.add(inst);
   }
   // 村子→镇上主轴；村子→野外；村子→农田；→竹林
   road([[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]], 16);
@@ -317,11 +332,11 @@
     m.userData.baseY = h / 2;
     m.userData.h = h;
     m.userData.ghHouse = true;
-    scene.add(m); billboards.push(m);
+    mainWorld.add(m); billboards.push(m);
     // 石基底座，避免贴纸感（下探入地面，消除浮空）。吉卜力贴图自带水彩地面，不需要底座。
     if (!GHIBLI) {
       var base = new THREE.Mesh(new THREE.BoxGeometry(h * .55, 8, h * .22), lam(STYLE.stone));
-      base.position.set(wx, 0, wz); base.castShadow = true; scene.add(base);
+      base.position.set(wx, 0, wz); base.castShadow = true; mainWorld.add(base);
     }
     return m;
   }
@@ -359,7 +374,7 @@
       var l = new THREE.Mesh(new THREE.IcosahedronGeometry(b[3], 0), lm);
       l.position.set(b[0], b[1], b[2]); l.castShadow = true; g.add(l);
     });
-    scene.add(g);
+    mainWorld.add(g);
   }
   var TREES = [
     [6*T,10*T],[10*T,6*T],[26*T,10*T],[34*T,12*T],[40*T,6*T],[48*T,10*T],
@@ -374,7 +389,7 @@
       // 保留极少量近地草点做地面过渡，其余交给 AI 素材
       if (i % 2 === 0) {
         var b = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + Math.random() * 4, 0), M.l2);
-        b.position.set(px, 3, pz); b.castShadow = true; scene.add(b);
+        b.position.set(px, 3, pz); b.castShadow = true; mainWorld.add(b);
       }
     }
   }
@@ -400,7 +415,7 @@
     m.userData.nature = true;
     m.userData.natureKey = key;
     m.userData.h = h;
-    scene.add(m);
+    mainWorld.add(m);
     billboards.push(m);   // 复用建筑 billboard 的绕 Y 转向相机逻辑
   }
   // 点到线段距离：用于让蕨类/岩石避开石板路
@@ -530,16 +545,16 @@
   /* ---------- 池塘 / 农田 ---------- */
   var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 20), M.water);
   pond.rotation.x = -Math.PI / 2; pond.position.set(32 * T, 1.5, 44 * T);
-  scene.add(pond);
+  mainWorld.add(pond);
   var pondRing = new THREE.Mesh(new THREE.RingGeometry(68, 80, 20), M.stone);
   pondRing.rotation.x = -Math.PI / 2; pondRing.position.set(32 * T, 1.6, 44 * T);
-  scene.add(pondRing);
+  mainWorld.add(pondRing);
   // 农田田垄
   for (var i = 0; i < 8; i++) {
     var row = new THREE.Mesh(new THREE.BoxGeometry(180, 2, 12), M.soil);
-    row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); scene.add(row);
+    row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); mainWorld.add(row);
     var crop = new THREE.Mesh(new THREE.BoxGeometry(180, 1, 6), M.crop);
-    crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); scene.add(crop);
+    crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); mainWorld.add(crop);
   }
 
   /* ---------- 2D 虫子精灵（billboard，场景里飞） ---------- */
@@ -569,7 +584,7 @@
       new THREE.MeshLambertMaterial({ map: bugTexture(kind), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
     var home = { x: (10 + Math.random() * 68) * T, z: (8 + Math.random() * 46) * T };
     m.position.set(home.x, 16 + Math.random() * 14, home.z);
-    scene.add(m);
+    mainWorld.add(m);
     bugs.push({ mesh: m, home: home, phase: Math.random() * Math.PI * 2, sp: .4 + Math.random() * .5 });
   }
 
@@ -840,8 +855,130 @@
     var ring = new THREE.Mesh(new THREE.RingGeometry(20, 26, 20),
       new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: .55, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 2, p.y);
-    scene.add(ring); pinRings.push(ring);
+    mainWorld.add(ring); pinRings.push(ring);
   });
+
+  /* ---------- 独立副本地图（用户明确要求：不复用主场景地图） ----------
+     三张副本各自有独立的地面、边界与装饰，进副本时 mainWorld 整层隐藏，
+     只显示当前副本地图 + 玩家 + 战斗实体，视觉上就是另一张图。
+     所有几何体程序化生成，不依赖外部素材，单文件版可直接运行。 */
+  var DG_THEMES = {
+    shui: { name: '荷塘秘境', center: { x: 22 * T, z: 43 * T }, half: { x: 18 * T, z: 16 * T },
+            ground: 0x6fae9b, wall: 0x4d8172, sky: 0xbfdcd2, fog: 0xa9ccc2, accent: 0x8fd6e8, kind: 'water' },
+    shan: { name: '幽篁竹海', center: { x: 44 * T, z: 16 * T }, half: { x: 18 * T, z: 16 * T },
+            ground: 0x6d9a5f, wall: 0x4a7040, sky: 0xc4ddb4, fog: 0xb0cda2, accent: 0xa5d68a, kind: 'bamboo' },
+    tian: { name: '金穗麦田', center: { x: 66 * T, z: 43 * T }, half: { x: 18 * T, z: 16 * T },
+            ground: 0xc9b268, wall: 0x9c8342, sky: 0xf0e2b8, fog: 0xe8dcae, accent: 0xffd95e, kind: 'field' }
+  };
+
+  function buildDungeonMap(id, th) {
+    var g = new THREE.Group(); g.visible = false;
+    var W = th.half.x * 2, H = th.half.z * 2;
+    // 独立地面：轻微起伏，主题色
+    var geo = new THREE.PlaneGeometry(W, H, 20, 16); geo.rotateX(-Math.PI / 2);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, Math.sin(x * .02) * Math.cos(z * .018) * 2.2);
+    }
+    geo.computeVertexNormals();
+    var floor = new THREE.Mesh(geo, lam(th.ground)); floor.receiveShadow = true; g.add(floor);
+    // 四周矮墙：明确副本边界，防止走出地图观感
+    var wallMat = lam(th.wall);
+    var wt = 2.2 * T, wh = 8 * T * 0.5;
+    [[0, -H / 2, W + wt, wt], [0, H / 2, W + wt, wt], [-W / 2, 0, wt, H], [W / 2, 0, wt, H]].forEach(function (w) {
+      var box = new THREE.Mesh(new THREE.BoxGeometry(w[2], wh * 2, w[3]), wallMat);
+      box.position.set(w[0], wh, w[1]); box.castShadow = true; box.receiveShadow = true; g.add(box);
+    });
+    // 主题装饰
+    if (th.kind === 'water') {
+      // 荷叶水面 + 芦苇 + 荷花
+      var water = new THREE.Mesh(new THREE.CircleGeometry(11 * T, 28),
+        lam(0x5fa9c4, { transparent: true, opacity: .82 }));
+      water.rotation.x = -Math.PI / 2; water.position.set(-7 * T, 1.2, -4 * T); g.add(water);
+      for (var a = 0; a < 16; a++) {
+        var ang = a / 16 * Math.PI * 2, rr = (5 + Math.random() * 5) * T;
+        var pad = new THREE.Mesh(new THREE.CircleGeometry((.9 + Math.random() * .7) * T, 12), lam(0x69a86a));
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(-7 * T + Math.cos(ang) * rr, 1.6, -4 * T + Math.sin(ang) * rr); g.add(pad);
+      }
+      for (var b = 0; b < 10; b++) {
+        var reed = new THREE.Mesh(new THREE.CylinderGeometry(.12 * T, .2 * T, (3 + Math.random() * 3) * T, 5), lam(0x7ba85c));
+        reed.position.set((Math.random() - .5) * W * .8, 2 * T, (Math.random() - .5) * H * .8); g.add(reed);
+      }
+    } else if (th.kind === 'bamboo') {
+      // 竹林：成簇竹竿 + 竹叶球（避开中心出生点，控制高度不遮挡视角）
+      for (var c = 0; c < 22; c++) {
+        var bx = (Math.random() - .5) * W * .82, bz = (Math.random() - .5) * H * .82;
+        if (Math.abs(bx) < 6 * T && Math.abs(bz) < 6 * T) continue;   // 中心留空给玩家
+        var bh = (2.2 + Math.random() * 2) * T;
+        var stalk = new THREE.Mesh(new THREE.CylinderGeometry(.22 * T, .3 * T, bh, 6), lam(0x6f9c4a));
+        stalk.position.set(bx, bh / 2, bz); g.add(stalk);
+        var crown = new THREE.Mesh(new THREE.IcosahedronGeometry((.8 + Math.random() * .5) * T, 0), lam(0x86b862));
+        crown.position.set(bx, bh, bz); g.add(crown);
+      }
+    } else {
+      // 麦田：成行麦穗 + 草垛（中心留空，高度压低）
+      for (var r = 0; r < 6; r++) {
+        for (var s = 0; s < 8; s++) {
+          var wx = (-7 + s * 1.9) * T, wz = (-5.5 + r * 2.2) * T;
+          if (Math.abs(wx) < 5 * T && Math.abs(wz) < 5 * T) continue;
+          var wheat = new THREE.Mesh(new THREE.ConeGeometry(.4 * T, (1.1 + Math.random() * .6) * T, 5), lam(0xe0c25c));
+          wheat.position.set(wx, .7 * T, wz); g.add(wheat);
+        }
+      }
+      for (var h = 0; h < 3; h++) {
+        var hay = new THREE.Mesh(new THREE.ConeGeometry(1.4 * T, 2 * T, 8), lam(0xb9984a));
+        hay.position.set((h % 2 ? 1 : -1) * 11 * T, 1 * T, (h < 2 ? -1 : 1) * 9 * T); g.add(hay);
+      }
+    }
+    // 回城传送门：副本内显眼光环（提示可返回主城）
+    var portal = new THREE.Mesh(new THREE.RingGeometry(2.6 * T, 3.2 * T, 24),
+      new THREE.MeshBasicMaterial({ color: th.accent, transparent: true, opacity: .75, side: THREE.DoubleSide }));
+    portal.rotation.x = -Math.PI / 2; portal.position.set(0, 2, 0); g.add(portal);
+    g.position.set(th.center.x, 0, th.center.z);
+    dungeonWorld.add(g);
+    dungeonMaps[id] = { group: g, theme: th, portal: portal };
+  }
+
+  // 进出副本：切换整层显隐，玩家瞬移到对应副本地图中心
+  function enterDungeonScene(id) {
+    var dm = dungeonMaps[id]; if (!dm) return null;
+    dungeonActive = id;
+    mainWorld.visible = false;
+    Object.keys(dungeonMaps).forEach(function (k) { dungeonMaps[k].group.visible = (k === id); });
+    dungeonWorld.visible = true;
+    dungeonTheme = { sky: dm.theme.sky, fog: dm.theme.fog };
+    applySkyTone();
+    var c = dm.theme.center;
+    player.x = c.x; player.z = c.z;
+    moveTarget = null; resetStick();
+    hero.position.set(player.x, HERO_ANKLE, player.z);
+    // 镜头焦点立即对准副本中心（否则停在原主城位置，只看到地图一角）
+    cam.x = c.x - cam.w / 2; cam.y = c.z - cam.h / 2;
+    sceneEl.classList.add('in-dungeon');
+    clampCam(); applyCam();
+    return { x: c.x, z: c.z };
+  }
+  function exitDungeonScene() {
+    dungeonActive = null; dungeonTheme = null;
+    dungeonWorld.visible = false;
+    Object.keys(dungeonMaps).forEach(function (k) { dungeonMaps[k].group.visible = false; });
+    mainWorld.visible = true;
+    sceneEl.classList.remove('in-dungeon');
+    applySkyTone();
+  }
+  // 玩家坐标夹取：副本内限制在当前地图墙内，主世界用全图范围
+  function clampPlayerXZ() {
+    if (dungeonActive && dungeonMaps[dungeonActive]) {
+      var c = dungeonMaps[dungeonActive].theme.center, h = dungeonMaps[dungeonActive].theme.half;
+      player.x = Math.max(c.x - h.x + 2 * T, Math.min(c.x + h.x - 2 * T, player.x));
+      player.z = Math.max(c.z - h.z + 2 * T, Math.min(c.z + h.z - 2 * T, player.z));
+    } else {
+      player.x = Math.max(0, Math.min(WPX, player.x));
+      player.z = Math.max(0, Math.min(HPX, player.z));
+    }
+  }
 
   /* ---------- 摄像机：第三人称跟随（镜头在角色背后） ---------- */
   var PITCH = 30 * Math.PI / 180;   // 俯角，锁死（对齐视频游戏 25°~35° 低机位）
@@ -1211,6 +1348,11 @@
     var fogTint = wxNow.fog, rainTint = wxNow.rain;
     var sky = new THREE.Color(night ? STYLE.nightSky : STYLE.sky);
     var fogC = new THREE.Color(night ? STYLE.nightFog : STYLE.fog);
+    // 副本内用独立地图的天空/雾色（夜间略压暗），与主世界区分开
+    if (dungeonTheme) {
+      sky = new THREE.Color(dungeonTheme.sky); fogC = new THREE.Color(dungeonTheme.fog);
+      if (night) { sky.multiplyScalar(.82); fogC.multiplyScalar(.82); }  // 副本轻微压暗，保持主题色可辨
+    }
     // 雾天：灰白偏冷，能见度低；雨天：偏冷蓝灰
     if (fogTint > 0) { sky.lerp(new THREE.Color(0xc9d3d4), fogTint * .7); fogC.lerp(new THREE.Color(0xcbd5d6), fogTint * .85); }
     if (rainTint > 0) { sky.lerp(new THREE.Color(0x93a6b8), rainTint * .5); fogC.lerp(new THREE.Color(0x9fb0bd), rainTint * .5); }
@@ -1293,8 +1435,9 @@
     if (sa.mag > 0.01) {
       moveTarget = null;                          // 摇杆接管，取消点击目标
       var sspeed = MOVE.stickSpeed * dt * sa.mag; // 满推速度从 SCALE.move 读，轻推按比例变慢
-      player.x = Math.max(0, Math.min(WPX, player.x + sa.x * sspeed));
-      player.z = Math.max(0, Math.min(HPX, player.z + sa.z * sspeed));
+      player.x += sa.x * sspeed;
+      player.z += sa.z * sspeed;
+      clampPlayerXZ();                            // 副本内不越过独立地图边界
       faceMove(sa.x, sa.z);                       // 按行进方向切 8 方向
       walking = true;
       followPlayer();
@@ -1309,6 +1452,7 @@
       } else {
         var nx = ddx / dist, nz = ddz / dist;
         player.x += nx * step; player.z += nz * step;
+        clampPlayerXZ();              // 副本内不越过独立地图边界
         faceMove(nx, nz);             // 按行进方向切 8 方向
         walking = true;
         followPlayer();               // 镜头焦点跟随角色（保持第三人称构图）
@@ -1369,6 +1513,8 @@
     AREAS.bamboo = { x: 66 * T, y: 14 * T, name: '竹林' };
     AREAS.farm = { x: 12 * T, y: 48 * T, name: '农田' };
     buildPins();
+    // 预建三张独立副本地图（隐藏状态，进副本才显示）
+    Object.keys(DG_THEMES).forEach(function (id) { buildDungeonMap(id, DG_THEMES[id]); });
     fitCam();
     panTo(AREAS.village.x, AREAS.village.y, false);
     // 角色初始站在镜头焦点（村子），背对镜头
@@ -1421,7 +1567,14 @@
       clampCam(); applyCam();
       return true;
     },
-    endDrag: function () { dragFrozen = null; }
+    endDrag: function () { dragFrozen = null; },
+    // 独立副本地图：切换整层显隐 + 主题天空，供 rpg.js 调用
+    enterDungeonScene: enterDungeonScene,
+    exitDungeonScene: exitDungeonScene,
+    getDungeonScene: function () { return dungeonActive; },
+    getDungeonCenter: function (id) { var dm = dungeonMaps[id]; return dm ? { x: dm.theme.center.x, z: dm.theme.center.z } : null; },
+    // 退出副本回主城时把镜头焦点立即对准落点
+    snapCamTo: function (x, z) { cam.x = x - cam.w / 2; cam.y = z - cam.h / 2; clampCam(); applyCam(); }
   };
   // 供旧代码探测
   window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: true };

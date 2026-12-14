@@ -364,3 +364,22 @@
 - 阶段5：底部两行并一行（隐藏主tabs，rpg功能栏8项：商店/角色/幻兽/图鉴/背包/繁殖/副本/好友）；采集点改进副本；图鉴链接、集市链接(商店内)、返回游戏按钮；经济改打怪掉金文案。
 - 阶段6：build-standalone.py 重建 index.html；6套测试全绿（rotation/new-features/species/breed/drop-ttl/dungeon）；手机视口截图核对UI。
 - 关键：改源码(index.multifile.html + rpg.js)后必须重跑 build-standalone.py；window.CONFIG 虫种桥 + window.switchTab 是跨模块关键接口。
+
+---
+
+## v2.1 体验修复（2026-12-14 用户反馈「问题很严重」）
+
+> 用户已从手机预览实测，反馈 4 类硬伤，逐条修复并截图/脚本验证。
+
+### 修复清单
+1. **面板无法关闭**：副本/商店/背包/人物/繁殖/图鉴面板原先没有 × 关闭按钮，只能靠重复点入口 toggle，用户以为关不掉。→ 统一加 `.rpg-px` × 按钮（事件委托），每个面板右上角常驻，点一下即关；进/出副本、切换入口时统一 `closeAllPanels()` 关掉所有浮层。
+2. **图鉴打开回不了主场景**：`openLegacy` 用 `switchTab('codex')` 会隐藏整个 `tab-collect` section，而「返回游戏」按钮被 append 在 `#scene` 里（属于该 section）→ 按钮一起被隐藏。→ 返回按钮改挂 `document.body` + `position:fixed;z-index:9999`，任何 section 下都可见可点。同时图鉴入口本身改为 **RPG 内嵌面板**（`rpgCodex`，读 `window.__codex` 桥），不再切走主场景，从根上消除该问题。
+3. **独立副本地图（不复用主场景）**：原先 `enterDungeon` 只是 moveTo 到主场景某个坐标刷怪，用户明确要求独立地图。→ scene3d.js 新增 `mainWorld` / `dungeonWorld` 两层：主世界地面/建筑/装饰统一挂 `mainWorld`，进副本整层隐藏；三张独立副本（水乡荷塘 / 山林竹海 / 田野麦田）各自程序化生成地面+边界墙+主题装饰+回城光环，进副本只显示对应一张，天空/雾色随主题切换，玩家夹取在副本墙内，进/出时镜头焦点立即对准落点。副本内隐藏主世界采集点/NPC/区域导航，小地图显示副本名。
+4. **按钮逻辑重整**：底部功能栏由 8 项精简为 6 项（商店/角色/幻兽/背包/副本/好友）；**图鉴、繁殖收进「幻兽」二级菜单**（点幻兽弹出：幻兽/图鉴/繁殖）。`togglePanel` 从 `buildUI` 内部提升到模块作用域，修复 `togglePanel is not defined`（之前二级菜单/副本面板调用报错）。
+
+### 验证
+- 新增 `tools/verify-ui-fixes.js`：28/28 通过（功能栏6项、二级菜单、图鉴开关+36虫种、各面板×关闭、副本切层+主题色+无面板遮挡、返回游戏按钮 fixed 可点、零页面错误）。
+- 新增 `tools/shot-dungeon.js`：三张副本地图截图核对，视觉确为独立地图。
+- 回归：`verify-dungeon` 8/8、`verify-shop`、`verify-bag`、`verify-breed` 8/8、`verify-species`、`verify-drop-ttl`、`verify-react` 全绿。
+- 旧测试脚本入口选择器同步更新：shop/bag 改点 `[data-fn=shop|bag]`、breed 改走幻兽二级菜单。
+- 已重跑 `python build-standalone.py` 重建 index.html（6.12MB，内联图片25张）。

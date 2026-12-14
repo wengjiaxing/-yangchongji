@@ -25,7 +25,7 @@ const puppeteer=require('puppeteer-core');
  }));
  console.log('三入口:',JSON.stringify(entries));
  // 2) 点背包 → 显示，内容含道具数量
- await p.click('#rpgBagEntry');
+ await p.click('[data-fn="bag"]');
  const bag=await p.evaluate(()=>{
    const el=document.getElementById('rpgBag');
    return {shown:!el.classList.contains('hidden'),text:el.innerText.replace(/\s+/g,' ').trim()};
@@ -33,7 +33,7 @@ const puppeteer=require('puppeteer-core');
  console.log('背包面板显示:',bag.shown);
  console.log('背包内容:',bag.text);
  // 3) 互斥：点商店后背包应关闭
- await p.click('#rpgShopEntry');
+ await p.click('[data-fn="shop"]');
  const mutex=await p.evaluate(()=>({
    bagHidden:document.getElementById('rpgBag').classList.contains('hidden'),
    shopShown:!document.getElementById('rpgShop').classList.contains('hidden'),
@@ -48,7 +48,7 @@ const puppeteer=require('puppeteer-core');
    return {net:window.__rpg.getState().items.net,book:window.__rpg.getState().items.book,text:el.innerText.replace(/\s+/g,' ')};
  });
  console.log('买技能书后背包:',JSON.stringify(sync));
- await p.click('#rpgBagEntry');
+ await p.click('[data-fn="bag"]');
  await p.screenshot({path:'tools/bag-view.png'});
  console.log('pageerror:',errs.length,errs.slice(0,3));
  await b.close();

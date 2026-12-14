@@ -723,22 +723,56 @@
     G.dungeonRuns[id] = (G.dungeonRuns[id] || 0) + 1;
     persist();
     clearEntities();
-    api.moveTo(dg.arena.x, dg.arena.z);
+    // 切到独立副本地图（主世界整层隐藏，露出专属地面/边界/装饰）
+    if (api && typeof api.enterDungeonScene === 'function') {
+      var sc = api.enterDungeonScene(id);
+      if (sc) { dg.arena.x = sc.x; dg.arena.z = sc.z; }
+    } else {
+      api.moveTo(dg.arena.x, dg.arena.z);
+    }
     for (var i = 0; i < 4; i++) spawnBoss();
+    closeAllPanels();
     renderDungeon();
     var mm = $('rpgMmName'); if (mm) mm.textContent = dg.name;
-    toast('⚔️ 进入 ' + dg.name + '（Lv.' + dg.lv + ' ' + dg.diff + '）· 今日剩余 ' + (dg.daily - G.dungeonRuns[id]) + ' 次');
+    toast('⚔️ 进入 ' + dg.name + '（Lv.' + dg.lv + ' ' + dg.diff + '）· 独立地图 · 今日剩余 ' + (dg.daily - G.dungeonRuns[id]) + ' 次');
   }
   function exitDungeon() {
     if (!currentDungeon) { toast('当前不在副本中'); return; }
     var dg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
     currentDungeon = null;
     clearEntities();
-    if (dg && api) api.moveTo(dg.city.x, dg.city.z);
+    // 退出独立副本地图，恢复主世界整层
+    if (api && typeof api.exitDungeonScene === 'function') api.exitDungeonScene();
+    if (dg && api) {
+      api.moveTo(dg.city.x, dg.city.z);
+      if (typeof api.snapCamTo === 'function') api.snapCamTo(dg.city.x, dg.city.z);
+    }
     for (var i = 0; i < 4; i++) spawnBoss();
+    closeAllPanels();
     renderDungeon();
     var mm = $('rpgMmName'); if (mm) mm.textContent = '主城';
     toast('返回 ' + (dg ? dg.cityName : '主城'));
+  }
+  // 面板互斥切换：点一个入口，关掉其它所有面板 + 二级菜单，避免叠在一起/关不掉。
+  // 必须在模块作用域（不能在 buildUI 内部），否则 integrateButtons 等外部函数调不到。
+  function togglePanel(id, render) {
+    closeDetail();
+    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
+      if (x !== id && $(x)) $(x).classList.add('hidden');
+    });
+    var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
+    var el = $(id); if (!el) return;
+    var willShow = el.classList.contains('hidden');
+    el.classList.toggle('hidden');
+    if (willShow && render) render();
+  }
+  // 统一关闭所有浮层面板（进/出副本、二级菜单切换时调用），避免遮住场景
+  function closeAllPanels() {
+    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
+      var el = $(x); if (el) el.classList.add('hidden');
+    });
+    var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
+    closeDetail();
   }
 
   /* ============================ 3D 实体 ============================ */
@@ -1430,6 +1464,24 @@
       '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
       // 梦幻式背包：一格一物，正方形格子 + 右下角数量
       '.rpg-bag h3,.rpg-shop h3{margin:0 0 4px;font-size:15px}' +
+      // 统一面板关闭按钮（×）：每个浮层右上角常驻，解决"打开后关不掉"
+      '.rpg-px{position:sticky;top:0;float:right;z-index:3;width:26px;height:26px;line-height:24px;text-align:center;border:1px solid #c62828;background:#fff;color:#c62828;border-radius:50%;font:800 18px/24px sans-serif;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.15)}' +
+      '.rpg-px:active{background:#ffebee}' +
+      // 幻兽二级菜单：点「幻兽」弹出，含 幻兽/图鉴/繁殖
+      '.rpg-petmenu{position:absolute;z-index:43;right:10px;bottom:62px;width:150px;background:var(--card,#fff);border:2px solid #d4af37;border-radius:12px;padding:6px;box-shadow:0 8px 26px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:4px}' +
+      '.rpg-petmenu.hidden{display:none}' +
+      '.rpg-petmenu button{padding:9px 10px;font:800 13px/1 var(--font-sans,sans-serif);border:1px solid rgba(212,175,55,.5);border-radius:8px;background:linear-gradient(180deg,#fffdf5,#fff3cf);color:#5a4a00;cursor:pointer;text-align:left}' +
+      '.rpg-petmenu button:active{background:#ffe9a8}' +
+      // 图鉴面板（RPG内嵌，不再切走主场景）
+      '.rpg-codex{position:absolute;z-index:41;right:16px;top:120px;width:min(92%,330px);max-height:calc(100% - 140px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:2px solid #7e57c2;border-radius:14px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-codex.hidden{display:none}' +
+      '.rpg-codex h3{margin:0 0 6px;font-size:15px;color:#6a1b9a}' +
+      '.rpg-codex .cx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}' +
+      '.rpg-codex .cx-cell{border:1px solid var(--border,#ddd);border-radius:8px;padding:6px 3px;text-align:center;background:#faf8ff;min-height:62px}' +
+      '.rpg-codex .cx-cell.got{background:linear-gradient(160deg,#fff6d8,#ffe9a8);border-color:#d4af37}' +
+      '.rpg-codex .cx-cell .cx-ic{font-size:22px;line-height:1.2}' +
+      '.rpg-codex .cx-cell .cx-nm{font-size:10px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rpg-codex .cx-cell .cx-st{font-size:9px;color:#8a6a00}' +
       '.rpg-bag-tabs{display:flex;gap:3px;margin:2px 0 6px;border-bottom:1px solid var(--border,#ddd);padding-bottom:4px}' +
       '.rpg-bag-tabs button{flex:1;padding:4px 2px;font-size:11px;font-weight:800;border:1px solid transparent;border-radius:5px;background:var(--muted,rgba(0,0,0,.05));color:var(--muted-foreground,#888);cursor:pointer;white-space:nowrap}' +
       '.rpg-bag-tabs button.on{border-color:#d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00}' +
@@ -1665,16 +1717,14 @@
   function buildUI() {
     injectCSS();
     var host = $('scene') || document.body;
-    // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
-    function togglePanel(id, render) {
-      closeDetail();
-      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
-        if (x !== id && $(x)) $(x).classList.add('hidden');
-      });
-      var el = $(id), willShow = el.classList.contains('hidden');
-      el.classList.toggle('hidden');
-      if (willShow && render) render();
-    }
+    // 关闭按钮事件委托：所有 .rpg-px 点一下就关掉所在面板
+    host.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('rpg-px')) {
+        var box = t.closest('.rpg-panel,.rpg-shop,.rpg-bag,.rpg-breed,.rpg-dungeon,.rpg-codex');
+        if (box) box.classList.add('hidden');
+      }
+    });
 
     var entry = document.createElement('button');
     entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry'; entry.textContent = '🐾 幻兽';
@@ -1715,9 +1765,22 @@
     var breed = document.createElement('div');
     breed.className = 'rpg-breed hidden'; breed.id = 'rpgBreed'; host.appendChild(breed);
 
-    // 副本浮层（三大区域主城 + 副本地图）
+    // 副本浮层（三大区域主城 + 独立副本地图）
     var dungeon = document.createElement('div');
     dungeon.className = 'rpg-dungeon hidden'; dungeon.id = 'rpgDungeon'; host.appendChild(dungeon);
+
+    // 图鉴浮层（RPG 内嵌，不切走主场景）
+    var codex = document.createElement('div');
+    codex.className = 'rpg-codex hidden'; codex.id = 'rpgCodex'; host.appendChild(codex);
+
+    // 幻兽二级菜单：幻兽 / 图鉴 / 繁殖
+    var petMenu = document.createElement('div');
+    petMenu.className = 'rpg-petmenu hidden'; petMenu.id = 'rpgPetMenu';
+    petMenu.innerHTML =
+      '<button data-pm="pet">🐾 幻兽</button>' +
+      '<button data-pm="codex">📚 图鉴</button>' +
+      '<button data-pm="breed">💕 繁殖</button>';
+    host.appendChild(petMenu);
 
     // 幻兽独立属性面板（遮罩 + 卡片）
     var mask = document.createElement('div');
@@ -1777,24 +1840,26 @@
   // 打开主游戏的旧 section（图鉴/养虫/集市/好友），并显示"返回场景"按钮。
   // 这些内容是主游戏的渲染逻辑，直接复用 switchTab，不重写，降低风险。
   function openLegacy(tab) {
-    closeDetail();
-    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) { var el = $(x); if (el) el.classList.add('hidden'); });
+    closeAllPanels();
     if (typeof window.switchTab === 'function') window.switchTab(tab);
     var back = $('rpgLegacyBack');
     if (!back) {
       back = document.createElement('button');
       back.id = 'rpgLegacyBack'; back.className = 'rpg-btn';
-      back.style.cssText = 'left:14px;top:14px;z-index:60;background:#37474f;color:#fff;font-size:13px;padding:8px 12px';
+      // 关键修复：switchTab 会隐藏 #scene 所在的 section，按钮放在 #scene 里会一起被隐藏 → 无法返回。
+      // 改挂到 body 并用 fixed 定位，确保任何 section 下都看得见、点得到。
+      back.style.cssText = 'position:fixed;left:14px;top:14px;z-index:9999;background:#37474f;color:#fff;font-size:13px;padding:8px 12px;border:0;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer';
       back.textContent = '‹ 返回游戏';
       back.onclick = function () {
         if (typeof window.switchTab === 'function') window.switchTab('collect');
         back.style.display = 'none';
       };
-      ($('scene') || document.body).appendChild(back);
+      document.body.appendChild(back);
     }
     back.style.display = 'block';
   }
-  // 底部功能栏：商店/角色/幻兽/背包/繁殖/副本/好友；场景里的重复入口隐藏，区域/缩放恢复原位
+  // 底部功能栏：商店/角色/幻兽/背包/副本/好友。
+  // 用户拍板：图鉴、繁殖收进「幻兽」二级菜单（幻兽/图鉴/繁殖），不再各自占一个按钮。
   function integrateButtons() {
     var host = $('scene'); if (!host) return;
     // 恢复上一版被收起的区域跳转与缩放
@@ -1804,7 +1869,6 @@
     ['rpgHeroEntry', 'rpgEntry', 'rpgBagEntry', 'rpgShopEntry'].forEach(function (id) {
       var el = $(id); if (el) el.style.display = 'none';
     });
-    // 底部只保留 rpg 功能栏一行：隐藏主游戏 tabs（采集/养虫/图鉴/集市/好友已并入功能栏）
     var tabs = $('tabs');
     if (tabs) tabs.style.display = 'none';
     var bar = document.createElement('div');
@@ -1813,9 +1877,7 @@
       '<button data-fn="shop"><span class="fn-ic">🛒</span>商店</button>' +
       '<button data-fn="hero"><span class="fn-ic">🧍</span>角色</button>' +
       '<button data-fn="pet"><span class="fn-ic">🐾</span>幻兽</button>' +
-      '<button data-fn="codex"><span class="fn-ic">📚</span>图鉴</button>' +
       '<button data-fn="bag"><span class="fn-ic">🎒</span>背包</button>' +
-      '<button data-fn="breed"><span class="fn-ic">💕</span>繁殖</button>' +
       '<button data-fn="dungeon"><span class="fn-ic">🗺️</span>副本</button>' +
       '<button data-fn="social"><span class="fn-ic">🤝</span>好友</button>';
     if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(bar, tabs);
@@ -1823,24 +1885,34 @@
     bar.querySelectorAll('[data-fn]').forEach(function (b) {
       b.onclick = function () {
         var fn = b.getAttribute('data-fn');
+        var pm = $('rpgPetMenu');
+        if (fn === 'pet') {
+          // 幻兽：弹出二级菜单（幻兽/图鉴/繁殖），再点一次收起
+          if (pm) pm.classList.toggle('hidden');
+          return;
+        }
+        if (pm) pm.classList.add('hidden');
         if (fn === 'shop') { var e1 = $('rpgShopEntry'); if (e1) e1.click(); }
         else if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
-        else if (fn === 'pet') { var e3 = $('rpgEntry'); if (e3) e3.click(); }
         else if (fn === 'bag') { var e4 = $('rpgBagEntry'); if (e4) e4.click(); }
-        else if (fn === 'breed') {
-          closeDetail();
-          ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgDungeon'].forEach(function (x) { if ($(x)) $(x).classList.add('hidden'); });
-          var rb = $('rpgBreed'); if (rb) { rb.classList.toggle('hidden'); if (!rb.classList.contains('hidden')) renderBreed(); }
-        }
-        else if (fn === 'dungeon') {
-          closeDetail();
-          ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed'].forEach(function (x) { if ($(x)) $(x).classList.add('hidden'); });
-          var dg = $('rpgDungeon'); if (dg) { dg.classList.toggle('hidden'); if (!dg.classList.contains('hidden')) renderDungeon(); }
-        }
+        else if (fn === 'dungeon') { togglePanel('rpgDungeon', renderDungeon); }
         else if (fn === 'social') { openLegacy('social'); }
-        else if (fn === 'codex') { openLegacy('codex'); }
-        else if (fn === 'raise') { openLegacy('raise'); }
-        else if (fn === 'market') { openLegacy('market'); }
+      };
+    });
+    // 二级菜单三个入口
+    var pm = $('rpgPetMenu');
+    if (pm) pm.querySelectorAll('[data-pm]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-pm');
+        pm.classList.add('hidden');
+        if (k === 'pet') {
+          // 幻兽列表面板（点个体再开独立属性卡）
+          togglePanel('rpgPanel', renderPanel);
+        } else if (k === 'codex') {
+          togglePanel('rpgCodex', renderRpgCodex);
+        } else if (k === 'breed') {
+          togglePanel('rpgBreed', renderBreed);
+        }
       };
     });
     buildMiniMap(host);
@@ -1903,12 +1975,15 @@
       var a = AREAS[k], d = (a.x - p.x) * (a.x - p.x) + (a.y - p.z) * (a.y - p.z);
       if (d < bd) { bd = d; best = a.name; }
     });
-    var nm = $('rpgMmName'); if (nm && best) nm.textContent = best;
+    var nm = $('rpgMmName');
+    // 副本内保持副本名，不被主世界区域名覆盖
+    if (nm && best && !currentDungeon) nm.textContent = best;
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
     settlePendingExp();   // 显示前兜底结算：运行期只要经验溢出就立刻升级，不再只靠启动时那一次
-    var head = '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>' +
+    var head = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>' +
       '<div><span class="rpg-sublink" data-legacy="codex">📚 图鉴</span><span class="rpg-sublink" data-legacy="raise">🥚 养虫</span></div>';
     var team = teamPets();
     // 出战的排前面，一眼看清编队；每只幻兽保留自己的独立数据
@@ -1959,7 +2034,8 @@
   function renderBreed() {
     var box = $('rpgBreed'); if (!box) return;
     var now = Date.now();
-    var html = '<h3>💕 幻兽繁殖</h3>' +
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>💕 幻兽繁殖</h3>' +
       '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">同种同星·一公一母 · 亲本冷却 ' + Math.round(BREED.cooldownMs / 60000) + ' 分钟 · 一胎 ' + BREED.minEggs + '~' + BREED.maxEggs + ' 枚</div>';
 
     // —— 选亲本 ——
@@ -2015,13 +2091,42 @@
     });
   }
 
+  /* ---------------- 图鉴面板（RPG内嵌，不切走主场景） ---------------- */
+  function renderRpgCodex() {
+    var box = $('rpgCodex'); if (!box) return;
+    var codex = (window.__codex && typeof window.__codex.get === 'function') ? window.__codex.get() : {};
+    var src = (window.__codex && typeof window.__codex.species === 'function')
+      ? window.__codex.species() : (window.CONFIG && window.CONFIG.species) || [];
+    var species = src.length ? src : SPECIES;
+    var got = species.filter(function (s) { return !!codex[s.id]; }).length;
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>📚 图鉴 <span class="rpg-mini">' + got + '/' + species.length + '</span></h3>' +
+      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:4px">已发现 ' + got + ' 种 · 在菜园/野外发现新虫后自动录入</div>' +
+      '<div class="cx-grid">';
+    species.forEach(function (s) {
+      var own = codex[s.id];
+      html += '<div class="cx-cell' + (own ? ' got' : '') + '">' +
+        (own
+          ? '<div class="cx-ic">' + (s.emoji || '🦋') + '</div>' +
+            '<div class="cx-nm">' + esc(s.name || '') + '</div>' +
+            '<div class="cx-st">' + '★'.repeat(s.rarity || 1) + ' · ' + (own.score || 0) + '分</div>'
+          : '<div class="cx-ic" style="filter:grayscale(1);opacity:.4">❔</div>' +
+            '<div class="cx-nm" style="color:#999">未发现</div>' +
+            '<div class="cx-st">' + '★'.repeat(s.rarity || 1) + '</div>') +
+        '</div>';
+    });
+    html += '</div>';
+    box.innerHTML = html;
+  }
+
   /* ---------------- 副本面板 ---------------- */
   function renderDungeon() {
     var box = $('rpgDungeon'); if (!box) return;
     var day = todayKey();
     if (!G.dungeonRuns || G.dungeonRuns.day !== day) G.dungeonRuns = { day: day };
-    var html = '<h3>🗺️ 副本地图</h3>' +
-      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">三大区域各有主城，点「进入」传送到副本刷怪区 · 固定地图随机刷怪</div>';
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🗺️ 副本地图</h3>' +
+      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">三大区域各有独立副本地图（不复用主场景），点「进入」切换整张地图 · 固定地图随机刷怪</div>';
     DUNGEONS.forEach(function (dg) {
       var used = G.dungeonRuns[dg.id] || 0, left = dg.daily - used;
       var here = currentDungeon === dg.id;
@@ -2496,7 +2601,8 @@
     var s = $('rpgShop'); if (!s) return;
     var coin = getCoin();
     checkMysteryRefresh();
-    var head = '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
+    var head = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
       '<div><span class="rpg-sublink" data-legacy="market">🏡 集市</span></div>' +
       '<div class="rpg-mini" style="margin-bottom:10px">打怪掉金币，在这里换捕捉道具</div>';
     // 神秘商店：每 2 小时刷新
@@ -2640,7 +2746,8 @@
   }
   function renderBag() {
     var s = $('rpgBag'); if (!s) return;
-    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span>' +
+    var head = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span>' +
       '<button id="rpgForgeEntry" class="rpg-forge-entry" title="用装备书+材料+体力打造装备">🔨 打造</button></h3>' +
       '<div class="rpg-bag-tabs">' + BAG_TABS.map(function (t) {
         return '<button data-bagtab="' + t.key + '" class="' + (bagTab === t.key ? 'on' : '') + '">' + t.name + '</button>';
@@ -2740,6 +2847,7 @@
     var itemCount = BAG_ITEMS.reduce(function (a, it) { return a + (G.items[it.id] || 0); }, 0);
     var st = G.stamina, stPct = st.max > 0 ? Math.round(st.cur / st.max * 100) : 0;
     h.innerHTML =
+      '<button class="rpg-px" title="关闭">×</button>' +
       '<h3>🧍 人物 <span class="rpg-mini">乡下养虫少年</span></h3>' +
       '<div style="text-align:center;font-size:44px;line-height:1.2;margin:4px 0 8px">🧑‍🌾</div>' +
       '<div class="rpg-bag-stat"><span>所在地方</span><b>' + (reg ? reg.name : (main.region || '家乡')) + '</b></div>' +
@@ -2894,6 +3002,9 @@
     enterDungeon: enterDungeon,
     exitDungeon: exitDungeon,
     getDungeon: function () { return currentDungeon; },
+    getDungeonScene: function () { return (api && typeof api.getDungeonScene === 'function') ? api.getDungeonScene() : null; },
+    closeAllPanels: closeAllPanels,
+    renderRpgCodex: renderRpgCodex,
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
     addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },

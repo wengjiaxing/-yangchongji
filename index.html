@@ -888,6 +888,11 @@ window.__wallet = {
 };
 // 虫种桥：把 36 虫种唯一真源暴露给 rpg.js（CONFIG 是顶层 const，跨 script 块挂不到 window）
 window.CONFIG = CONFIG;
+// 图鉴桥：供 rpg 内嵌图鉴读取已发现状态，不再靠 switchTab 切走主场景
+window.__codex = {
+  get: function(){ return S.codex || {}; },
+  species: function(){ return CONFIG.species || []; }
+};
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
 const rnd = n => Math.floor(Math.random()*n);
@@ -2932,13 +2937,28 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     '.edgePin.locked{opacity:.7}',
     '.scene.isNight .edgePin{background:rgba(38,52,42,.92)}',
     '.scene.isNight .edgePin .nm{color:#e8f2e2}',
-    '.scene.isNight .edgePin .dst{color:#9db19a}'
+    '.scene.isNight .edgePin .dst{color:#9db19a}',
+    /* 副本内隐藏主世界的采集点与 NPC，避免独立地图被主场景元素污染 */
+    '.scene.in-dungeon #hotLayer{display:none}',
+    '.scene.in-dungeon .areaNav{display:none}',
+    '.scene.in-dungeon .npcLayer,.scene.in-dungeon [data-npc]{display:none}'
   ].join('');
   document.head.appendChild(pinStyle);
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(STYLE.sky);
   scene.fog = new THREE.Fog(STYLE.fog, 420, 1050);
+  // 主世界层：把主地图的地面/建筑/装饰统一挂到这里。
+  // 进副本时整层隐藏，露出下面独立搭建的副本地图，做到"不复用主场景"。
+  var mainWorld = new THREE.Group();
+  scene.add(mainWorld);
+  // 副本地图层：三张独立地图各自一个 Group，按需显隐。
+  var dungeonWorld = new THREE.Group();
+  dungeonWorld.visible = false;
+  scene.add(dungeonWorld);
+  var dungeonMaps = {};      // id -> {group, theme}
+  var dungeonActive = null; // 当前副本 id，null=主世界
+  var dungeonTheme = null;  // 副本天空/雾配色，供 applySkyTone 覆盖
   var camera = new THREE.PerspectiveCamera(42, 1, 0.5, 1400);
 
   /* ---------- 灯光 ---------- */
@@ -3055,7 +3075,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   var ground = new THREE.Mesh(gGeo, M.grass);
   ground.position.set(WPX / 2, 0, HPX / 2);
   ground.receiveShadow = true;
-  scene.add(ground);
+  mainWorld.add(ground);
 
   // 草地色块：低饱和 + 低不透明度，避免绘本风场景里出现突兀的浅色多边形
   for (var i = 0; i < 90; i++) {
@@ -3066,7 +3086,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     patch.rotation.x = -Math.PI / 2;
     patch.position.set(px, 0.6, pz);
     patch.receiveShadow = true;
-    scene.add(patch);
+    mainWorld.add(patch);
   }
 
   /* ---------- 石板路（连接各区域） ---------- */
@@ -3082,7 +3102,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       var s = .85 + Math.random() * .35; d.scale.set(s, 1, s);
       d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
     }
-    inst.receiveShadow = true; scene.add(inst);
+    inst.receiveShadow = true; mainWorld.add(inst);
   }
   // 村子→镇上主轴；村子→野外；村子→农田；→竹林
   road([[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]], 16);
@@ -3144,11 +3164,11 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     m.userData.baseY = h / 2;
     m.userData.h = h;
     m.userData.ghHouse = true;
-    scene.add(m); billboards.push(m);
+    mainWorld.add(m); billboards.push(m);
     // 石基底座，避免贴纸感（下探入地面，消除浮空）。吉卜力贴图自带水彩地面，不需要底座。
     if (!GHIBLI) {
       var base = new THREE.Mesh(new THREE.BoxGeometry(h * .55, 8, h * .22), lam(STYLE.stone));
-      base.position.set(wx, 0, wz); base.castShadow = true; scene.add(base);
+      base.position.set(wx, 0, wz); base.castShadow = true; mainWorld.add(base);
     }
     return m;
   }
@@ -3186,7 +3206,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       var l = new THREE.Mesh(new THREE.IcosahedronGeometry(b[3], 0), lm);
       l.position.set(b[0], b[1], b[2]); l.castShadow = true; g.add(l);
     });
-    scene.add(g);
+    mainWorld.add(g);
   }
   var TREES = [
     [6*T,10*T],[10*T,6*T],[26*T,10*T],[34*T,12*T],[40*T,6*T],[48*T,10*T],
@@ -3201,7 +3221,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       // 保留极少量近地草点做地面过渡，其余交给 AI 素材
       if (i % 2 === 0) {
         var b = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + Math.random() * 4, 0), M.l2);
-        b.position.set(px, 3, pz); b.castShadow = true; scene.add(b);
+        b.position.set(px, 3, pz); b.castShadow = true; mainWorld.add(b);
       }
     }
   }
@@ -3227,7 +3247,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     m.userData.nature = true;
     m.userData.natureKey = key;
     m.userData.h = h;
-    scene.add(m);
+    mainWorld.add(m);
     billboards.push(m);   // 复用建筑 billboard 的绕 Y 转向相机逻辑
   }
   // 点到线段距离：用于让蕨类/岩石避开石板路
@@ -3357,16 +3377,16 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   /* ---------- 池塘 / 农田 ---------- */
   var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 20), M.water);
   pond.rotation.x = -Math.PI / 2; pond.position.set(32 * T, 1.5, 44 * T);
-  scene.add(pond);
+  mainWorld.add(pond);
   var pondRing = new THREE.Mesh(new THREE.RingGeometry(68, 80, 20), M.stone);
   pondRing.rotation.x = -Math.PI / 2; pondRing.position.set(32 * T, 1.6, 44 * T);
-  scene.add(pondRing);
+  mainWorld.add(pondRing);
   // 农田田垄
   for (var i = 0; i < 8; i++) {
     var row = new THREE.Mesh(new THREE.BoxGeometry(180, 2, 12), M.soil);
-    row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); scene.add(row);
+    row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); mainWorld.add(row);
     var crop = new THREE.Mesh(new THREE.BoxGeometry(180, 1, 6), M.crop);
-    crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); scene.add(crop);
+    crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); mainWorld.add(crop);
   }
 
   /* ---------- 2D 虫子精灵（billboard，场景里飞） ---------- */
@@ -3396,7 +3416,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       new THREE.MeshLambertMaterial({ map: bugTexture(kind), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
     var home = { x: (10 + Math.random() * 68) * T, z: (8 + Math.random() * 46) * T };
     m.position.set(home.x, 16 + Math.random() * 14, home.z);
-    scene.add(m);
+    mainWorld.add(m);
     bugs.push({ mesh: m, home: home, phase: Math.random() * Math.PI * 2, sp: .4 + Math.random() * .5 });
   }
 
@@ -3667,8 +3687,130 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var ring = new THREE.Mesh(new THREE.RingGeometry(20, 26, 20),
       new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: .55, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 2, p.y);
-    scene.add(ring); pinRings.push(ring);
+    mainWorld.add(ring); pinRings.push(ring);
   });
+
+  /* ---------- 独立副本地图（用户明确要求：不复用主场景地图） ----------
+     三张副本各自有独立的地面、边界与装饰，进副本时 mainWorld 整层隐藏，
+     只显示当前副本地图 + 玩家 + 战斗实体，视觉上就是另一张图。
+     所有几何体程序化生成，不依赖外部素材，单文件版可直接运行。 */
+  var DG_THEMES = {
+    shui: { name: '荷塘秘境', center: { x: 22 * T, z: 43 * T }, half: { x: 18 * T, z: 16 * T },
+            ground: 0x6fae9b, wall: 0x4d8172, sky: 0xbfdcd2, fog: 0xa9ccc2, accent: 0x8fd6e8, kind: 'water' },
+    shan: { name: '幽篁竹海', center: { x: 44 * T, z: 16 * T }, half: { x: 18 * T, z: 16 * T },
+            ground: 0x6d9a5f, wall: 0x4a7040, sky: 0xc4ddb4, fog: 0xb0cda2, accent: 0xa5d68a, kind: 'bamboo' },
+    tian: { name: '金穗麦田', center: { x: 66 * T, z: 43 * T }, half: { x: 18 * T, z: 16 * T },
+            ground: 0xc9b268, wall: 0x9c8342, sky: 0xf0e2b8, fog: 0xe8dcae, accent: 0xffd95e, kind: 'field' }
+  };
+
+  function buildDungeonMap(id, th) {
+    var g = new THREE.Group(); g.visible = false;
+    var W = th.half.x * 2, H = th.half.z * 2;
+    // 独立地面：轻微起伏，主题色
+    var geo = new THREE.PlaneGeometry(W, H, 20, 16); geo.rotateX(-Math.PI / 2);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, Math.sin(x * .02) * Math.cos(z * .018) * 2.2);
+    }
+    geo.computeVertexNormals();
+    var floor = new THREE.Mesh(geo, lam(th.ground)); floor.receiveShadow = true; g.add(floor);
+    // 四周矮墙：明确副本边界，防止走出地图观感
+    var wallMat = lam(th.wall);
+    var wt = 2.2 * T, wh = 8 * T * 0.5;
+    [[0, -H / 2, W + wt, wt], [0, H / 2, W + wt, wt], [-W / 2, 0, wt, H], [W / 2, 0, wt, H]].forEach(function (w) {
+      var box = new THREE.Mesh(new THREE.BoxGeometry(w[2], wh * 2, w[3]), wallMat);
+      box.position.set(w[0], wh, w[1]); box.castShadow = true; box.receiveShadow = true; g.add(box);
+    });
+    // 主题装饰
+    if (th.kind === 'water') {
+      // 荷叶水面 + 芦苇 + 荷花
+      var water = new THREE.Mesh(new THREE.CircleGeometry(11 * T, 28),
+        lam(0x5fa9c4, { transparent: true, opacity: .82 }));
+      water.rotation.x = -Math.PI / 2; water.position.set(-7 * T, 1.2, -4 * T); g.add(water);
+      for (var a = 0; a < 16; a++) {
+        var ang = a / 16 * Math.PI * 2, rr = (5 + Math.random() * 5) * T;
+        var pad = new THREE.Mesh(new THREE.CircleGeometry((.9 + Math.random() * .7) * T, 12), lam(0x69a86a));
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(-7 * T + Math.cos(ang) * rr, 1.6, -4 * T + Math.sin(ang) * rr); g.add(pad);
+      }
+      for (var b = 0; b < 10; b++) {
+        var reed = new THREE.Mesh(new THREE.CylinderGeometry(.12 * T, .2 * T, (3 + Math.random() * 3) * T, 5), lam(0x7ba85c));
+        reed.position.set((Math.random() - .5) * W * .8, 2 * T, (Math.random() - .5) * H * .8); g.add(reed);
+      }
+    } else if (th.kind === 'bamboo') {
+      // 竹林：成簇竹竿 + 竹叶球（避开中心出生点，控制高度不遮挡视角）
+      for (var c = 0; c < 22; c++) {
+        var bx = (Math.random() - .5) * W * .82, bz = (Math.random() - .5) * H * .82;
+        if (Math.abs(bx) < 6 * T && Math.abs(bz) < 6 * T) continue;   // 中心留空给玩家
+        var bh = (2.2 + Math.random() * 2) * T;
+        var stalk = new THREE.Mesh(new THREE.CylinderGeometry(.22 * T, .3 * T, bh, 6), lam(0x6f9c4a));
+        stalk.position.set(bx, bh / 2, bz); g.add(stalk);
+        var crown = new THREE.Mesh(new THREE.IcosahedronGeometry((.8 + Math.random() * .5) * T, 0), lam(0x86b862));
+        crown.position.set(bx, bh, bz); g.add(crown);
+      }
+    } else {
+      // 麦田：成行麦穗 + 草垛（中心留空，高度压低）
+      for (var r = 0; r < 6; r++) {
+        for (var s = 0; s < 8; s++) {
+          var wx = (-7 + s * 1.9) * T, wz = (-5.5 + r * 2.2) * T;
+          if (Math.abs(wx) < 5 * T && Math.abs(wz) < 5 * T) continue;
+          var wheat = new THREE.Mesh(new THREE.ConeGeometry(.4 * T, (1.1 + Math.random() * .6) * T, 5), lam(0xe0c25c));
+          wheat.position.set(wx, .7 * T, wz); g.add(wheat);
+        }
+      }
+      for (var h = 0; h < 3; h++) {
+        var hay = new THREE.Mesh(new THREE.ConeGeometry(1.4 * T, 2 * T, 8), lam(0xb9984a));
+        hay.position.set((h % 2 ? 1 : -1) * 11 * T, 1 * T, (h < 2 ? -1 : 1) * 9 * T); g.add(hay);
+      }
+    }
+    // 回城传送门：副本内显眼光环（提示可返回主城）
+    var portal = new THREE.Mesh(new THREE.RingGeometry(2.6 * T, 3.2 * T, 24),
+      new THREE.MeshBasicMaterial({ color: th.accent, transparent: true, opacity: .75, side: THREE.DoubleSide }));
+    portal.rotation.x = -Math.PI / 2; portal.position.set(0, 2, 0); g.add(portal);
+    g.position.set(th.center.x, 0, th.center.z);
+    dungeonWorld.add(g);
+    dungeonMaps[id] = { group: g, theme: th, portal: portal };
+  }
+
+  // 进出副本：切换整层显隐，玩家瞬移到对应副本地图中心
+  function enterDungeonScene(id) {
+    var dm = dungeonMaps[id]; if (!dm) return null;
+    dungeonActive = id;
+    mainWorld.visible = false;
+    Object.keys(dungeonMaps).forEach(function (k) { dungeonMaps[k].group.visible = (k === id); });
+    dungeonWorld.visible = true;
+    dungeonTheme = { sky: dm.theme.sky, fog: dm.theme.fog };
+    applySkyTone();
+    var c = dm.theme.center;
+    player.x = c.x; player.z = c.z;
+    moveTarget = null; resetStick();
+    hero.position.set(player.x, HERO_ANKLE, player.z);
+    // 镜头焦点立即对准副本中心（否则停在原主城位置，只看到地图一角）
+    cam.x = c.x - cam.w / 2; cam.y = c.z - cam.h / 2;
+    sceneEl.classList.add('in-dungeon');
+    clampCam(); applyCam();
+    return { x: c.x, z: c.z };
+  }
+  function exitDungeonScene() {
+    dungeonActive = null; dungeonTheme = null;
+    dungeonWorld.visible = false;
+    Object.keys(dungeonMaps).forEach(function (k) { dungeonMaps[k].group.visible = false; });
+    mainWorld.visible = true;
+    sceneEl.classList.remove('in-dungeon');
+    applySkyTone();
+  }
+  // 玩家坐标夹取：副本内限制在当前地图墙内，主世界用全图范围
+  function clampPlayerXZ() {
+    if (dungeonActive && dungeonMaps[dungeonActive]) {
+      var c = dungeonMaps[dungeonActive].theme.center, h = dungeonMaps[dungeonActive].theme.half;
+      player.x = Math.max(c.x - h.x + 2 * T, Math.min(c.x + h.x - 2 * T, player.x));
+      player.z = Math.max(c.z - h.z + 2 * T, Math.min(c.z + h.z - 2 * T, player.z));
+    } else {
+      player.x = Math.max(0, Math.min(WPX, player.x));
+      player.z = Math.max(0, Math.min(HPX, player.z));
+    }
+  }
 
   /* ---------- 摄像机：第三人称跟随（镜头在角色背后） ---------- */
   var PITCH = 30 * Math.PI / 180;   // 俯角，锁死（对齐视频游戏 25°~35° 低机位）
@@ -4038,6 +4180,11 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var fogTint = wxNow.fog, rainTint = wxNow.rain;
     var sky = new THREE.Color(night ? STYLE.nightSky : STYLE.sky);
     var fogC = new THREE.Color(night ? STYLE.nightFog : STYLE.fog);
+    // 副本内用独立地图的天空/雾色（夜间略压暗），与主世界区分开
+    if (dungeonTheme) {
+      sky = new THREE.Color(dungeonTheme.sky); fogC = new THREE.Color(dungeonTheme.fog);
+      if (night) { sky.multiplyScalar(.82); fogC.multiplyScalar(.82); }  // 副本轻微压暗，保持主题色可辨
+    }
     // 雾天：灰白偏冷，能见度低；雨天：偏冷蓝灰
     if (fogTint > 0) { sky.lerp(new THREE.Color(0xc9d3d4), fogTint * .7); fogC.lerp(new THREE.Color(0xcbd5d6), fogTint * .85); }
     if (rainTint > 0) { sky.lerp(new THREE.Color(0x93a6b8), rainTint * .5); fogC.lerp(new THREE.Color(0x9fb0bd), rainTint * .5); }
@@ -4120,8 +4267,9 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     if (sa.mag > 0.01) {
       moveTarget = null;                          // 摇杆接管，取消点击目标
       var sspeed = MOVE.stickSpeed * dt * sa.mag; // 满推速度从 SCALE.move 读，轻推按比例变慢
-      player.x = Math.max(0, Math.min(WPX, player.x + sa.x * sspeed));
-      player.z = Math.max(0, Math.min(HPX, player.z + sa.z * sspeed));
+      player.x += sa.x * sspeed;
+      player.z += sa.z * sspeed;
+      clampPlayerXZ();                            // 副本内不越过独立地图边界
       faceMove(sa.x, sa.z);                       // 按行进方向切 8 方向
       walking = true;
       followPlayer();
@@ -4136,6 +4284,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       } else {
         var nx = ddx / dist, nz = ddz / dist;
         player.x += nx * step; player.z += nz * step;
+        clampPlayerXZ();              // 副本内不越过独立地图边界
         faceMove(nx, nz);             // 按行进方向切 8 方向
         walking = true;
         followPlayer();               // 镜头焦点跟随角色（保持第三人称构图）
@@ -4196,6 +4345,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     AREAS.bamboo = { x: 66 * T, y: 14 * T, name: '竹林' };
     AREAS.farm = { x: 12 * T, y: 48 * T, name: '农田' };
     buildPins();
+    // 预建三张独立副本地图（隐藏状态，进副本才显示）
+    Object.keys(DG_THEMES).forEach(function (id) { buildDungeonMap(id, DG_THEMES[id]); });
     fitCam();
     panTo(AREAS.village.x, AREAS.village.y, false);
     // 角色初始站在镜头焦点（村子），背对镜头
@@ -4248,7 +4399,14 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       clampCam(); applyCam();
       return true;
     },
-    endDrag: function () { dragFrozen = null; }
+    endDrag: function () { dragFrozen = null; },
+    // 独立副本地图：切换整层显隐 + 主题天空，供 rpg.js 调用
+    enterDungeonScene: enterDungeonScene,
+    exitDungeonScene: exitDungeonScene,
+    getDungeonScene: function () { return dungeonActive; },
+    getDungeonCenter: function (id) { var dm = dungeonMaps[id]; return dm ? { x: dm.theme.center.x, z: dm.theme.center.z } : null; },
+    // 退出副本回主城时把镜头焦点立即对准落点
+    snapCamTo: function (x, z) { cam.x = x - cam.w / 2; cam.y = z - cam.h / 2; clampCam(); applyCam(); }
   };
   // 供旧代码探测
   window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: true };
@@ -4980,22 +5138,56 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     G.dungeonRuns[id] = (G.dungeonRuns[id] || 0) + 1;
     persist();
     clearEntities();
-    api.moveTo(dg.arena.x, dg.arena.z);
+    // 切到独立副本地图（主世界整层隐藏，露出专属地面/边界/装饰）
+    if (api && typeof api.enterDungeonScene === 'function') {
+      var sc = api.enterDungeonScene(id);
+      if (sc) { dg.arena.x = sc.x; dg.arena.z = sc.z; }
+    } else {
+      api.moveTo(dg.arena.x, dg.arena.z);
+    }
     for (var i = 0; i < 4; i++) spawnBoss();
+    closeAllPanels();
     renderDungeon();
     var mm = $('rpgMmName'); if (mm) mm.textContent = dg.name;
-    toast('⚔️ 进入 ' + dg.name + '（Lv.' + dg.lv + ' ' + dg.diff + '）· 今日剩余 ' + (dg.daily - G.dungeonRuns[id]) + ' 次');
+    toast('⚔️ 进入 ' + dg.name + '（Lv.' + dg.lv + ' ' + dg.diff + '）· 独立地图 · 今日剩余 ' + (dg.daily - G.dungeonRuns[id]) + ' 次');
   }
   function exitDungeon() {
     if (!currentDungeon) { toast('当前不在副本中'); return; }
     var dg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
     currentDungeon = null;
     clearEntities();
-    if (dg && api) api.moveTo(dg.city.x, dg.city.z);
+    // 退出独立副本地图，恢复主世界整层
+    if (api && typeof api.exitDungeonScene === 'function') api.exitDungeonScene();
+    if (dg && api) {
+      api.moveTo(dg.city.x, dg.city.z);
+      if (typeof api.snapCamTo === 'function') api.snapCamTo(dg.city.x, dg.city.z);
+    }
     for (var i = 0; i < 4; i++) spawnBoss();
+    closeAllPanels();
     renderDungeon();
     var mm = $('rpgMmName'); if (mm) mm.textContent = '主城';
     toast('返回 ' + (dg ? dg.cityName : '主城'));
+  }
+  // 面板互斥切换：点一个入口，关掉其它所有面板 + 二级菜单，避免叠在一起/关不掉。
+  // 必须在模块作用域（不能在 buildUI 内部），否则 integrateButtons 等外部函数调不到。
+  function togglePanel(id, render) {
+    closeDetail();
+    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
+      if (x !== id && $(x)) $(x).classList.add('hidden');
+    });
+    var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
+    var el = $(id); if (!el) return;
+    var willShow = el.classList.contains('hidden');
+    el.classList.toggle('hidden');
+    if (willShow && render) render();
+  }
+  // 统一关闭所有浮层面板（进/出副本、二级菜单切换时调用），避免遮住场景
+  function closeAllPanels() {
+    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
+      var el = $(x); if (el) el.classList.add('hidden');
+    });
+    var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
+    closeDetail();
   }
 
   /* ============================ 3D 实体 ============================ */
@@ -5687,6 +5879,24 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-bag-qty{font-weight:700;font-size:15px;color:#4caf50;white-space:nowrap}' +
       // 梦幻式背包：一格一物，正方形格子 + 右下角数量
       '.rpg-bag h3,.rpg-shop h3{margin:0 0 4px;font-size:15px}' +
+      // 统一面板关闭按钮（×）：每个浮层右上角常驻，解决"打开后关不掉"
+      '.rpg-px{position:sticky;top:0;float:right;z-index:3;width:26px;height:26px;line-height:24px;text-align:center;border:1px solid #c62828;background:#fff;color:#c62828;border-radius:50%;font:800 18px/24px sans-serif;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.15)}' +
+      '.rpg-px:active{background:#ffebee}' +
+      // 幻兽二级菜单：点「幻兽」弹出，含 幻兽/图鉴/繁殖
+      '.rpg-petmenu{position:absolute;z-index:43;right:10px;bottom:62px;width:150px;background:var(--card,#fff);border:2px solid #d4af37;border-radius:12px;padding:6px;box-shadow:0 8px 26px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:4px}' +
+      '.rpg-petmenu.hidden{display:none}' +
+      '.rpg-petmenu button{padding:9px 10px;font:800 13px/1 var(--font-sans,sans-serif);border:1px solid rgba(212,175,55,.5);border-radius:8px;background:linear-gradient(180deg,#fffdf5,#fff3cf);color:#5a4a00;cursor:pointer;text-align:left}' +
+      '.rpg-petmenu button:active{background:#ffe9a8}' +
+      // 图鉴面板（RPG内嵌，不再切走主场景）
+      '.rpg-codex{position:absolute;z-index:41;right:16px;top:120px;width:min(92%,330px);max-height:calc(100% - 140px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:2px solid #7e57c2;border-radius:14px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-codex.hidden{display:none}' +
+      '.rpg-codex h3{margin:0 0 6px;font-size:15px;color:#6a1b9a}' +
+      '.rpg-codex .cx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}' +
+      '.rpg-codex .cx-cell{border:1px solid var(--border,#ddd);border-radius:8px;padding:6px 3px;text-align:center;background:#faf8ff;min-height:62px}' +
+      '.rpg-codex .cx-cell.got{background:linear-gradient(160deg,#fff6d8,#ffe9a8);border-color:#d4af37}' +
+      '.rpg-codex .cx-cell .cx-ic{font-size:22px;line-height:1.2}' +
+      '.rpg-codex .cx-cell .cx-nm{font-size:10px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rpg-codex .cx-cell .cx-st{font-size:9px;color:#8a6a00}' +
       '.rpg-bag-tabs{display:flex;gap:3px;margin:2px 0 6px;border-bottom:1px solid var(--border,#ddd);padding-bottom:4px}' +
       '.rpg-bag-tabs button{flex:1;padding:4px 2px;font-size:11px;font-weight:800;border:1px solid transparent;border-radius:5px;background:var(--muted,rgba(0,0,0,.05));color:var(--muted-foreground,#888);cursor:pointer;white-space:nowrap}' +
       '.rpg-bag-tabs button.on{border-color:#d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00}' +
@@ -5922,16 +6132,14 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   function buildUI() {
     injectCSS();
     var host = $('scene') || document.body;
-    // 面板互斥切换：点一个入口，关掉另外两个面板，避免叠在一起
-    function togglePanel(id, render) {
-      closeDetail();
-      ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
-        if (x !== id && $(x)) $(x).classList.add('hidden');
-      });
-      var el = $(id), willShow = el.classList.contains('hidden');
-      el.classList.toggle('hidden');
-      if (willShow && render) render();
-    }
+    // 关闭按钮事件委托：所有 .rpg-px 点一下就关掉所在面板
+    host.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('rpg-px')) {
+        var box = t.closest('.rpg-panel,.rpg-shop,.rpg-bag,.rpg-breed,.rpg-dungeon,.rpg-codex');
+        if (box) box.classList.add('hidden');
+      }
+    });
 
     var entry = document.createElement('button');
     entry.className = 'rpg-btn rpg-entry'; entry.id = 'rpgEntry'; entry.textContent = '🐾 幻兽';
@@ -5972,9 +6180,22 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var breed = document.createElement('div');
     breed.className = 'rpg-breed hidden'; breed.id = 'rpgBreed'; host.appendChild(breed);
 
-    // 副本浮层（三大区域主城 + 副本地图）
+    // 副本浮层（三大区域主城 + 独立副本地图）
     var dungeon = document.createElement('div');
     dungeon.className = 'rpg-dungeon hidden'; dungeon.id = 'rpgDungeon'; host.appendChild(dungeon);
+
+    // 图鉴浮层（RPG 内嵌，不切走主场景）
+    var codex = document.createElement('div');
+    codex.className = 'rpg-codex hidden'; codex.id = 'rpgCodex'; host.appendChild(codex);
+
+    // 幻兽二级菜单：幻兽 / 图鉴 / 繁殖
+    var petMenu = document.createElement('div');
+    petMenu.className = 'rpg-petmenu hidden'; petMenu.id = 'rpgPetMenu';
+    petMenu.innerHTML =
+      '<button data-pm="pet">🐾 幻兽</button>' +
+      '<button data-pm="codex">📚 图鉴</button>' +
+      '<button data-pm="breed">💕 繁殖</button>';
+    host.appendChild(petMenu);
 
     // 幻兽独立属性面板（遮罩 + 卡片）
     var mask = document.createElement('div');
@@ -6034,24 +6255,26 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   // 打开主游戏的旧 section（图鉴/养虫/集市/好友），并显示"返回场景"按钮。
   // 这些内容是主游戏的渲染逻辑，直接复用 switchTab，不重写，降低风险。
   function openLegacy(tab) {
-    closeDetail();
-    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) { var el = $(x); if (el) el.classList.add('hidden'); });
+    closeAllPanels();
     if (typeof window.switchTab === 'function') window.switchTab(tab);
     var back = $('rpgLegacyBack');
     if (!back) {
       back = document.createElement('button');
       back.id = 'rpgLegacyBack'; back.className = 'rpg-btn';
-      back.style.cssText = 'left:14px;top:14px;z-index:60;background:#37474f;color:#fff;font-size:13px;padding:8px 12px';
+      // 关键修复：switchTab 会隐藏 #scene 所在的 section，按钮放在 #scene 里会一起被隐藏 → 无法返回。
+      // 改挂到 body 并用 fixed 定位，确保任何 section 下都看得见、点得到。
+      back.style.cssText = 'position:fixed;left:14px;top:14px;z-index:9999;background:#37474f;color:#fff;font-size:13px;padding:8px 12px;border:0;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer';
       back.textContent = '‹ 返回游戏';
       back.onclick = function () {
         if (typeof window.switchTab === 'function') window.switchTab('collect');
         back.style.display = 'none';
       };
-      ($('scene') || document.body).appendChild(back);
+      document.body.appendChild(back);
     }
     back.style.display = 'block';
   }
-  // 底部功能栏：商店/角色/幻兽/背包/繁殖/副本/好友；场景里的重复入口隐藏，区域/缩放恢复原位
+  // 底部功能栏：商店/角色/幻兽/背包/副本/好友。
+  // 用户拍板：图鉴、繁殖收进「幻兽」二级菜单（幻兽/图鉴/繁殖），不再各自占一个按钮。
   function integrateButtons() {
     var host = $('scene'); if (!host) return;
     // 恢复上一版被收起的区域跳转与缩放
@@ -6061,7 +6284,6 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     ['rpgHeroEntry', 'rpgEntry', 'rpgBagEntry', 'rpgShopEntry'].forEach(function (id) {
       var el = $(id); if (el) el.style.display = 'none';
     });
-    // 底部只保留 rpg 功能栏一行：隐藏主游戏 tabs（采集/养虫/图鉴/集市/好友已并入功能栏）
     var tabs = $('tabs');
     if (tabs) tabs.style.display = 'none';
     var bar = document.createElement('div');
@@ -6070,9 +6292,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '<button data-fn="shop"><span class="fn-ic">🛒</span>商店</button>' +
       '<button data-fn="hero"><span class="fn-ic">🧍</span>角色</button>' +
       '<button data-fn="pet"><span class="fn-ic">🐾</span>幻兽</button>' +
-      '<button data-fn="codex"><span class="fn-ic">📚</span>图鉴</button>' +
       '<button data-fn="bag"><span class="fn-ic">🎒</span>背包</button>' +
-      '<button data-fn="breed"><span class="fn-ic">💕</span>繁殖</button>' +
       '<button data-fn="dungeon"><span class="fn-ic">🗺️</span>副本</button>' +
       '<button data-fn="social"><span class="fn-ic">🤝</span>好友</button>';
     if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(bar, tabs);
@@ -6080,24 +6300,34 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     bar.querySelectorAll('[data-fn]').forEach(function (b) {
       b.onclick = function () {
         var fn = b.getAttribute('data-fn');
+        var pm = $('rpgPetMenu');
+        if (fn === 'pet') {
+          // 幻兽：弹出二级菜单（幻兽/图鉴/繁殖），再点一次收起
+          if (pm) pm.classList.toggle('hidden');
+          return;
+        }
+        if (pm) pm.classList.add('hidden');
         if (fn === 'shop') { var e1 = $('rpgShopEntry'); if (e1) e1.click(); }
         else if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
-        else if (fn === 'pet') { var e3 = $('rpgEntry'); if (e3) e3.click(); }
         else if (fn === 'bag') { var e4 = $('rpgBagEntry'); if (e4) e4.click(); }
-        else if (fn === 'breed') {
-          closeDetail();
-          ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgDungeon'].forEach(function (x) { if ($(x)) $(x).classList.add('hidden'); });
-          var rb = $('rpgBreed'); if (rb) { rb.classList.toggle('hidden'); if (!rb.classList.contains('hidden')) renderBreed(); }
-        }
-        else if (fn === 'dungeon') {
-          closeDetail();
-          ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed'].forEach(function (x) { if ($(x)) $(x).classList.add('hidden'); });
-          var dg = $('rpgDungeon'); if (dg) { dg.classList.toggle('hidden'); if (!dg.classList.contains('hidden')) renderDungeon(); }
-        }
+        else if (fn === 'dungeon') { togglePanel('rpgDungeon', renderDungeon); }
         else if (fn === 'social') { openLegacy('social'); }
-        else if (fn === 'codex') { openLegacy('codex'); }
-        else if (fn === 'raise') { openLegacy('raise'); }
-        else if (fn === 'market') { openLegacy('market'); }
+      };
+    });
+    // 二级菜单三个入口
+    var pm = $('rpgPetMenu');
+    if (pm) pm.querySelectorAll('[data-pm]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-pm');
+        pm.classList.add('hidden');
+        if (k === 'pet') {
+          // 幻兽列表面板（点个体再开独立属性卡）
+          togglePanel('rpgPanel', renderPanel);
+        } else if (k === 'codex') {
+          togglePanel('rpgCodex', renderRpgCodex);
+        } else if (k === 'breed') {
+          togglePanel('rpgBreed', renderBreed);
+        }
       };
     });
     buildMiniMap(host);
@@ -6160,12 +6390,15 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       var a = AREAS[k], d = (a.x - p.x) * (a.x - p.x) + (a.y - p.z) * (a.y - p.z);
       if (d < bd) { bd = d; best = a.name; }
     });
-    var nm = $('rpgMmName'); if (nm && best) nm.textContent = best;
+    var nm = $('rpgMmName');
+    // 副本内保持副本名，不被主世界区域名覆盖
+    if (nm && best && !currentDungeon) nm.textContent = best;
   }
   function renderPanel() {
     var p = $('rpgPanel'); if (!p) return;
     settlePendingExp();   // 显示前兜底结算：运行期只要经验溢出就立刻升级，不再只靠启动时那一次
-    var head = '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>' +
+    var head = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🐾 幻兽栏 <span class="rpg-mini">捕捉网 ' + G.items.net + ' · 技能书 ' + G.items.book + ' · 必捕符 ' + (G.items[PERFECT_ITEM] || 0) + '</span></h3>' +
       '<div><span class="rpg-sublink" data-legacy="codex">📚 图鉴</span><span class="rpg-sublink" data-legacy="raise">🥚 养虫</span></div>';
     var team = teamPets();
     // 出战的排前面，一眼看清编队；每只幻兽保留自己的独立数据
@@ -6216,7 +6449,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   function renderBreed() {
     var box = $('rpgBreed'); if (!box) return;
     var now = Date.now();
-    var html = '<h3>💕 幻兽繁殖</h3>' +
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>💕 幻兽繁殖</h3>' +
       '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">同种同星·一公一母 · 亲本冷却 ' + Math.round(BREED.cooldownMs / 60000) + ' 分钟 · 一胎 ' + BREED.minEggs + '~' + BREED.maxEggs + ' 枚</div>';
 
     // —— 选亲本 ——
@@ -6272,13 +6506,42 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     });
   }
 
+  /* ---------------- 图鉴面板（RPG内嵌，不切走主场景） ---------------- */
+  function renderRpgCodex() {
+    var box = $('rpgCodex'); if (!box) return;
+    var codex = (window.__codex && typeof window.__codex.get === 'function') ? window.__codex.get() : {};
+    var src = (window.__codex && typeof window.__codex.species === 'function')
+      ? window.__codex.species() : (window.CONFIG && window.CONFIG.species) || [];
+    var species = src.length ? src : SPECIES;
+    var got = species.filter(function (s) { return !!codex[s.id]; }).length;
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>📚 图鉴 <span class="rpg-mini">' + got + '/' + species.length + '</span></h3>' +
+      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:4px">已发现 ' + got + ' 种 · 在菜园/野外发现新虫后自动录入</div>' +
+      '<div class="cx-grid">';
+    species.forEach(function (s) {
+      var own = codex[s.id];
+      html += '<div class="cx-cell' + (own ? ' got' : '') + '">' +
+        (own
+          ? '<div class="cx-ic">' + (s.emoji || '🦋') + '</div>' +
+            '<div class="cx-nm">' + esc(s.name || '') + '</div>' +
+            '<div class="cx-st">' + '★'.repeat(s.rarity || 1) + ' · ' + (own.score || 0) + '分</div>'
+          : '<div class="cx-ic" style="filter:grayscale(1);opacity:.4">❔</div>' +
+            '<div class="cx-nm" style="color:#999">未发现</div>' +
+            '<div class="cx-st">' + '★'.repeat(s.rarity || 1) + '</div>') +
+        '</div>';
+    });
+    html += '</div>';
+    box.innerHTML = html;
+  }
+
   /* ---------------- 副本面板 ---------------- */
   function renderDungeon() {
     var box = $('rpgDungeon'); if (!box) return;
     var day = todayKey();
     if (!G.dungeonRuns || G.dungeonRuns.day !== day) G.dungeonRuns = { day: day };
-    var html = '<h3>🗺️ 副本地图</h3>' +
-      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">三大区域各有主城，点「进入」传送到副本刷怪区 · 固定地图随机刷怪</div>';
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🗺️ 副本地图</h3>' +
+      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">三大区域各有独立副本地图（不复用主场景），点「进入」切换整张地图 · 固定地图随机刷怪</div>';
     DUNGEONS.forEach(function (dg) {
       var used = G.dungeonRuns[dg.id] || 0, left = dg.daily - used;
       var here = currentDungeon === dg.id;
@@ -6753,7 +7016,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var s = $('rpgShop'); if (!s) return;
     var coin = getCoin();
     checkMysteryRefresh();
-    var head = '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
+    var head = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
       '<div><span class="rpg-sublink" data-legacy="market">🏡 集市</span></div>' +
       '<div class="rpg-mini" style="margin-bottom:10px">打怪掉金币，在这里换捕捉道具</div>';
     // 神秘商店：每 2 小时刷新
@@ -6897,7 +7161,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   }
   function renderBag() {
     var s = $('rpgBag'); if (!s) return;
-    var head = '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span>' +
+    var head = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🎒 背包 <span class="rpg-shop-coin">🪙 ' + getCoin() + '</span>' +
       '<button id="rpgForgeEntry" class="rpg-forge-entry" title="用装备书+材料+体力打造装备">🔨 打造</button></h3>' +
       '<div class="rpg-bag-tabs">' + BAG_TABS.map(function (t) {
         return '<button data-bagtab="' + t.key + '" class="' + (bagTab === t.key ? 'on' : '') + '">' + t.name + '</button>';
@@ -6997,6 +7262,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var itemCount = BAG_ITEMS.reduce(function (a, it) { return a + (G.items[it.id] || 0); }, 0);
     var st = G.stamina, stPct = st.max > 0 ? Math.round(st.cur / st.max * 100) : 0;
     h.innerHTML =
+      '<button class="rpg-px" title="关闭">×</button>' +
       '<h3>🧍 人物 <span class="rpg-mini">乡下养虫少年</span></h3>' +
       '<div style="text-align:center;font-size:44px;line-height:1.2;margin:4px 0 8px">🧑‍🌾</div>' +
       '<div class="rpg-bag-stat"><span>所在地方</span><b>' + (reg ? reg.name : (main.region || '家乡')) + '</b></div>' +
@@ -7151,6 +7417,9 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     enterDungeon: enterDungeon,
     exitDungeon: exitDungeon,
     getDungeon: function () { return currentDungeon; },
+    getDungeonScene: function () { return (api && typeof api.getDungeonScene === 'function') ? api.getDungeonScene() : null; },
+    closeAllPanels: closeAllPanels,
+    renderRpgCodex: renderRpgCodex,
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
     addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },
