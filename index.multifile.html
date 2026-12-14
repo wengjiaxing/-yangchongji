@@ -867,6 +867,8 @@ window.__wallet = {
   spend: function(n){ if(typeof n!=='number' || n<0 || S.coin<n) return false; S.coin-=n; save(); if(typeof renderMarket==='function') renderMarket(); return true; },
   add: function(n){ S.coin+=(n||0); save(); if(typeof renderMarket==='function') renderMarket(); }
 };
+// 虫种桥：把 36 虫种唯一真源暴露给 rpg.js（CONFIG 是顶层 const，跨 script 块挂不到 window）
+window.CONFIG = CONFIG;
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
 const rnd = n => Math.floor(Math.random()*n);
@@ -2113,6 +2115,16 @@ const SPOT_BUGS={
 };
 function openSpot(id){
   const sp=CONFIG.spots.find(x=>x.id===id); if(!sp) return;
+  // v2.0：采集玩法删除，点场景里的点=进入对应区域副本打怪。虫卵来源改为繁殖产蛋。
+  const SPOT2DG={caiyuan:'tian',daotian:'tian',laoqiang:'tian',chitang:'shui',guanmu:'shan'};
+  const dg=SPOT2DG[id];
+  if(window.__rpg && typeof window.__rpg.enterDungeon==='function' && dg){
+    window.__rpg.enterDungeon(dg);
+    const bar=$('rpgDungeon'); // 同步打开副本面板显示维度信息
+    if(bar){ ['rpgPanel','rpgShop','rpgBag','rpgHero','rpgBreed'].forEach(x=>{const e=$(x);if(e)e.classList.add('hidden');}); bar.classList.remove('hidden'); }
+    return;
+  }
+  // 回退（?rpg=0）：仍走旧采集特写
   if(spotLocked(sp)){ toast('去集市花 '+sp.cost+' 金币解锁'); switchTab('market'); return; }
   currentSpot=sp;
   const art=$('svArt');
@@ -2627,6 +2639,7 @@ function refreshAll(){
   $('coinVal').textContent=S.coin;
   renderScene(); renderSpots(); renderRaise(); renderCodex(); renderMarket(); renderSocial(); updateBubble();
 }
+window.switchTab=switchTab; // 供 rpg.js 的图鉴/养虫/集市/好友入口复用
 document.querySelectorAll('.tab').forEach(el=>el.onclick=()=>switchTab(el.dataset.t));
 let lastRevealedId=null;
 let lastRevealedWasNew=false; // 本次破茧是否为首次发现（不看 newIds，避免已拥有的虫重复播特效）
