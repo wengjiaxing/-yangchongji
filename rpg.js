@@ -1643,6 +1643,13 @@
       '.rpg-sex{display:inline-block;min-width:16px;padding:0 3px;margin-right:2px;border-radius:4px;font:800 11px/1.5 var(--font-sans,sans-serif);text-align:center;vertical-align:middle}' +
       '.rpg-sex.m{background:#e3f2fd;color:#1565c0;border:1px solid #90caf9}' +
       '.rpg-sex.f{background:#fce4ec;color:#c2185b;border:1px solid #f48fb1}' +
+      // 幻兽栏头像展示图 + 图上性别角标（♂公蓝 / ♀母粉）
+      '.rpg-pet{display:flex;gap:8px;align-items:flex-start}' +
+      '.rpg-pet-main{flex:1;min-width:0}' +
+      '.rpg-pet-avatar{position:relative;flex:0 0 46px;width:46px;height:46px;border-radius:10px;border:1px solid rgba(126,87,194,.5);background:radial-gradient(circle at 50% 35%,#fff,#e9defc);display:flex;align-items:center;justify-content:center;font-size:28px;line-height:1;overflow:visible;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}' +
+      '.rpg-pet-avatar .rpg-sex-pin{position:absolute;right:-5px;bottom:-5px;width:19px;height:19px;line-height:17px;text-align:center;border-radius:50%;font:800 13px/17px var(--font-sans,sans-serif);box-shadow:0 2px 5px rgba(0,0,0,.35)}' +
+      '.rpg-sex-pin.m{background:#e3f2fd;color:#1565c0;border:1.5px solid #90caf9}' +
+      '.rpg-sex-pin.f{background:#fce4ec;color:#c2185b;border:1.5px solid #f48fb1}' +
       // 图鉴弹窗：遮罩 + 居中卡片，点遮罩/×/ESC 都能关
       '.rpg-codex-mask{position:absolute;inset:0;z-index:42;background:rgba(0,0,0,.52)}' +
       '.rpg-codex-mask.hidden{display:none}' +
@@ -1769,6 +1776,10 @@
       '.rpg-petview .pv-portrait{font-size:50px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}' +
       '.rpg-petview .pv-wuxing{position:absolute;left:3px;top:3px;width:20px;height:20px;line-height:18px;text-align:center;font-size:12px;font-weight:800;border-radius:5px;border:1px solid rgba(255,255,255,.7);text-shadow:0 1px 2px #000;box-shadow:0 2px 5px rgba(0,0,0,.4)}' +
       '.rpg-petview .pv-type{position:absolute;right:3px;top:3px;font-size:9px;font-weight:800;padding:1px 4px;border-radius:5px;background:rgba(6,20,30,.72);border:1px solid rgba(255,255,255,.35);text-shadow:0 1px 2px #000}' +
+      // 展示图上的性别符号：左下角大圆标（♂公蓝 / ♀母粉）
+      '.rpg-petview .pv-sex{position:absolute;left:5px;bottom:18px;width:26px;height:26px;line-height:24px;text-align:center;border-radius:50%;font:800 17px/24px var(--font-sans,sans-serif);box-shadow:0 2px 7px rgba(0,0,0,.5);text-shadow:none}' +
+      '.rpg-petview .pv-sex.m{background:#e3f2fd;color:#0d47a1;border:2px solid #64b5f6}' +
+      '.rpg-petview .pv-sex.f{background:#fce4ec;color:#ad1457;border:2px solid #f06292}' +
       '.rpg-petview .pv-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:2px 3px;background:rgba(6,20,30,.7);font-size:9px;color:#ffe9a8}' +
       '.rpg-petview .pv-foot button{padding:0 3px;height:14px;line-height:12px;font-size:8px;font-weight:800;border:1px solid #d4af37;border-radius:3px;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00;cursor:pointer}' +
       '.rpg-petview .pv-foot button.red{background:linear-gradient(180deg,#e53935,#b71c1c);color:#fff;border-color:#ff8a80}' +
@@ -2228,7 +2239,12 @@
         var sk = skillById(id);
         return '<span class="rpg-skill">' + sk.name + (sk.elem ? '·' + ELEM_NAME[sk.elem] : '') + '</span>';
       }).join('');
+      var avatarSp = findSpecies(x.sid);
+      var sexCls = x.sex === 'F' ? 'f' : 'm', sexSym = x.sex === 'F' ? '♀' : '♂';
       return '<div class="rpg-pet ' + (inTeam ? 'active' : '') + '">' +
+        '<div class="rpg-pet-avatar" title="' + (x.sex === 'F' ? '母' : '公') + '">' + (avatarSp && avatarSp.emoji ? avatarSp.emoji : '🐛') +
+          '<span class="rpg-sex-pin ' + sexCls + '">' + sexSym + '</span></div>' +
+        '<div class="rpg-pet-main">' +
         '<div>' + sexBadge(x.sex) + '<b class="rpg-name" data-detail="' + x.uid + '">' + esc(x.name) + '</b> ' +
         '<span class="rpg-mini">Lv.' + (x.level || 1) + '</span> <span class="rpg-stars">' + starGlyph(x.star, 16) + '</span> ' +
         '<span class="rpg-mini">' + (inTeam ? '出战' : '待命') + ' · ' + ELEM_NAME[elem] + ' · ' + skills.length + '/' + st.slot + '格</span></div>' +
@@ -2238,7 +2254,7 @@
         '<button class="rpg-act ' + (inTeam ? 'red' : '') + '" data-act="' + x.uid + '">' + (inTeam ? '下阵' : '上阵') + '</button> ' +
         '<button class="rpg-act detail" data-detail="' + x.uid + '">属性</button> ' +
         '<button class="rpg-act book" data-book="' + x.uid + '">打书 (-1)</button>' +
-        '</div>';
+        '</div></div>';
     }).join('');
     p.innerHTML = head + list + '<div class="rpg-mini">击败 ' + G.bossKills + ' · 捕获 ' + G.captures + ' · 战败 ' + G.defeats + ' · 出战 ' + team.length + '/' + TEAM_SIZE + '</div>';
     p.querySelectorAll('[data-act]').forEach(function (b) {
@@ -2560,6 +2576,7 @@
                 '<span class="pv-wuxing" style="color:' + WUXING_COLOR[wx] + ';background:rgba(0,0,0,.35)">' + wx + '</span>' +
                 '<span class="pv-type" style="color:' + tpInfo.color + '">' + tpInfo.name + '</span>' +
                 '<span class="pv-portrait">' + (sp.emoji || '🦋') + '</span>' +
+                '<span class="pv-sex ' + (x.sex === 'F' ? 'f' : 'm') + '" title="' + (x.sex === 'F' ? '母' : '公') + '">' + (x.sex === 'F' ? '♀' : '♂') + '</span>' +
                 '<div class="pv-foot">' +
                   '<button id="rpgDetailTeam" class="' + (inTeam ? 'red' : '') + '">' + (inTeam ? '下阵' : '参战') + '</button>' +
                   '<button id="rpgNameBtn">改名</button></div>' +

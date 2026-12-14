@@ -438,3 +438,17 @@
 - 更新 `tools/verify-dungeon.js` 虫种池测试：改为跳 BOSS 波击杀验证（第1波已无 BOSS）。
 - 回归全绿：verify-exit-social 18/18、verify-ui-fixes 29/29、verify-codex-sex-sort 18/18、verify-dungeon 8/8、verify-shop/bag/breed 8/8/species/drop-ttl 5/5、test-new-features、test-rotation 8/8。
 - 已重跑 `python build-standalone.py` 重建 index.html（6.14MB）。
+
+---
+
+## v2.5 体验修复（2026-12-14 五次反馈：展示图性别符号）
+
+> 用户反馈：公母标签要显示在幻兽栏与属性面板的「幻兽展示图」里，用男女符号表示。
+
+### 修复清单
+1. **幻兽栏头像展示图 + 性别符号**：原先每只幻兽只有纯文字、名字前一个小 ♂/♀ 徽标，没有展示图。→ 每只加 46px 头像展示图（用虫种 emoji），右下角叠圆形性别角标（♂公蓝 / ♀母粉），`rpg-pet` 改 flex 布局头像+信息。
+2. **属性面板大展示图性别符号**：原先大 emoji 展示图（`.rpg-petview`）只有五行/类型角标，没有性别。→ 展示图左下角加 26px 大圆形性别符号（♂蓝/♀粉），不与左上角五行、右上角类型、底部按钮冲突，切换幻兽时随当前宝宝更新。
+
+### 验证
+- 新增 `tools/verify-sex-avatar.js`：11/11 通过（5只头像图+符号+配色一致、属性面板展示图符号+配色、切换幻兽符号仍有效、零页面错误）。
+- 新增 `tools/shot-sex-avatar.js`：幻兽栏 + 属性面板截图核对视觉正确。
