@@ -88,16 +88,14 @@ const puppeteer = require('puppeteer-core');
   ok(exit.cur === null && exit.scene === null, '退出副本，场景回到主世界');
   ok(!/in-dungeon/.test(exit.cls), '退出后移除 in-dungeon 标记');
 
-  console.log('=== 6. 旧图鉴入口返回游戏按钮仍可用 ===');
-  await p.evaluate(() => { if (window.__rpg.closeAllPanels) window.__rpg.closeAllPanels(); window.switchTab('codex'); });
-  await new Promise(r => setTimeout(r, 200));
-  // 模拟 openLegacy 的返回按钮存在性（通过社交入口触发）
+  console.log('=== 6. 好友弹窗（不再 switchTab 切走主场景）===');
+  await p.evaluate(() => { if (window.__rpg.closeAllPanels) window.__rpg.closeAllPanels(); });
   await click('[data-fn="social"]');
-  const back = await p.evaluate(() => { const b = document.getElementById('rpgLegacyBack'); return b && getComputedStyle(b).display !== 'none' && getComputedStyle(b).position === 'fixed'; });
-  ok(back, '返回游戏按钮 fixed 定位且可见');
-  await click('#rpgLegacyBack');
-  const backOk = await p.evaluate(() => { const e = document.getElementById('tab-collect'); return e && !e.classList.contains('hidden'); });
-  ok(backOk, '点返回游戏回到主场景');
+  ok(await shown('rpgSocial'), '好友按钮打开弹窗');
+  const mainVisible2 = await p.evaluate(() => { const e = document.getElementById('tab-collect'); return e && !e.classList.contains('hidden'); });
+  ok(mainVisible2, '好友弹窗下主场景仍可见');
+  await click('#rpgSocial .rpg-px');
+  ok(!(await shown('rpgSocial')), '好友弹窗可关闭');
 
   ok(errs.length === 0, '零页面错误（' + errs.length + '）');
   if (errs.length) console.log(errs.slice(0, 5));

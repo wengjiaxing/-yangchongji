@@ -401,3 +401,20 @@
 - 新增 `tools/shot-codex.js`：图鉴弹窗 + 幻兽栏截图核对，视觉正确。
 - 回归全绿：verify-ui-fixes 28/28、verify-dungeon 8/8、verify-breed 8/8、verify-drop-ttl 5/5、verify-shop / verify-bag / verify-species / verify-react、test-rotation 8/8、test-new-features（顺手修复其过时的入口选择器）。
 - 已重跑 `python build-standalone.py` 重建 index.html（6.12MB）。
+
+---
+
+## v2.3 体验修复（2026-12-14 三次反馈：退出副本/好友弹窗）
+
+> 用户实测反馈 2 点：副本里找不到退出按钮、好友页要做成弹窗。逐条修复并脚本+截图验证。
+
+### 修复清单
+1. **副本内常驻「退出副本」按钮**：原先退出副本只能打开副本面板再点卡片上的「返回」，用户进副本后看不到明显出口。→ 新增 `rpgExitDungeon` 场景左上常驻红按钮（`🏠 退出副本·水乡`），只要 `currentDungeon` 非空就显示，点一下直接 `exitDungeon()` 回主城；回主城自动隐藏，200ms 循环同步状态，不依赖打开任何面板。
+2. **好友页改弹窗**：原先底部「好友」走 `openLegacy('social')` → `switchTab('social')` 切走主场景整页（同图鉴老问题）。→ 主游戏加 `window.__social` 桥（`friends()/ranks()/give(i)`），RPG 侧新增 `rpgSocial` 遮罩弹窗：3 位好友「索要」按钮（走桥写入图鉴并刷新排行）+ 排行榜（我+5 NPC），× / 遮罩 / 底部关闭 / ESC 四路可关；与图鉴弹窗、其它面板互相互斥。
+
+### 验证
+- 新增 `tools/verify-exit-social.js`：18/18 通过（进出副本按钮显隐、文案、场景切层、点按钮回主城；好友弹窗开/关四路、主场景不切走、3好友+6排行、索要写入图鉴、面板互斥）。
+- 新增 `tools/shot-exit-social.js`：副本退出按钮 + 好友弹窗截图核对，视觉正确。
+- 更新 `tools/verify-ui-fixes.js` 第6节（旧好友返回按钮测试改为好友弹窗测试）：29/29 通过。
+- 回归全绿：verify-codex-sex-sort 18/18、verify-dungeon 8/8、verify-breed 8/8、verify-drop-ttl 5/5、verify-shop/bag/species、test-new-features、test-rotation 8/8。
+- 已重跑 `python build-standalone.py` 重建 index.html（6.13MB）。

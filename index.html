@@ -906,6 +906,24 @@ window.__codex = {
   },
   has: function(id){ return !!(S.codex && S.codex[id]); }
 };
+// 好友桥：供 rpg 弹窗读取好友/排行数据并执行「索要」，不再 switchTab 切走主场景
+window.__social = {
+  friends: function(){ return CONFIG.friends || []; },
+  ranks: function(){
+    var myScore=Object.values(S.codex).reduce(function(a,c){return a+c.score;},0);
+    return [{name:'我',score:myScore,me:true}].concat(CONFIG.npcRanks||[]).sort(function(a,b){return b.score-a.score;});
+  },
+  give: function(i){
+    var f=(CONFIG.friends||[])[i]; if(!f) return null;
+    var id=f.give.find(function(g){return !S.codex[g];});
+    if(!id) return { none:true, name:f.name };
+    var sp=spById(id), isNew=!S.codex[id];
+    S.codex[id]={score:scoreOf(sp,'common'),cond:'common',at:Date.now(),self:false};
+    if(isNew) markNew(id);
+    save(); refreshAll();
+    return { name:sp.name };
+  }
+};
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
 const rnd = n => Math.floor(Math.random()*n);
@@ -5184,7 +5202,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   // 面板互斥切换：点一个入口，关掉其它所有面板 + 二级菜单，避免叠在一起/关不掉。
   // 必须在模块作用域（不能在 buildUI 内部），否则 integrateButtons 等外部函数调不到。
   function togglePanel(id, render) {
-    closeDetail(); closeCodex();
+    closeDetail(); closeCodex(); closeSocial();
     ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
       if (x !== id && $(x)) $(x).classList.add('hidden');
     });
@@ -5196,7 +5214,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   }
   // 图鉴弹窗开关：遮罩 + 卡片同显同隐，任何其它面板打开时都会先关掉它
   function openCodex() {
-    closeDetail();
+    closeDetail(); closeSocial();
     ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
@@ -5210,12 +5228,28 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     if (mask) mask.classList.add('hidden');
     if (box) box.classList.add('hidden');
   }
+  // 好友弹窗开关：与图鉴弹窗同款互斥逻辑
+  function openSocial() {
+    closeDetail(); closeCodex();
+    ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
+      var el = $(x); if (el) el.classList.add('hidden');
+    });
+    var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
+    var mask = $('rpgSocialMask'), box = $('rpgSocial');
+    if (mask) mask.classList.remove('hidden');
+    if (box) { box.classList.remove('hidden'); renderRpgSocial(); }
+  }
+  function closeSocial() {
+    var mask = $('rpgSocialMask'), box = $('rpgSocial');
+    if (mask) mask.classList.add('hidden');
+    if (box) box.classList.add('hidden');
+  }
   // 统一关闭所有浮层面板（进/出副本、二级菜单切换时调用），避免遮住场景
   function closeAllPanels() {
     ['rpgPanel', 'rpgShop', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
-    closeCodex();
+    closeCodex(); closeSocial();
     var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
     closeDetail();
   }
@@ -5956,6 +5990,25 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-codex .cx-cell .cx-st{font-size:9px;color:#8a6a00}' +
       '.rpg-codex .cx-closebar{display:flex;justify-content:flex-end;margin-top:8px}' +
       '.rpg-codex .cx-closebar button{padding:6px 16px;border:1px solid #7e57c2;border-radius:8px;background:#7e57c2;color:#fff;font:800 12px var(--font-sans,sans-serif);cursor:pointer}' +
+      // 好友弹窗（遮罩 + 居中卡片）
+      '.rpg-social{position:absolute;z-index:43;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,430px);max-height:calc(100% - 90px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card,#fff);color:var(--foreground,#222);border:2px solid #2e7d32;border-radius:14px;padding:12px;box-shadow:0 12px 46px rgba(0,0,0,.45);font:13px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-social.hidden{display:none}' +
+      '.rpg-social h3{margin:0 0 4px;font-size:15px;color:#2e7d32}' +
+      '.rpg-social h4{margin:10px 0 2px;font-size:12px;color:#555}' +
+      '.rpg-social .sf{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border,#eee)}' +
+      '.rpg-social .sf .ic{font-size:24px}' +
+      '.rpg-social .sf .info{flex:1;min-width:0}' +
+      '.rpg-social .sf .nm{font-size:12px;font-weight:800}' +
+      '.rpg-social .sf .ds{font-size:10px;color:var(--muted-foreground,#888);margin-top:1px;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-social .sf button{padding:5px 9px;border:1px solid #2e7d32;border-radius:7px;background:#2e7d32;color:#fff;font:800 11px var(--font-sans,sans-serif);cursor:pointer;white-space:nowrap}' +
+      '.rpg-social .rk{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:12px}' +
+      '.rpg-social .rk .no{width:18px;font-weight:800;color:var(--muted-foreground,#888);text-align:center}' +
+      '.rpg-social .rk .no.top3{color:#d4af37}' +
+      '.rpg-social .rk .nm{flex:1}' +
+      '.rpg-social .rk.me{background:var(--lime,#eaf5d0);border-radius:6px;padding:5px 4px;font-weight:800}' +
+      '.rpg-social .rk .sc{font-weight:800;color:#2e7d32}' +
+      '.rpg-social .soc-closebar{display:flex;justify-content:flex-end;margin-top:10px}' +
+      '.rpg-social .soc-closebar button{padding:6px 16px;border:1px solid #2e7d32;border-radius:8px;background:#2e7d32;color:#fff;font:800 12px var(--font-sans,sans-serif);cursor:pointer}' +
       '.rpg-bag-tabs{display:flex;gap:3px;margin:2px 0 6px;border-bottom:1px solid var(--border,#ddd);padding-bottom:4px}' +
       '.rpg-bag-tabs button{flex:1;padding:4px 2px;font-size:11px;font-weight:800;border:1px solid transparent;border-radius:5px;background:var(--muted,rgba(0,0,0,.05));color:var(--muted-foreground,#888);cursor:pointer;white-space:nowrap}' +
       '.rpg-bag-tabs button.on{border-color:#d4af37;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#3a2a00}' +
@@ -5989,6 +6042,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-act.book{background:#9c27b0}' +
       '.rpg-capture{left:50%;bottom:120px;transform:translateX(-50%);background:#e91e63;color:#fff;font-size:15px;padding:12px 22px;display:none}' +
       '.rpg-portal{left:50%;bottom:176px;transform:translateX(-50%);background:linear-gradient(135deg,#5a7ab0,#3a6ab0);color:#fff;font-size:13px;padding:9px 18px;display:none;box-shadow:0 4px 14px rgba(58,106,176,.5)}' +
+      // 副本内常驻「退出副本」：进副本即在场景左上常显，随时可点回主城
+      '.rpg-exit-dungeon{left:9px;top:52px;background:linear-gradient(135deg,#e53935,#b71c1c);color:#fff;font-size:13px;padding:8px 13px;display:none;box-shadow:0 4px 14px rgba(183,28,28,.5);border:1px solid #ff8a80}' +
       '.rpg-toast{position:absolute;z-index:50;left:50%;top:70px;transform:translateX(-50%);background:rgba(20,20,20,.85);color:#fff;border-radius:10px;padding:9px 16px;font:13px/1.4 sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;max-width:80vw;text-align:center}' +
       '.rpg-toast.show{opacity:1}' +
       '.rpg-float{position:absolute;z-index:35;font:700 15px/1 sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;transform:translate(-50%,-50%)}' +
@@ -6195,16 +6250,17 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     host.addEventListener('click', function (e) {
       var t = e.target;
       if (t && t.classList && t.classList.contains('rpg-px')) {
-        var box = t.closest('.rpg-panel,.rpg-shop,.rpg-bag,.rpg-breed,.rpg-dungeon,.rpg-codex');
+        var box = t.closest('.rpg-panel,.rpg-shop,.rpg-bag,.rpg-breed,.rpg-dungeon,.rpg-codex,.rpg-social');
         if (box) {
           box.classList.add('hidden');
           if (box.id === 'rpgCodex') closeCodex();   // 图鉴弹窗连同遮罩一起关
+          if (box.id === 'rpgSocial') closeSocial(); // 好友弹窗连同遮罩一起关
         }
       }
     });
     // ESC 关闭图鉴弹窗（桌面端多一条退路）
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeCodex();
+      if (e.key === 'Escape') { closeCodex(); closeSocial(); }
     });
 
     var entry = document.createElement('button');
@@ -6257,6 +6313,13 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var codex = document.createElement('div');
     codex.className = 'rpg-codex hidden'; codex.id = 'rpgCodex'; host.appendChild(codex);
 
+    // 好友弹窗（遮罩 + 居中卡片，不切走主场景）
+    var socialMask = document.createElement('div');
+    socialMask.className = 'rpg-codex-mask hidden'; socialMask.id = 'rpgSocialMask';
+    socialMask.onclick = closeSocial; host.appendChild(socialMask);
+    var social = document.createElement('div');
+    social.className = 'rpg-social hidden'; social.id = 'rpgSocial'; host.appendChild(social);
+
     // 幻兽二级菜单：幻兽 / 图鉴 / 繁殖
     var petMenu = document.createElement('div');
     petMenu.className = 'rpg-petmenu hidden'; petMenu.id = 'rpgPetMenu';
@@ -6298,6 +6361,12 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     portalBtn.className = 'rpg-btn rpg-portal'; portalBtn.id = 'rpgPortal'; portalBtn.style.display = 'none';
     portalBtn.textContent = '🌀 进入副本'; host.appendChild(portalBtn);
     portalBtn.onclick = function () { if (nearPortalId) enterDungeon(nearPortalId); };
+
+    // 副本内常驻退出按钮：进副本即显示，点一下回主城（不依赖打开副本面板）
+    var exitBtn = document.createElement('button');
+    exitBtn.className = 'rpg-btn rpg-exit-dungeon'; exitBtn.id = 'rpgExitDungeon';
+    exitBtn.style.display = 'none'; exitBtn.textContent = '🏠 退出副本'; host.appendChild(exitBtn);
+    exitBtn.onclick = function () { exitDungeon(); };
 
     var toastEl = document.createElement('div');
     toastEl.className = 'rpg-toast'; toastEl.id = 'rpgToast'; host.appendChild(toastEl);
@@ -6380,7 +6449,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         else if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
         else if (fn === 'bag') { var e4 = $('rpgBagEntry'); if (e4) e4.click(); }
         else if (fn === 'dungeon') { togglePanel('rpgDungeon', renderDungeon); }
-        else if (fn === 'social') { openLegacy('social'); }
+        else if (fn === 'social') { openSocial(); }
       };
     });
     // 二级菜单三个入口
@@ -6622,6 +6691,50 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     html += '</div><div class="cx-closebar"><button id="rpgCodexDone">关闭</button></div>';
     box.innerHTML = html;
     var done = $('rpgCodexDone'); if (done) done.onclick = closeCodex;
+  }
+
+  /* ---------------- 好友弹窗（索要 + 排行榜，走主游戏桥） ---------------- */
+  function renderRpgSocial() {
+    var box = $('rpgSocial'); if (!box) return;
+    var friends = (window.__social && typeof window.__social.friends === 'function') ? window.__social.friends() : [];
+    var ranks = (window.__social && typeof window.__social.ranks === 'function') ? window.__social.ranks() : [];
+    var html = '<button class="rpg-px" title="关闭">×</button>' +
+      '<h3>🤝 好友交换</h3>' +
+      '<div class="rpg-mini" style="font-size:11px;color:#888">找好友索要异地独占虫，集齐图鉴 · 点遮罩/×/ESC 关闭</div>' +
+      '<h4>👥 好友</h4>';
+    if (!friends.length) {
+      html += '<div class="rpg-mini" style="color:#888">暂无好友数据</div>';
+    } else {
+      friends.forEach(function (f, i) {
+        var names = (f.give || []).map(function (id) {
+          var sp = findSpecies(id); return sp ? sp.name : id;
+        }).join('、');
+        html += '<div class="sf"><div class="ic">' + (f.emoji || '👤') + '</div>' +
+          '<div class="info"><div class="nm">' + esc(f.name) + ' · ' + esc(f.region) + '</div>' +
+          '<div class="ds">可交换：' + esc(names) + '</div></div>' +
+          '<button data-give="' + i + '">索要</button></div>';
+      });
+    }
+    html += '<h4>🏆 排行榜 <span class="rpg-mini">按图鉴评分</span></h4>';
+    ranks.forEach(function (p, i) {
+      html += '<div class="rk' + (p.me ? ' me' : '') + '">' +
+        '<div class="no' + (i < 3 ? ' top3' : '') + '">' + (i + 1) + '</div>' +
+        '<div class="nm">' + esc(p.name) + (p.me ? '（我）' : '') + '</div>' +
+        '<div class="sc">' + (p.score || 0) + '</div></div>';
+    });
+    html += '<div class="soc-closebar"><button id="rpgSocialDone">关闭</button></div>';
+    box.innerHTML = html;
+    box.querySelectorAll('[data-give]').forEach(function (b) {
+      b.onclick = function () {
+        var i = +b.getAttribute('data-give');
+        var res = (window.__social && typeof window.__social.give === 'function') ? window.__social.give(i) : null;
+        if (!res) { toast('好友数据未就绪'); return; }
+        if (res.none) { toast('这位好友的虫子你都有了'); return; }
+        renderRpgSocial();   // 刷新列表（可交换项减少）+ 排行榜（我的分数更新）
+        toast('收到 ' + res.name + '！已录入图鉴');
+      };
+    });
+    var done = $('rpgSocialDone'); if (done) done.onclick = closeSocial;
   }
 
   /* ---------------- 副本面板 ---------------- */
@@ -7435,6 +7548,13 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       } else {
         capBtn.textContent = '🕸 捕捉幻兽';
       }
+      // 副本内常驻「退出副本」按钮：只要进了副本就显示，随时可点回主城
+      var eb = $('rpgExitDungeon');
+      if (eb) {
+        eb.style.display = currentDungeon ? 'block' : 'none';
+        var cur = currentDungeon ? DUNGEONS.find(function (d) { return d.id === currentDungeon; }) : null;
+        eb.textContent = '🏠 退出副本' + (cur ? '·' + cur.name.split('·')[0] : '');
+      }
       // 场景传送门：主城中靠近传送门时显示"进入副本"按钮
       var pb = $('rpgPortal');
       if (pb) {
@@ -7506,6 +7626,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     openCodex: openCodex,
     closeCodex: closeCodex,
     renderRpgCodex: renderRpgCodex,
+    openSocial: openSocial,
+    closeSocial: closeSocial,
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
     addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },

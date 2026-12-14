@@ -887,6 +887,24 @@ window.__codex = {
   },
   has: function(id){ return !!(S.codex && S.codex[id]); }
 };
+// 好友桥：供 rpg 弹窗读取好友/排行数据并执行「索要」，不再 switchTab 切走主场景
+window.__social = {
+  friends: function(){ return CONFIG.friends || []; },
+  ranks: function(){
+    var myScore=Object.values(S.codex).reduce(function(a,c){return a+c.score;},0);
+    return [{name:'我',score:myScore,me:true}].concat(CONFIG.npcRanks||[]).sort(function(a,b){return b.score-a.score;});
+  },
+  give: function(i){
+    var f=(CONFIG.friends||[])[i]; if(!f) return null;
+    var id=f.give.find(function(g){return !S.codex[g];});
+    if(!id) return { none:true, name:f.name };
+    var sp=spById(id), isNew=!S.codex[id];
+    S.codex[id]={score:scoreOf(sp,'common'),cond:'common',at:Date.now(),self:false};
+    if(isNew) markNew(id);
+    save(); refreshAll();
+    return { name:sp.name };
+  }
+};
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
 const rnd = n => Math.floor(Math.random()*n);
