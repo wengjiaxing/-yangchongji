@@ -418,3 +418,23 @@
 - 更新 `tools/verify-ui-fixes.js` 第6节（旧好友返回按钮测试改为好友弹窗测试）：29/29 通过。
 - 回归全绿：verify-codex-sex-sort 18/18、verify-dungeon 8/8、verify-breed 8/8、verify-drop-ttl 5/5、verify-shop/bag/species、test-new-features、test-rotation 8/8。
 - 已重跑 `python build-standalone.py` 重建 index.html（6.13MB）。
+
+---
+
+## v2.4 体验修复（2026-12-14 四次反馈：幻兽瞬移/副本分级怪）
+
+> 用户反馈 2 点：幻兽离远了要瞬移到身边别慢慢跑；副本要有小怪/精英/BOSS，只有 BOSS 可捕捉，怪物有数量不能无限刷。逐条实现并脚本+截图验证。
+
+### 实现清单
+1. **幻兽掉队瞬移**：新增 `PET_TELEPORT_R=20*T`。loop 中出战宠处于 return/follow 态且离玩家 > 阈值时直接把 3D 位置设到编队归位点（不再慢慢跑）；chase 追怪态不瞬移（避免追一半被拉回）。另加 `snapPetsToPlayer()` 在进/出副本时主动把所有出战宠瞬移到落点身边。截图确认进副本后 5 只宠都在玩家周围。
+2. **副本分级怪物**：`MOB_TIERS` 定义 wild/minion/elite/boss 四档（血量/攻击/体型/星级加成/经验金币倍率/是否可捕捉）。`spawnBoss(tier,wave)` 按档生成，头顶标签带分级前缀（👑BOSS/✦精英/·小怪）与专属配色，BOSS 金色高亮。
+3. **副本固定波次、数量有限**：每个 DUNGEONS 加 `waves` 编成（3 波：小怪→小怪+精英→含 BOSS），各副本数量/强度递增。进副本只刷第 1 波，清完延迟 2.2 秒推进下一波，最后一波清空给通关提示。副本怪死亡后从场景与数组彻底移除、不重生（`respawn=0`）；野外补刷定时器加 `currentDungeon` 守卫，副本中绝不补刷。野外怪仍是 18 秒重生维持主城生态。
+4. **只有 BOSS 可捕捉**：`killBoss` 里只有 `capturable!==false`（BOSS/野外怪）才 push 可捕捉 drop；小怪/精英只给经验/金币/道具，toast 明确提示「该怪不可捕捉，击败BOSS才会出现幻兽宝宝」。经验/金币按 tier 倍率打折。
+5. 调试钩子：`debugWave/debugBosses(含tier/wave/capturable)/debugKillTier/debugClearWave/debugGotoWave/debugSnapPets/debugPetTeleportR/debugSpawnWave`。
+
+### 验证
+- 新增 `tools/verify-teleport-waves.js`：18/18 通过（瞬移阈值/进副本宠跟随距离、第1波编成4小怪+1精英、小怪精英不可捕捉、击杀小怪不掉宝宝、清波推进且不无限刷、BOSS波可捕捉、零页面错误）。
+- 新增 `tools/shot-waves.js`：BOSS 波截图核对视觉（分级标签+幻兽跟随）。
+- 更新 `tools/verify-dungeon.js` 虫种池测试：改为跳 BOSS 波击杀验证（第1波已无 BOSS）。
+- 回归全绿：verify-exit-social 18/18、verify-ui-fixes 29/29、verify-codex-sex-sort 18/18、verify-dungeon 8/8、verify-shop/bag/breed 8/8/species/drop-ttl 5/5、test-new-features、test-rotation 8/8。
+- 已重跑 `python build-standalone.py` 重建 index.html（6.14MB）。

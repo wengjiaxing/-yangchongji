@@ -85,6 +85,17 @@
   var BOSS_ATK_R = 4 * T;            // BOSS 攻击宠的距离
   var RETURN_EPS = 6;                // 回到编队位的容差
   var FOLLOW_K = 5, CHASE_SPEED = 42, RETURN_SPEED = 52; // 跟随/出击/回位速度系数
+  var PET_TELEPORT_R = 20 * T;       // 幻兽离玩家超过此距离 → 直接瞬移到身边归位点（不慢慢跑一大段）
+  // 副本怪物分级：小怪/精英不可捕捉（只掉资源），只有 BOSS 掉可捕捉幻兽；属性按倍率缩放
+  var MOB_TIERS = {
+    wild:   { name: '野怪', hp: 1.1, atk: .35, size: 30, starAdj: 0,  exp: 1,   coin: 1,   capturable: true,  color: '#e53935' },
+    minion: { name: '小怪', hp: .42, atk: .5, size: 20, starAdj: -1, exp: .5,  coin: .5,  capturable: false, color: '#b0bec5' },
+    elite:  { name: '精英', hp: .85, atk: .9, size: 27, starAdj: 0,  exp: 1.3, coin: 1.3, capturable: false, color: '#8e24aa' },
+    boss:   { name: 'BOSS', hp: 1.7, atk: 1.6, size: 34, starAdj: 1,  exp: 2.2, coin: 2.2, capturable: true,  color: '#ffb300' }
+  };
+  var waveClearedFor = null;         // 已经提示过「副本清空」的副本 id，避免重复 toast
+  var currentWave = 0;               // 副本当前波次（0 起）
+  var waveClearDelay = -1;           // 清波后推进下一波的倒计时（秒），-1=未在倒计时
 
   // 城市矩形安全区（scene3d 世界坐标：村中心 26T,26T；镇中心 63T,29T）
   var CITIES = [
@@ -100,13 +111,16 @@
   var DUNGEONS = [
     { id: 'shui', name: '水乡·荷塘秘境', cityName: '水乡主城', region: 'shui',
       city: { x: 26 * T, z: 26 * T }, arena: { x: 16 * T, z: 46 * T },
-      lv: 1, diff: '普通', daily: 5, rewards: '水系虫种 · 金币 · 装备材料', color: '#4a90e2' },
+      lv: 1, diff: '普通', daily: 5, rewards: '水系虫种 · 金币 · 装备材料', color: '#4a90e2',
+      waves: [{ minion: 4, elite: 1, boss: 0 }, { minion: 3, elite: 1, boss: 0 }, { minion: 2, elite: 1, boss: 1 }] },
     { id: 'shan', name: '山林·幽篁竹海', cityName: '山林主城', region: 'shan',
       city: { x: 63 * T, z: 29 * T }, arena: { x: 68 * T, z: 12 * T },
-      lv: 5, diff: '精英', daily: 3, rewards: '山林虫种 · 高阶装备书', color: '#7cb342' },
+      lv: 5, diff: '精英', daily: 3, rewards: '山林虫种 · 高阶装备书', color: '#7cb342',
+      waves: [{ minion: 4, elite: 2, boss: 0 }, { minion: 3, elite: 2, boss: 0 }, { minion: 2, elite: 2, boss: 1 }] },
     { id: 'tian', name: '田野·金穗麦田', cityName: '田野主城', region: 'tian',
       city: { x: 44 * T, z: 48 * T }, arena: { x: 30 * T, z: 52 * T },
-      lv: 10, diff: '困难', daily: 3, rewards: '田野虫种 · 稀有材料', color: '#ffa726' }
+      lv: 10, diff: '困难', daily: 3, rewards: '田野虫种 · 稀有材料', color: '#ffa726',
+      waves: [{ minion: 5, elite: 2, boss: 0 }, { minion: 4, elite: 2, boss: 1 }, { minion: 3, elite: 3, boss: 1 }] }
   ];
   var currentDungeon = null;   // 当前所在副本 id（null=野外/主城）
   var nearPortalId = null;     // 玩家靠近的传送门副本 id（场景传送按钮用）
@@ -730,11 +744,14 @@
     } else {
       api.moveTo(dg.arena.x, dg.arena.z);
     }
-    for (var i = 0; i < 4; i++) spawnBoss();
+    // 副本按固定波次刷怪（小怪/精英/BOSS），数量有限、清完为止，不无限刷新
+    currentWave = 0; waveClearDelay = -1; waveClearedFor = null;
+    spawnWave(dg, 0);
+    snapPetsToPlayer();   // 出战宠瞬移到副本落点身边
     closeAllPanels();
     renderDungeon();
     var mm = $('rpgMmName'); if (mm) mm.textContent = dg.name;
-    toast('⚔️ 进入 ' + dg.name + '（Lv.' + dg.lv + ' ' + dg.diff + '）· 独立地图 · 今日剩余 ' + (dg.daily - G.dungeonRuns[id]) + ' 次');
+    toast('⚔️ 进入 ' + dg.name + '（Lv.' + dg.lv + ' ' + dg.diff + '）· 第1/' + dg.waves.length + '波 · 今日剩余 ' + (dg.daily - G.dungeonRuns[id]) + ' 次');
   }
   function exitDungeon() {
     if (!currentDungeon) { toast('当前不在副本中'); return; }
@@ -747,11 +764,27 @@
       api.moveTo(dg.city.x, dg.city.z);
       if (typeof api.snapCamTo === 'function') api.snapCamTo(dg.city.x, dg.city.z);
     }
+    currentWave = 0; waveClearDelay = -1;
+    // 回主城恢复少量野外野怪（保持主城周边有一点野外生态，且仍可无限补刷）
     for (var i = 0; i < 4; i++) spawnBoss();
+    snapPetsToPlayer();   // 出战宠瞬移回主城身边
     closeAllPanels();
     renderDungeon();
     var mm = $('rpgMmName'); if (mm) mm.textContent = '主城';
     toast('返回 ' + (dg ? dg.cityName : '主城'));
+  }
+  // 按当前副本的第 idx 波配置刷怪，返回本波刷出的怪物数
+  function spawnWave(dg, idx) {
+    if (!dg || !dg.waves || !dg.waves[idx]) return 0;
+    var w = dg.waves[idx], n = 0;
+    ['minion', 'elite', 'boss'].forEach(function (tier) {
+      for (var i = 0; i < (w[tier] || 0); i++) { spawnBoss(tier, idx); n++; }
+    });
+    return n;
+  }
+  // 当前副本是否还有活着的怪（用于波次推进判定）
+  function waveAliveCount() {
+    return bosses.filter(function (b) { return !b.dead; }).length;
   }
   // 面板互斥切换：点一个入口，关掉其它所有面板 + 二级菜单，避免叠在一起/关不掉。
   // 必须在模块作用域（不能在 buildUI 内部），否则 integrateButtons 等外部函数调不到。
@@ -918,6 +951,16 @@
       }
     });
   }
+  // 把全部出战宠立即瞬移到玩家身边的编队位（进/出副本、战败回城时调用，避免慢慢跑一大段）
+  function snapPetsToPlayer() {
+    if (!api) return;
+    var pp = api.getPlayer(), n = pets3d.length, now = performance.now();
+    pets3d.forEach(function (pet, i) {
+      var op = orbitPos(i, n, now, pp.x, pp.z);
+      pet.vis.group.position.set(op.x, 0, op.z);
+      pet.state = 'follow'; pet.target = null;
+    });
+  }
   function petByUid(uid) { return G.pets.find(function (p) { return p.uid === uid; }); }
   // 幻兽血量：出战中的读 3D 实体实时值；待命的读存档字段（缺省视为满血）
   function petHp(pet) {
@@ -933,8 +976,11 @@
   function popFloater(x, z, text, color) { floaters.push({ x: x, z: z, text: text, color: color, t: 0 }); }
 
   /* ---------------- 刷新 / 战斗 ---------------- */
-  function spawnBoss() {
+  function spawnBoss(tier, wave) {
     if (!api) return;
+    tier = tier || 'wild';              // wild=野外普通怪；minion/elite/boss=副本分级怪
+    var waveIdx = wave || 0;
+    var cfg = MOB_TIERS[tier] || MOB_TIERS.wild;
     // 副本内只刷本区域虫种（+all 通用虫）；野外刷全池
     var pool = SPECIES;
     if (currentDungeon) {
@@ -946,29 +992,44 @@
     }
     var sp = pool[Math.floor(Math.random() * pool.length)];
     var star = rollStar(sp);
+    if (cfg.starAdj) star = Math.max(1, Math.min(STAR_COLORS.length, star + cfg.starAdj));
     // 在玩家周围 12~16T 找非安全区点刷新，保证看得见又不进村
     var pp = api.getPlayer();
     var pt = null;
     for (var tries = 0; tries < 12; tries++) {
       var ang = Math.random() * Math.PI * 2, dist = (12 + Math.random() * 4) * T;
       var c = { x: pp.x + Math.cos(ang) * dist, z: pp.z + Math.sin(ang) * dist };
-      if (!inCity(c.x, c.z) && c.x > 0 && c.z > 0 && c.x < 88 * T && c.z < 60 * T) { pt = c; break; }
+      var inArena = true;
+      if (currentDungeon) {
+        // 副本里必须落在独立地图的边界内
+        var dm = api.getDungeonScene && api.getDungeonScene();
+        inArena = !dm || (Math.abs(c.x - pp.x) <= 15 * T && Math.abs(c.z - pp.z) <= 13 * T);
+      }
+      if (inArena && !inCity(c.x, c.z) && c.x > 0 && c.z > 0 && c.x < 88 * T && c.z < 60 * T) { pt = c; break; }
     }
-    if (!pt) pt = { x: pp.x + 14 * T, z: pp.z };
-    // 野怪等级跟随出战队伍平均等级，属性用与幻兽相同的成长公式（按虫种/星级）
-    var team = teamPets();
-    var bossLv = team.length
-      ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length)
-      : 1;
+    if (!pt) pt = { x: pp.x + (currentDungeon ? 10 : 14) * T, z: pp.z };
+    // 等级：副本怪按副本推荐等级+每波递增；野外怪跟随出战队伍平均等级
+    var team = teamPets(), bossLv;
+    if (currentDungeon) {
+      var cdg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
+      bossLv = (cdg ? cdg.lv : 1) + waveIdx * 2;
+    } else {
+      bossLv = team.length
+        ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length)
+        : 1;
+    }
     var fake = { sid: sp.id, star: star, level: bossLv, qualitySeed: Math.random() };
     var bst = petStat(fake);
-    var hp = Math.max(30, Math.round(bst.maxHp * 1.1));   // 野怪血量略高于同级幻兽
-    // 怪物本身就是昆虫（孵化美术），加大尺寸让它一眼看得见
-    var vis = makeBugMesh(sp, STAR_COLORS[star - 1], 30 + star * 3, star);
+    var hp = Math.max(20, Math.round(bst.maxHp * cfg.hp));
+    // 怪物本身就是昆虫（孵化美术），按分级放大尺寸一眼辨识；BOSS 用星级配色，其余用分级色
+    var visColor = (tier === 'boss' || tier === 'wild') ? STAR_COLORS[star - 1] : cfg.color;
+    var vis = makeBugMesh(sp, visColor, cfg.size + star * 3, star);
     bosses.push({
-      sp: sp, star: star, level: bossLv, elem: elemOf(sp.shape), hp: hp, maxHp: hp,
-      atk: Math.max(4, Math.round(bst.atk * .35)), home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
-      vis: vis, phase: Math.random() * 6.28, dead: false, respawn: 0, hitCd: 0
+      sp: sp, star: star, tier: tier, wave: waveIdx, level: bossLv,
+      elem: elemOf(sp.shape), hp: hp, maxHp: hp,
+      atk: Math.max(3, Math.round(bst.atk * cfg.atk)), home: { x: pt.x, z: pt.z }, x: pt.x, z: pt.z,
+      vis: vis, phase: Math.random() * 6.28, dead: false, respawn: 0, hitCd: 0,
+      capturable: cfg.capturable, expMul: cfg.exp, coinMul: cfg.coin, tierName: cfg.name
     });
   }
   function nearestPet(x, z, onlyAlive) {
@@ -981,10 +1042,14 @@
     return best ? { pet: best, dist: Math.sqrt(bd) } : null;
   }
   function killBoss(b) {
-    b.dead = true; b.respawn = 18; b.vis.group.visible = false;
+    b.dead = true; b.vis.group.visible = false;
+    // 野外怪 18 秒重生；副本怪数量有限、死亡后不重生（波次清空后推进下一波）
+    b.respawn = (b.tier === 'wild') ? 18 : 0;
+    var bar = b.bar; if (bar && bar.el) { bar.el.remove(); b.bar = null; }
     G.bossKills++;
-    // 击杀经验：按野怪等级与星级结算，给全部幻兽（含待命，倒地的也给——都该有经验）
-    var gain = Math.max(6, Math.round(expNeed(b.level || 1) * (0.18 + b.star * 0.04)));
+    var expMul = b.expMul || 1, coinMul = b.coinMul || 1;
+    // 击杀经验：按野怪等级与星级结算，给全部幻兽（含待命，倒地的也给——都该有经验）；小怪/精英按倍率打折
+    var gain = Math.max(4, Math.round(expNeed(b.level || 1) * (0.18 + b.star * 0.04) * expMul));
     var ups = [];
     G.pets.forEach(function (pet) {
       var p3 = pets3d.find(function (q) { return q.uid === pet.uid; });
@@ -996,7 +1061,7 @@
       }
     });
     // 掉落：金币进钱包、道具进背包（全局共享，不绑定任何幻兽）
-    var coinGain = Math.round(6 + (b.level || 1) * 2 + b.star * 4);
+    var coinGain = Math.max(2, Math.round((6 + (b.level || 1) * 2 + b.star * 4) * coinMul));
     var wallet = window.__wallet;
     if (wallet && typeof wallet.add === 'function') wallet.add(coinGain);
     var roll = Math.random(), dropTxt = '';
@@ -1019,14 +1084,31 @@
     persist();
     popFloater(b.x, b.z, '+' + gain + ' EXP', '#ffd54f');
     if (ups.length) toast('⬆️ ' + ups.join('、'));
-    var vis = makeBugMesh(b.sp, STAR_COLORS[b.star - 1], 22, b.star);
-    vis.group.position.set(b.x + 6, 0, b.z + 6);
-    drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false,
-                 expireAt: Date.now() + DROP_TTL_MS });
-    toast('★'.repeat(b.star) + ' ' + b.sp.name + ' 出现！掉落 🪙' + coinGain + dropTxt + '，靠近点捕捉');
+    var tn = b.tierName || '野怪';
+    if (b.capturable !== false) {
+      // 只有 BOSS（及野外野怪）死亡才掉落可捕捉幻兽；小怪/精英只给经验金币道具，不出宝宝
+      var vis = makeBugMesh(b.sp, STAR_COLORS[b.star - 1], 22, b.star);
+      vis.group.position.set(b.x + 6, 0, b.z + 6);
+      drops.push({ x: b.x + 6, z: b.z + 6, star: b.star, sp: b.sp, vis: vis, t: 0, near: false,
+                   expireAt: Date.now() + DROP_TTL_MS });
+      toast(tn + ' ' + '★'.repeat(b.star) + ' ' + b.sp.name + ' 出现！掉落 🪙' + coinGain + dropTxt + '，靠近点捕捉');
+    } else {
+      toast(tn + ' 已击败 · 获得 🪙' + coinGain + ' EXP+' + gain + dropTxt + '（该怪不可捕捉，击败BOSS才会出现幻兽宝宝）');
+    }
     renderPanel(); renderBag(); renderShop();
     // 经验/等级变了：属性面板若开着，同步刷新，避免显示停在旧值让人误以为"经验满了不升级"
     if (detailUid != null) renderDetail();
+    // 副本：本波清空 → 延迟推进下一波；最后一波清空 → 通关提示
+    if (currentDungeon && waveClearDelay < 0 && waveAliveCount() <= 0) {
+      var cdg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
+      if (cdg && currentWave + 1 < cdg.waves.length) {
+        waveClearDelay = 2.2;
+        toast('✅ 第 ' + (currentWave + 1) + ' 波清空！2 秒后进入下一波…');
+      } else if (cdg && waveClearedFor !== currentDungeon) {
+        waveClearedFor = currentDungeon;
+        toast('🏆 副本「' + cdg.name + '」已通关！全部怪物清空，可退出或继续探索');
+      }
+    }
   }
   function reviveAll(reason) {
     pets3d.forEach(function (p) {
@@ -1110,6 +1192,16 @@
           pet.state = 'return'; pet.target = null;   // 打一下就回玩家身边
         }
       }
+      // 归位/跟随态：离玩家太远直接瞬移到身边（进副本/出副本/战败回城后不再慢慢跑一大段）
+      // 注意：chase 追怪态不瞬移（否则追到一半被拉回），只在 return/follow 态做掉队瞬移
+      if (!dest && (pet.state === 'return' || pet.state === 'follow')) {
+        var pdx = g.x - px, pdz = g.z - pz;
+        if (pdx * pdx + pdz * pdz > PET_TELEPORT_R * PET_TELEPORT_R) {
+          g.x = hx; g.z = hz;
+          pet.state = 'follow'; pet.target = null;
+          dest = { x: hx, z: hz };
+        }
+      }
       if (pet.state === 'return') {
         var rdx = hx - g.x, rdz = hz - g.z, rd = Math.sqrt(rdx * rdx + rdz * rdz) || 1;
         if (rd <= RETURN_EPS) { pet.state = 'follow'; dest = { x: hx, z: hz }; }
@@ -1123,24 +1215,45 @@
       pet.vis.body.position.y = pet.vis.size / 2 + Math.sin(ts / 260 + pet.phase) * 1.2;
     });
 
-    // BOSS：城市停战归位 / 野外索敌 / 攻击最近宠
-    bosses.forEach(function (b) {
-      if (b.dead) {
-        b.respawn -= dt;
-        if (b.respawn <= 0) {
-          b.dead = false; b.x = b.home.x; b.z = b.home.z;
-          b.star = rollStar(b.sp);
-          // 重生：等级跟随队伍，属性按新星级重算
-          var team = teamPets();
-          b.level = team.length
-            ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 1;
-          var bst = petStat({ sid: b.sp.id, star: b.star, level: b.level, qualitySeed: Math.random() });
-          b.maxHp = Math.max(30, Math.round(bst.maxHp * 1.1)); b.hp = b.maxHp;
-          b.atk = Math.max(4, Math.round(bst.atk * .35));
-          b.vis.group.visible = true;
-          b.vis.group.children[1] && (b.vis.group.children[1].material.color.set(STAR_COLORS[b.star - 1]));
+    // 副本波次推进：清波倒计时结束后刷下一波（数量有限，清完为止）
+    if (currentDungeon && waveClearDelay > 0) {
+      waveClearDelay -= dt;
+      if (waveClearDelay <= 0) {
+        waveClearDelay = -1;
+        var ndg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
+        if (ndg) {
+          currentWave++;
+          var added = spawnWave(ndg, currentWave);
+          if (added > 0) toast('⚔️ 第 ' + (currentWave + 1) + '/' + ndg.waves.length + ' 波来袭！' +
+            (ndg.waves[currentWave].boss ? ' ⚠BOSS出没，击败可捕捉' : ''));
         }
-        return;
+      }
+    }
+    // BOSS：城市停战归位 / 野外索敌 / 攻击最近宠
+    for (var bi = bosses.length - 1; bi >= 0; bi--) {
+      var b = bosses[bi];
+      if (b.dead) {
+        // 只有野外怪(respawn>0)会重生；副本怪死亡后从场景与数组彻底移除，不无限刷新
+        if (b.respawn > 0) {
+          b.respawn -= dt;
+          if (b.respawn <= 0) {
+            b.dead = false; b.x = b.home.x; b.z = b.home.z;
+            b.star = rollStar(b.sp);
+            var team = teamPets();
+            b.level = team.length
+              ? clampLv(team.reduce(function (a, p) { return a + (p.level || 1); }, 0) / team.length) : 1;
+            var bst = petStat({ sid: b.sp.id, star: b.star, level: b.level, qualitySeed: Math.random() });
+            b.maxHp = Math.max(30, Math.round(bst.maxHp * 1.1)); b.hp = b.maxHp;
+            b.atk = Math.max(4, Math.round(bst.atk * .35));
+            b.vis.group.visible = true;
+            b.vis.group.children[1] && (b.vis.group.children[1].material.color.set(STAR_COLORS[b.star - 1]));
+          }
+        } else {
+          if (scene) scene.remove(b.vis.group);
+          if (b.bar && b.bar.el) { b.bar.el.remove(); b.bar = null; }
+          bosses.splice(bi, 1);
+        }
+        continue;
       }
       var dx = px - b.x, dz = pz - b.z, dist = Math.sqrt(dx * dx + dz * dz);
       b.hitCd -= dt;
@@ -1167,7 +1280,7 @@
       b.vis.group.position.x = b.x; b.vis.group.position.z = b.z;
       b.vis.body.position.y = b.vis.size / 2 + Math.sin(ts / 300 + b.phase) * 1.5;
       faceCamera(b.vis.body);
-    });
+    }
 
     // 补给点：靠近 → 全队复活
     // 副本传送门缓慢旋转
@@ -1273,9 +1386,15 @@
     bosses.forEach(function (b) {
       var bh = 34 + b.star * 2;
       b.__barKind = 'boss';
-      if (!b.bar && !b.dead) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
+      // 头顶标签带分级前缀：小怪/精英/BOSS/野怪，一眼分辨；BOSS 金色高亮
+      var tcfg = MOB_TIERS[b.tier] || MOB_TIERS.wild;
+      var tag = (b.tier === 'boss' ? '👑' : b.tier === 'elite' ? '✦' : b.tier === 'minion' ? '·' : '') +
+                tcfg.name + ' ';
+      var nm = tag + b.sp.name;
+      var col = (b.tier === 'boss') ? '#ffb300' : (b.tier === 'elite' ? '#ab47bc' : (b.tier === 'minion' ? '#b0bec5' : '#e53935'));
+      if (!b.bar && !b.dead) place(b, b.x, b.z, bh, nm, b.star, b.level, b.hp, b.maxHp, col);
       else if (b.dead && b.bar) { b.bar.el.remove(); b.bar = null; }
-      else if (b.bar) place(b, b.x, b.z, bh, b.sp.name, b.star, 0, b.hp, b.maxHp, '#e53935');
+      else if (b.bar) place(b, b.x, b.z, bh, nm, b.star, b.level, b.hp, b.maxHp, col);
     });
     pets3d.forEach(function (p3) {
       var cfg = petByUid(p3.uid) || {};
@@ -2298,7 +2417,7 @@
     if (!G.dungeonRuns || G.dungeonRuns.day !== day) G.dungeonRuns = { day: day };
     var html = '<button class="rpg-px" title="关闭">×</button>' +
       '<h3>🗺️ 副本地图</h3>' +
-      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">三大区域各有独立副本地图（不复用主场景），点「进入」切换整张地图 · 固定地图随机刷怪</div>';
+      '<div class="rpg-mini" style="font-size:11px;color:#888;margin-bottom:6px">独立副本地图（不复用主场景）· 每副本分波刷新固定数量怪物（小怪/精英/BOSS），清完为止不无限刷 · 只有 BOSS 死亡才出现可捕捉幻兽</div>';
     DUNGEONS.forEach(function (dg) {
       var used = G.dungeonRuns[dg.id] || 0, left = dg.daily - used;
       var here = currentDungeon === dg.id;
@@ -3086,9 +3205,9 @@
     DUNGEONS.forEach(function (dg) { portalMeshes.push(makePortalMesh(dg)); });
     for (var i = 0; i < 4; i++) spawnBoss();
     setInterval(function () {
-      if (!scene) return;
-      var alive = bosses.filter(function (b) { return !b.dead; }).length;
-      if (alive < 4 && bosses.length < 8) spawnBoss();
+      if (!scene || currentDungeon) return;   // 副本中禁止野外补刷，副本怪物数量由波次严格控制
+      var alive = bosses.filter(function (b) { return !b.dead && b.tier === 'wild'; }).length;
+      if (alive < 4) spawnBoss();
     }, 6000);
     setInterval(function () {
       var capBtn = $('rpgCapture'); if (!capBtn) return;
@@ -3201,7 +3320,34 @@
     getCoin: getCoin,
     renderBag: renderBag,
     debugDrops: function () { return drops.map(function (d) { return { x: d.x, z: d.z, star: d.star, near: d.near }; }); },
-    debugBosses: function () { return bosses.map(function (b) { return { x: b.x, z: b.z, star: b.star, hp: b.hp, dead: b.dead }; }); },
+    debugBosses: function () { return bosses.map(function (b) { return { x: b.x, z: b.z, star: b.star, hp: b.hp,
+      dead: b.dead, tier: b.tier, wave: b.wave, capturable: b.capturable, size: b.vis.size, level: b.level }; }); },
+    debugWave: function () {
+      var dg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
+      return { dungeon: currentDungeon, wave: currentWave, totalWaves: dg ? dg.waves.length : 0,
+               alive: waveAliveCount(), delay: waveClearDelay, cleared: waveClearedFor === currentDungeon && !!currentDungeon };
+    },
+    debugSnapPets: snapPetsToPlayer,
+    debugPetTeleportR: PET_TELEPORT_R,
+    debugSpawnWave: function (idx) { var dg = DUNGEONS.find(function (d) { return d.id === currentDungeon; }); return dg ? spawnWave(dg, idx == null ? currentWave : idx) : 0; },
+    // 测试钩子：击杀指定分级的首只活怪 / 清空当前波 / 跳到指定波
+    debugKillTier: function (tier) {
+      var t = bosses.find(function (b) { return !b.dead && b.tier === tier; });
+      if (!t) return false;
+      killBoss(t); return true;
+    },
+    debugClearWave: function () {
+      var n = 0;
+      bosses.slice().forEach(function (b) { if (!b.dead && b.wave === currentWave) { killBoss(b); n++; } });
+      return n;
+    },
+    debugGotoWave: function (idx) {
+      var dg = DUNGEONS.find(function (d) { return d.id === currentDungeon; });
+      if (!dg || !dg.waves[idx]) return false;
+      bosses.slice().forEach(function (b) { if (scene) scene.remove(b.vis.group); if (b.bar && b.bar.el) b.bar.el.remove(); });
+      bosses.length = 0; waveClearDelay = -1; currentWave = idx;
+      return spawnWave(dg, idx);
+    },
     debugPets: function () {
       return pets3d.map(function (p) {
         return { uid: p.uid, hp: Math.round(p.hp), maxHp: p.maxHp, down: p.down, state: p.state,

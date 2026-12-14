@@ -34,9 +34,10 @@ const puppeteer = require('puppeteer-core');
   ok(enter.cur === 'shui', '进入水乡副本，状态正确');
   ok(enter.runs && enter.runs.shui === 1, '进入次数记录 +1');
 
-  // 验证虫种池：刷一批 boss，应都是 shui/all 区域
+  // 验证虫种池：副本小怪/精英不可捕捉，需跳到BOSS波击杀BOSS才会掉落宝宝
   const pool = await p.evaluate(() => {
-    window.__rpg.killAll();
+    window.__rpg.debugGotoWave(2);            // 最后一波含 BOSS（可捕捉）
+    window.__rpg.debugKillTier('boss');       // 击杀 BOSS 产生可捕捉幻兽
     const drops = window.__rpg.debugDropTTL ? window.__rpg.debugDropTTL() : [];
     return drops.map(d => d.sid);
   });
