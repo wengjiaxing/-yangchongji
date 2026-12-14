@@ -105,8 +105,11 @@ setTimeout(() => {
     ok(!!R, 'RPG 调试接口可用');
     if (!R) { dump(); return; }
 
-    // 打开幻兽详情（点底部幻兽按钮）
+    // 打开幻兽详情（底部幻兽 → 二级菜单「幻兽」→ 幻兽栏 → 属性）
     click(d.querySelector('#rpgFnBar [data-fn="pet"]'));
+    click(d.querySelector('#rpgPetMenu [data-pm="pet"]'));
+    const petName = d.querySelector('#rpgPanel .rpg-name[data-detail]');
+    if (petName) click(petName);
     ok($('rpgDetail') && !$('rpgDetail').classList.contains('hidden'), '打开幻兽详情面板');
 
     // 加点 UI：无预览按钮、有确定加点、预览文字为绿色

@@ -383,3 +383,21 @@
 - 回归：`verify-dungeon` 8/8、`verify-shop`、`verify-bag`、`verify-breed` 8/8、`verify-species`、`verify-drop-ttl`、`verify-react` 全绿。
 - 旧测试脚本入口选择器同步更新：shop/bag 改点 `[data-fn=shop|bag]`、breed 改走幻兽二级菜单。
 - 已重跑 `python build-standalone.py` 重建 index.html（6.12MB，内联图片25张）。
+
+---
+
+## v2.2 体验修复（2026-12-14 二次反馈：公母/排列/图鉴）
+
+> 用户实测反馈 3 点：看不到公母、幻兽排列规则乱、图鉴仍关不掉。逐条修复并脚本+截图验证。
+
+### 修复清单
+1. **公母可视化**：`p.sex` 原本只用于繁殖、界面完全不显示。→ 加 `sexBadge()` 统一渲染 ♂公(蓝)/♀母(粉) 徽标：幻兽栏每只名前缀、详情左侧列表名前缀、详情携带行当前宝宝、排列图例 `♂公 ♀母`。拍照核对徽标清晰可辨。
+2. **排列规则统一**：原先幻兽栏只按 active 排（稳定排序=获得顺序），详情左侧却按 出战→等级→星级→uid 排，两处顺序不一致。→ 抽 `sortPets()` 为全项目唯一 comparator：**出战优先 → 星级高 → 等级高 → 先获得(uid小)**，幻兽栏与详情列表共用；面板头部明确写出这条规则，消除"规则错误/看不懂"的困惑。
+3. **图鉴彻底改弹窗**：根因是幻兽栏里还留着 `data-legacy="codex"` 旧链接走 `switchTab('codex')` 切到主游戏整页，返回按钮被内容遮挡 → 用户以为关不掉。→ ①幻兽栏图鉴链接与二级菜单图鉴入口统一改走 `openCodex()` 弹窗；②新增 `.rpg-codex-mask` 半透明遮罩，居中卡片 z-index 提到 43；③× / 点遮罩 / 底部「关闭」/ ESC 四路都能关；④`togglePanel`/`closeAllPanels` 一律先关图鉴弹窗，不再叠层。
+4. **收集宝宝激活图鉴**：原先图鉴读主游戏 `S.codex`，RPG 捕捉/孵化根本没写入 → 收集了宝宝图鉴不亮。→ 主游戏桥 `window.__codex.unlock(id)` 幂等写入 `S.codex`（含评分/条件/self 字段，和菜园图鉴共用一份）；RPG 捕捉成功、孵化成功各调一次；渲染时再按 `G.pets`/`G.eggs` 双保险回填，老存档也自动点亮。已收集格子显示 emoji + 名字 + 持有数量。
+
+### 验证
+- 新增 `tools/verify-codex-sex-sort.js`：18/18 通过（性别徽标5只齐全、排列顺序逐项比对、图鉴四路关闭、旧入口改弹窗、收集激活回填、零页面错误）。
+- 新增 `tools/shot-codex.js`：图鉴弹窗 + 幻兽栏截图核对，视觉正确。
+- 回归全绿：verify-ui-fixes 28/28、verify-dungeon 8/8、verify-breed 8/8、verify-drop-ttl 5/5、verify-shop / verify-bag / verify-species / verify-react、test-rotation 8/8、test-new-features（顺手修复其过时的入口选择器）。
+- 已重跑 `python build-standalone.py` 重建 index.html（6.12MB）。

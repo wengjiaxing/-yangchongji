@@ -869,10 +869,23 @@ window.__wallet = {
 };
 // 虫种桥：把 36 虫种唯一真源暴露给 rpg.js（CONFIG 是顶层 const，跨 script 块挂不到 window）
 window.CONFIG = CONFIG;
-// 图鉴桥：供 rpg 内嵌图鉴读取已发现状态，不再靠 switchTab 切走主场景
+// 图鉴桥：供 rpg 内嵌图鉴读取/激活，不再靠 switchTab 切走主场景
 window.__codex = {
   get: function(){ return S.codex || {}; },
-  species: function(){ return CONFIG.species || []; }
+  species: function(){ return CONFIG.species || []; },
+  // 收集到对应幻兽宝宝时激活图鉴条目（幂等；已激活不覆盖玩家原有评分）
+  unlock: function(id, meta){
+    if(!id) return false;
+    var sp = spById(id); if(!sp) return false;
+    var isNew = !S.codex[id];
+    if(isNew){
+      S.codex[id] = Object.assign({ score:scoreOf(sp,'common'), cond:'common',
+        hint:'幻兽宝宝收集激活', at:Date.now(), self:true }, meta||{});
+      markNew(id); save();
+    } else if(meta){ Object.assign(S.codex[id], meta); save(); }
+    return isNew;
+  },
+  has: function(id){ return !!(S.codex && S.codex[id]); }
 };
 const $ = id => document.getElementById(id);
 const spById = id => CONFIG.species.find(s=>s.id===id);
