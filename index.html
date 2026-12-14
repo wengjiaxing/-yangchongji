@@ -4754,6 +4754,53 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     return parts.join(' ');
   }
 
+  /* ---- 幻兽类型 + 技能归属规则（前置：freshSave/loadSave 早期就要用） ----
+     TYPE_BY_ELEM 由系别决定幻兽类型：shell→防御, wind/water→魔法, leap→物理 */
+  var TYPE_BY_ELEM = { wind: 'magic', water: 'magic', leap: 'physical', shell: 'defense' };
+  function petType(pet) { return TYPE_BY_ELEM[petElem(pet)] || 'physical'; }
+
+  /* ---- 技能归属类型：主动技能只能在对应类型的幻兽身上 ----
+     规则（按系别 elem 匹配）：
+       · 被动技能 → 通用，任何幻兽都能学
+       · 主动技能有 elem → 按系别映射（shell→防御, wind/water→魔法, leap→物理）
+       · 主动技能无 elem → 按 type（法术→魔法, 物理→物理）
+     返回 null 表示通用（被动）。 */
+  function skillOwnerType(sk) {
+    if (!sk) return null;
+    if (sk.kind === '被动') return null;
+    if (sk.elem && TYPE_BY_ELEM[sk.elem]) return TYPE_BY_ELEM[sk.elem];
+    return sk.type === '法术' ? 'magic' : 'physical';
+  }
+  function canPetLearn(pet, sk) {
+    var need = skillOwnerType(sk);
+    return need === null || petType(pet) === need;
+  }
+  // 幻兽出生/迁移时的合规初始主动技能
+  function initialSkill(pet) {
+    var tp = petType(pet), e = petElem(pet);
+    if (tp === 'defense') return 'shell';                 // 防御型 → 岩甲撞
+    if (tp === 'magic') return e === 'water' ? 'surf' : 'wing';  // 水生→浪涌, 飞行→翅风
+    return 'pounce';                                      // 物理型 → 扑击
+  }
+  // 按 sid 取初始技能（构造 pet 对象、还没有完整字段时用）
+  function initialSkillBySid(sid) {
+    var sp = findSpecies(sid), e = elemOf(sp.shape);
+    var tp = TYPE_BY_ELEM[e] || 'physical';
+    if (tp === 'defense') return 'shell';
+    if (tp === 'magic') return e === 'water' ? 'surf' : 'wing';
+    return 'pounce';
+  }
+  // 旧档/非法技能迁移：丢弃不合规的主动技能，补上合规初始技能；被动技能保留
+  function normalizePetSkills(pet) {
+    var out = [], init = initialSkill(pet);
+    (pet.skills || []).forEach(function (id) {
+      if (canPetLearn(pet, skillById(id)) && out.indexOf(id) < 0) out.push(id);
+    });
+    if (out.indexOf(init) < 0) out.unshift(init);
+    if (!out.length) out = [init];
+    pet.skills = out;
+  }
+
   /* ============================ 存档 ============================ */
   function freshSave() {
     // 一期送 5 只不同星级幻兽，直接凑满编队可玩
@@ -4765,7 +4812,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         var sp = findSpecies(s[0]);
         // active: 是否出战。每只幻兽独立标记，下阵后不再占用编队位
         // sex: 'M'/'F' 公母，捕捉/种子时随机；breedAt: 上次交配时间戳（冷却用）
-        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: ['pounce'],
+        return { uid: i + 1, sid: s[0], name: sp.name, star: s[1], skills: [initialSkillBySid(s[0])],
                  level: 1, exp: 0, qualitySeed: Math.random(), active: true,
                  sex: (i % 2 === 0) ? 'M' : 'F', breedAt: 0,
                  equips: { str: null, def: null, spd: null } };
@@ -4807,6 +4854,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         if (!p.qualitySeed) p.qualitySeed = Math.random();   // 同星级个体资质微差异的种子
         if (!p.equips || typeof p.equips !== 'object') p.equips = { str: null, def: null, spd: null };
         ['str', 'def', 'spd'].forEach(function (k) { if (p.equips[k] === undefined) p.equips[k] = null; });
+        // 技能归属迁移：旧档里跨类型的主动技能（如魔法型带扑击）纠正为合规初始技能
+        normalizePetSkills(p);
       });
       raw.items = Object.assign({}, d.items, raw.items || {});
       raw.uidSeq = raw.uidSeq || raw.pets.length + 1;
@@ -4950,8 +4999,6 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     physical: { name: '物理型', color: '#ef5350', skillType: '物理', desc: '伤害转化率略高，物理输出见长（类魔族）' },
     defense:  { name: '防御型', color: '#66bb6a', skillType: '被动', desc: '气血/防御转化率略高，站桩生存见长（类人族）' }
   };
-  var TYPE_BY_ELEM = { wind: 'magic', water: 'magic', leap: 'physical', shell: 'defense' };
-  function petType(pet) { return TYPE_BY_ELEM[petElem(pet)] || 'physical'; }
   // 种族式转化率倍率（基准 1.0），只作用于对应主属性的加点收益，幅度参考官方三族差异(约±15%)
   //   官方：伤害 仙0.57/人0.67/魔0.77；魔法 仙3.5/人3/魔2.5；防御 仙1.6/人1.5/魔1.4；气血 仙4.5/人5/魔6
   var RACE_BIAS = {
@@ -5962,7 +6009,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     if (success) {
       var uid = G.uidSeq++;
       // 新捕获的幻兽默认待命，玩家可在幻兽栏手动上阵
-      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: ['pounce'],
+      G.pets.push({ uid: uid, sid: d.sp.id, name: d.sp.name, star: d.star, skills: [initialSkillBySid(d.sp.id)],
                     level: 1, exp: 0, mp: -1, qualitySeed: Math.random(), active: false,
                     sex: Math.random() < 0.5 ? 'M' : 'F', breedAt: 0 });
       G.captures++;
@@ -6003,7 +6050,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     G.eggs.splice(idx, 1);
     var uid = G.uidSeq++;
     var sp = findSpecies(e.sid);
-    G.pets.push({ uid: uid, sid: e.sid, name: sp.name, star: e.star, skills: ['pounce'],
+    G.pets.push({ uid: uid, sid: e.sid, name: sp.name, star: e.star, skills: [initialSkillBySid(e.sid)],
                   level: 1, exp: 0, mp: -1, qualitySeed: Math.random(), active: false,
                   sex: e.sex || (Math.random() < 0.5 ? 'M' : 'F'), breedAt: 0 });
     unlockCodex(e.sid);   // 孵化出宝宝 → 点亮图鉴
@@ -6370,7 +6417,87 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       // 右上角小地图
       '.rpg-minimap{position:absolute;right:9px;top:9px;z-index:29;width:82px;height:82px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:rgba(30,70,45,.55);box-shadow:0 3px 12px rgba(0,0,0,.3);overflow:hidden;cursor:pointer}' +
       '.rpg-minimap canvas{width:100%;height:100%;display:block}' +
-      '.rpg-minimap .mm-name{position:absolute;left:0;right:0;bottom:0;text-align:center;font:800 9px/1.4 var(--font-sans,sans-serif);color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.28)}';
+      '.rpg-minimap .mm-name{position:absolute;left:0;right:0;bottom:0;text-align:center;font:800 9px/1.4 var(--font-sans,sans-serif);color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.28)}' +
+      // ===== cel-shaded 卡通皮肤覆盖（方案骨架：奶油底 + 2px墨线 + 硬投影，无渐变/无模糊）=====
+      // 面板框架
+      '.rpg-detail{background:#fff8e7;color:#3a2a1a;border:3px solid #2b2b2b;border-radius:12px;box-shadow:5px 5px 0 rgba(0,0,0,.45);padding:6px;gap:5px;font:12px/1.4 var(--font-sans,sans-serif)}' +
+      '.rpg-win2{gap:6px}' +
+      '.rpg-win{background:#fffdf5;border:2px solid #2b2b2b;border-radius:8px;box-shadow:2px 2px 0 rgba(0,0,0,.3)}' +
+      '.rpg-wintitle{background:#5ec8d8;border-bottom:3px solid #2b2b2b;color:#1a2b2b;font-size:12px;letter-spacing:2px;text-shadow:none;border-radius:6px 6px 0 0}' +
+      '.rpg-wintitle .wt-x,.rpg-wintitle .wt-q{border:2px solid #2b2b2b;border-radius:5px;background:#fff;color:#c2185b;box-shadow:2px 2px 0 rgba(0,0,0,.3)}' +
+      '.rpg-wintitle .wt-q{background:#ffd54f;color:#3a2a00}' +
+      '.rpg-winbody{padding:6px;overflow:auto;scrollbar-width:thin}' +
+      // 左侧列表 + 头像（角标保留功能色字，加墨线框）
+      '.rpg-pettop{height:110px;gap:6px}' +
+      '.rpg-petlist{background:#eef3ff;border:2px solid #2b2b2b;border-radius:7px;color:#2b2b2b;padding:4px}' +
+      '.rpg-petlist .pl-item{color:#2b2b2b;font-weight:800;font-size:11px;padding:3px 4px}' +
+      '.rpg-petlist .pl-item:hover{background:rgba(94,200,216,.32)}' +
+      '.rpg-petlist .pl-item.on{background:#ffd54f;color:#3a2a00;border:2px solid #2b2b2b;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-petview{background:#f0e6ff;border:2px solid #2b2b2b;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}' +
+      '.rpg-petview .pv-wuxing{border:2px solid #2b2b2b;border-radius:6px;box-shadow:2px 2px 0 rgba(0,0,0,.25);text-shadow:none;line-height:16px;width:22px;height:22px}' +
+      '.rpg-petview .pv-type{border:2px solid #2b2b2b;border-radius:5px;text-shadow:none}' +
+      '.rpg-petview .pv-sex{border-width:3px;box-shadow:2px 2px 0 rgba(0,0,0,.3)}' +
+      '.rpg-petview .pv-foot{background:#2b2b2b;color:#ffd54f}' +
+      '.rpg-petview .pv-foot button{border:2px solid #fff;background:#ffd54f;color:#3a2a00;box-shadow:none}' +
+      '.rpg-petview .pv-foot button.red{background:#ff8a80;color:#3a0000}' +
+      '.rpg-carry{color:#3a2a1a;font-size:11px}' +
+      // 数值 / 加点（固定数字 tabular-nums）
+      '.rpg-sline{border-bottom:1px dashed #d9c9a0}' +
+      '.rpg-sline .sl{color:#8a6a00}' +
+      '.rpg-sline .sv{color:#2b2b2b;font-variant-numeric:tabular-nums}' +
+      '.rpg-aline .al{color:#8a6a00}' +
+      '.rpg-aline .av{color:#2b2b2b;font-variant-numeric:tabular-nums}' +
+      '.rpg-aline button{border:2px solid #2b2b2b;border-radius:5px;background:#ff8a80;color:#3a0000;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-pot{color:#8a6a00}' +
+      '.rpg-acts button{border:2px solid #2b2b2b;border-radius:6px;background:#ffd54f;color:#3a2a00;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-acts button:disabled{background:#ddd;color:#888;border-color:#999;box-shadow:none}' +
+      '.rpg-bottom button{border:2px solid #2b2b2b;border-radius:6px;background:#ff8a80;color:#3a0000;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-exprow{color:#5a4a00}' +
+      '.rpg-exprow .eb{border:2px solid #2b2b2b;background:#fff;border-radius:7px}' +
+      '.rpg-exprow .eb>i{background:#7e57c2}' +
+      '.rpg-exprow .ev{color:#2b2b2b}' +
+      // 装备格
+      '.rpg-eqslot{background:#fff;border:2px solid #2b2b2b;border-radius:10px;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-eqslot.has{border-color:#2b2b2b;box-shadow:2px 2px 0 #ffd54f}' +
+      '.rpg-eqslot.empty{background:#f5f5f5;border-style:dashed;border-color:#999}' +
+      '.rpg-eqslot .eq-q{color:#aaa;opacity:1}' +
+      '.rpg-eqslot .eq-g{border:2px solid #2b2b2b;border-radius:7px;background:#ffd54f;color:#3a2a00;box-shadow:none}' +
+      '.rpg-eqslot .eq-lab{background:#2b2b2b;color:#fff;border-radius:5px}' +
+      // 资质条（保留色档，加白底提升对比 + 文字档位）
+      '.rpg-qlist{background:#fffdf5;border:2px solid #2b2b2b;border-radius:7px;padding:4px 6px}' +
+      '.rpg-qline .qn{color:#8a6a00;font-weight:800}' +
+      '.rpg-qline .qb{border:1px solid #bbb;background:#f0f0f0;border-radius:7px}' +
+      '.rpg-qline .qv{background:#fff;border-radius:4px;padding:0 3px;text-shadow:none!important}' +
+      '.rpg-qline .qg{flex:0 0 14px;text-align:center;font-weight:800;font-size:10px}' +
+      // 技能格
+      '.rpg-skill-cell{border:2px solid #2b2b2b;border-radius:6px;background:#ffd54f;color:#3a2a00;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-skill-cell.rare{background:#e1bee7;border-color:#2b2b2b}' +
+      '.rpg-skill-cell.passive{background:#c8e6c9;border-color:#2b2b2b}' +
+      '.rpg-skill-cell.empty{background:#f5f5f5;border:2px dashed #ccc;box-shadow:none}' +
+      '.rpg-sidebtns button{border:2px solid #2b2b2b;border-radius:5px;background:#ff8a80;color:#3a0000;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-skill-tip{background:#fff8e7;color:#3a2a1a;border:3px solid #2b2b2b;border-radius:9px;box-shadow:4px 4px 0 rgba(0,0,0,.35)}' +
+      '.rpg-skill-tip .st-h b{color:#c2185b}' +
+      '.rpg-skill-tip .st-tag{background:#fff;border:1px solid #2b2b2b;color:#3a2a1a}' +
+      '.rpg-skill-tip .st-desc{color:#5a4a3a}' +
+      // 装备浮层 / 道具浮框（统一卡通）
+      '.rpg-eqpanel{background:#fff8e7;color:#3a2a1a;border:3px solid #2b2b2b;border-radius:10px;box-shadow:4px 4px 0 rgba(0,0,0,.35)}' +
+      '.rpg-eqpanel h4{color:#c2185b}' +
+      '.rpg-eqpanel .eq-close{border:2px solid #2b2b2b;background:#fff;color:#c2185b;border-radius:5px;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-eqpanel .eq-tab{border:2px solid #2b2b2b;background:#f0f0f0;color:#3a2a1a;border-radius:6px}' +
+      '.rpg-eqpanel .eq-tab.on{background:#ffd54f;color:#3a2a00;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-eqpanel .eq-grid-cell{border:2px solid #2b2b2b;background:#f0e6ff;border-radius:7px;box-shadow:2px 2px 0 rgba(0,0,0,.2)}' +
+      '.rpg-eqpanel .eq-grid-cell.fit{border-color:#2b2b2b;background:#c9c4f0;box-shadow:2px 2px 0 #ffd54f}' +
+      '.rpg-eqpanel .eq-grid-cell.blank{border-style:dashed;border-color:#ccc;background:#fafafa;box-shadow:none}' +
+      '.rpg-eqpanel .eqd-attr{background:#e8f5e9;color:#2e7d32;border:1px solid #2e7d32}' +
+      '.rpg-eqpanel .eq-actions button,.rpg-eqpanel .eq-pager button,.rpg-eqpanel .eqb-wear,.rpg-eqpanel .forge-slot{border:2px solid #2b2b2b;background:#ffd54f;color:#3a2a00;border-radius:6px;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-eqpanel .eq-act-unwear{background:#ff8a80;color:#3a0000}' +
+      '.rpg-itemtip-card{background:#fff8e7;color:#3a2a1a;border:3px solid #2b2b2b;border-radius:10px;box-shadow:4px 4px 0 rgba(0,0,0,.35)}' +
+      '.rpg-itemtip .it-name{color:#c2185b}' +
+      '.rpg-itemtip .it-desc{background:#fff;border:2px solid #2b2b2b;color:#3a2a1a;border-radius:6px}' +
+      '.rpg-itemtip .it-acts button{border:2px solid #2b2b2b;background:#ffd54f;color:#3a2a00;border-radius:6px;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      // 加点预览绿（方案要求）+ 高亮
+      '.rpg-preview{color:#2e7d32;background:#e8f5e9;border:1px solid #2e7d32}' +
+      '.rpg-win.flash{box-shadow:0 0 0 3px #ffd54f,0 0 18px #ffd54f}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -6983,6 +7110,10 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     function qColor(p) {
       return p >= 95 ? '#ffd54f' : p >= 85 ? '#b388ff' : p >= 70 ? '#66bb6a' : p >= 50 ? '#ffa726' : '#ef5350';
     }
+    // 资质档位文字：颜色 + 文字双重编码，不靠颜色单独传达（game-hud-ui-advisor 核心原则）
+    function qGrade(p) {
+      return p >= 95 ? '金' : p >= 85 ? '紫' : p >= 70 ? '绿' : p >= 50 ? '橙' : '红';
+    }
     var qMap = [['攻击资质', 'atk', st.quality.atk, qualityCap('atk')],
       ['防御资质', 'def', st.quality.def, qualityCap('def')],
       ['体力资质', 'hp', st.quality.hp, qualityCap('hp')],
@@ -6995,7 +7126,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       var p = Math.max(2, Math.min(100, Math.round(row[2] / row[3] * 100)));
       var c = qColor(p);
       return '<div class="rpg-qline"><span class="qn">' + row[0] + '</span>' +
-        '<span class="qb"><i style="width:' + p + '%;background:' + c + '"></i><span class="qv" style="color:' + c + ';text-shadow:0 1px 2px #000,0 0 3px #000">' + (row[1] === 'growth' ? row[2].toFixed(3) : row[2]) + '</span></span></div>';
+        '<span class="qb"><i style="width:' + p + '%;background:' + c + '"></i><span class="qv" style="color:' + c + ';text-shadow:0 1px 2px #000,0 0 3px #000">' + (row[1] === 'growth' ? row[2].toFixed(3) : row[2]) + '</span></span>' +
+        '<span class="qg" style="color:' + c + '" title="资质档位">' + qGrade(p) + '</span></div>';
     }).join('');
     // 原图右窗口：4×3 金色技能格
     var skills = x.skills || [], skillCells = '';
@@ -7080,6 +7212,9 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
         var sk = skillById((x.skills || [])[idx]); if (!sk) return;
         var typeColor = sk.type === '法术' ? '#7e57c2' : '#c62828';
         var elemTag = sk.elem ? ELEM_NAME[sk.elem] + '系' : '无属性';
+        var owner = skillOwnerType(sk);
+        var ownerTag = owner === null ? '所有幻兽可学'
+          : '仅' + (PET_TYPE[owner] ? PET_TYPE[owner].name : owner) + '可学';
         tip.innerHTML =
           '<div class="st-h"><span class="st-ic">' + (sk.icon || '✨') + '</span><b>' + esc(sk.name) +
             (sk.grade === '高级' ? ' <span style="font-size:10px;color:#e040fb">高级</span>' : '') + '</b></div>' +
@@ -7087,7 +7222,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
           '<span class="st-tag">' + (sk.grade || '普通') + '</span>' +
           '<span class="st-tag">' + elemTag + '</span><span class="st-tag">威力 ' + sk.power + '</span>' +
           (sk.kind === '被动' ? '' : '<span class="st-tag">CD ' + (sk.cd || 0) + '秒 · 耗魔 ' + (sk.cost || 0) + '</span>') + '</div>' +
-          '<div class="st-desc">' + esc(sk.desc || '') + '</div>';
+          '<div class="st-desc">' + esc(sk.desc || '') + '</div>' +
+          '<div class="st-desc" style="color:#2e7d32;font-weight:700;margin-top:4px">适用：' + ownerTag + '</div>';
         tip.classList.remove('hidden');
         if (ico) {
           var br = box.getBoundingClientRect(), ir = ico.getBoundingClientRect();
@@ -7633,15 +7769,10 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var pet = G.pets.find(function (x) { return x.uid === uid; });
     if (!pet) return;
     G.items.book--;
-    var pool = SKILLS.filter(function (s) { return (pet.skills || []).indexOf(s.id) < 0; });
-    if (!pool.length) pool = SKILLS.slice();
-    // 技能偏向：按幻兽类型优先抽对应类型技能（魔法→法术 / 物理→物理 / 防御→被动），70% 概率走偏好池
-    var wantType = (PET_TYPE[petType(pet)] || {}).skillType;
-    var favored = pool.filter(function (s) {
-      if (wantType === '被动') return s.kind === '被动';
-      return s.type === wantType;
-    });
-    if (favored.length && Math.random() < 0.7) pool = favored;
+    // 严格按技能归属类型过滤：主动技能只能打在对应类型的幻兽上，被动技能通用
+    var allowed = SKILLS.filter(function (s) { return canPetLearn(pet, s); });
+    var pool = allowed.filter(function (s) { return (pet.skills || []).indexOf(s.id) < 0; });
+    if (!pool.length) pool = allowed;   // 该类技能已学全，允许覆盖同类
     var pick = pool[Math.floor(Math.random() * pool.length)];
     var replaced = null;
     if ((pet.skills || []).length >= petStat(pet).slot) {
@@ -7743,8 +7874,8 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     debugBreedPair: function (sid, star) {
       sid = sid || 'cai_shui'; star = star || 3;
       var a = G.uidSeq++, b = G.uidSeq++;
-      G.pets.push({ uid: a, sid: sid, name: findSpecies(sid).name, star: star, skills: ['pounce'], level: 1, exp: 0, mp: -1, qualitySeed: .5, active: false, sex: 'M', breedAt: 0 });
-      G.pets.push({ uid: b, sid: sid, name: findSpecies(sid).name, star: star, skills: ['pounce'], level: 1, exp: 0, mp: -1, qualitySeed: .5, active: false, sex: 'F', breedAt: 0 });
+      G.pets.push({ uid: a, sid: sid, name: findSpecies(sid).name, star: star, skills: [initialSkillBySid(sid)], level: 1, exp: 0, mp: -1, qualitySeed: .5, active: false, sex: 'M', breedAt: 0 });
+      G.pets.push({ uid: b, sid: sid, name: findSpecies(sid).name, star: star, skills: [initialSkillBySid(sid)], level: 1, exp: 0, mp: -1, qualitySeed: .5, active: false, sex: 'F', breedAt: 0 });
       persist(); renderPanel();
       return { male: a, female: b };
     },
@@ -7881,6 +8012,20 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       if (pet.skills.indexOf(id) < 0) pet.skills.push(id);
       persist(); renderPanel(); if (detailUid != null) renderDetail();
       return pet.skills.slice();
+    },
+    // 技能归属规则自测：返回每个技能的归属类型、被动是否通用、以及各类型幻兽能否学习
+    debugSkillRule: function () {
+      return {
+        skills: SKILLS.map(function (s) {
+          return { id: s.id, name: s.name, kind: s.kind, elem: s.elem, type: s.type, owner: skillOwnerType(s) };
+        }),
+        petTypes: ['cai_shui', 'ting_shui', 'dujiao', 'xishuai'].map(function (sid) {
+          var sp = findSpecies(sid);
+          var fake = { sid: sid };
+          return { sid: sid, name: sp.name, elem: elemOf(sp.shape), type: petType(fake), initial: initialSkillBySid(sid) };
+        }),
+        can: function (sid, skillId) { return canPetLearn({ sid: sid }, skillById(skillId)); }
+      };
     },
     debugKillFirst: function () {
       var b = bosses.find(function (x) { return !x.dead; }); if (!b) return null;
