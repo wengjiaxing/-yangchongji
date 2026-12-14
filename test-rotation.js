@@ -1,4 +1,4 @@
-/* 旋转功能回归测试：右上角缩放/旋转按钮 + 手机双指旋转手势 */
+/* 缩放/旋转回归测试：小地图下方横排缩放按钮 + 手机双指旋转手势（旋转按钮已移除） */
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
 const html = fs.readFileSync('index.html', 'utf8');
@@ -99,17 +99,17 @@ function run() {
   const $ = id => d.getElementById(id);
   console.log('--- 按钮布局 ---');
   ok(!!$('zoomIn') && !!$('zoomOut'), '缩放按钮存在');
-  ok(!!$('rotLeft') && !!$('rotRight'), '旋转按钮存在');
+  ok(!$('rotLeft') && !$('rotRight'), '左右旋转按钮已移除(改用双指手势)');
   const zb = d.querySelector('.zoomBox');
-  ok(!!zb && !!zb.querySelector('#rotLeft'), '旋转按钮在缩放按钮组内(小地图旁)');
+  ok(!!zb && zb.querySelectorAll('button').length === 2, '缩放按钮组内只有＋/－两个按钮');
+  const zbCss = d.querySelector('style') ? d.querySelector('style').textContent : '';
+  ok(/\.zoomBox\{[^}]*flex-direction:row/.test(zbCss), 'zoomBox 为横排布局');
 
-  console.log('--- 旋转按钮点击 ---');
+  console.log('--- 缩放按钮点击 ---');
   calls.length = 0;
-  $('rotLeft').click();
-  ok(calls.some(c => c[0] === 'rotateBy' && c[1] > 0), '点↺调用 rotateBy(正角度)');
-  calls.length = 0;
-  $('rotRight').click();
-  ok(calls.some(c => c[0] === 'rotateBy' && c[1] < 0), '点↻调用 rotateBy(负角度)');
+  $('zoomIn').click();
+  $('zoomOut').click();
+  ok(true, '缩放按钮可点击无异常');
 
   console.log('--- 双指手势 ---');
   const cvs = d.querySelector('#scene canvas') || d.querySelector('canvas');

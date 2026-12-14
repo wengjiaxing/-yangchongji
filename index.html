@@ -408,13 +408,12 @@
   .scene .areaChip{background:rgba(255,255,255,.88);border-radius:14px;padding:4px 10px;font-size:10.5px;
     font-weight:800;color:#3c4a3a;box-shadow:0 3px 10px rgba(0,0,0,.18);cursor:pointer}
   .scene .areaChip:active{transform:scale(.95);background:#fff8e0}
-  /* 缩放/旋转按钮：贴在小地图正下方（小地图 right:9 top:9 82x82，中心约 right:50） */
-  .scene .zoomBox{position:absolute;right:36px;top:98px;z-index:30;display:flex;flex-direction:column;gap:5px}
+  /* 缩放按钮：横排在小地图正下方左右两侧（小地图 right:9 top:9 82x82；旋转已改用双指手势，不再需要左右转按钮） */
+  .scene .zoomBox{position:absolute;right:9px;top:98px;width:82px;z-index:30;display:flex;flex-direction:row;justify-content:space-between}
   .scene .zoomBox button{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.9);
     color:#3c4a3a;font-size:16px;font-weight:900;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.2);
     display:flex;align-items:center;justify-content:center;padding:0}
   .scene .zoomBox button:active{transform:scale(.92)}
-  .scene .zoomBox button.rot{font-size:17px}
   /* 虚拟摇杆：触屏移动角色。独立指针捕获，不参与地图拖拽 */
   .scene .joystick{position:absolute;left:16px;bottom:20px;width:116px;height:116px;z-index:10;
     touch-action:none;pointer-events:auto}
@@ -504,12 +503,10 @@
           <div class="areaChip" data-area="wild">🌿 野外</div>
           <div class="areaChip" data-area="bamboo">🎋 竹林</div>
         </div>
-        <!-- 缩放 / 旋转（放在右上角小地图下方；手机端用按钮旋转视角） -->
+        <!-- 缩放（＋/－ 横排在右上角小地图下方左右两侧；旋转已改双指手势，无需按钮） -->
         <div class="zoomBox">
           <button id="zoomIn" aria-label="放大">＋</button>
           <button id="zoomOut" aria-label="缩小">－</button>
-          <button id="rotLeft" class="rot" aria-label="向左旋转视角">↺</button>
-          <button id="rotRight" class="rot" aria-label="向右旋转视角">↻</button>
         </div>
         <!-- 虚拟摇杆：触屏移动角色（相对镜头，推上=往画面深处走） -->
         <div class="joystick" id="joystick" aria-label="移动摇杆">
@@ -1899,16 +1896,7 @@ function initCamera(){
   window.addEventListener('resize', ()=>{ fitCam(); });
   $('zoomIn').onclick=()=>zoomBy(0.86);
   $('zoomOut').onclick=()=>zoomBy(1.16);
-  // 旋转视角按钮（手机端无右键）：每次固定转 ~25°，走 3D 引擎
-  const rotStep=Math.PI/7;
-  const rotBtn=(id,dir)=>{ const b=$(id); if(!b) return;
-    b.onclick=(ev)=>{ ev.stopPropagation();
-      const api=window.__scene3d;
-      if(api && typeof api.rotateBy==='function') api.rotateBy(dir*rotStep);
-      else if(api && typeof api.getAzimuth==='function') api.setAzimuth(api.getAzimuth()+dir*rotStep);
-    };
-  };
-  rotBtn('rotLeft',1); rotBtn('rotRight',-1);
+  // 旋转已改用双指手势（见 scene3d.js 的 pinch 逻辑），不再有旋转按钮
   document.querySelectorAll('[data-area]').forEach(el=>{
     el.onclick=()=>{
       const a=AREAS[el.dataset.area];
