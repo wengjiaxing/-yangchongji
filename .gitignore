@@ -22,4 +22,28 @@ desktop.ini
 # 本次跨设备同步的临时目录（下载中转 + v0.5 备份，不进版本库）
 _company_sync/
 _backup_v05/
+
+# 截图与调试输出
 .shots/
+
+# 调研缓存（网页抓取/临时图，27MB，不进版本库）
+.research/
+
+# AI 生成素材的原始图（带白底/水印，不用于游戏；成品在 assets/nature/）
+assets/nature/raw/
+
+# 角色多视角原始图（带灰底/水印，不用于游戏；成品在 assets/characters/views/*.png + hero-views.js）
+assets/characters/views/raw/
+
+# 吉卜力素材原始图（带白底/水印，不用于游戏；成品在 assets/ghibli/）
+assets/ghibli/raw/
+
+assets/vendor/kenney-tiny-town/
+assets/vendor/isaiah658/
+assets/vendor/*.png
+
+# 3D 模型 OBJ 附带的冗余 .bin（GLB 已含全部数据）
+assets/g3d/*.bin
+
+# 临时生成凭据（不入库）
+mm_token.tmp
