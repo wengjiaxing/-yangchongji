@@ -484,26 +484,41 @@
      中心广场为核心，四周按住/商/工/采集/副本入口分块。
      色块只做地面视觉，不参与碰撞；建筑坐标在下方按同一分区重排。 */
   var CITY_ZONES = [
-    { id: 'plaza',       name: '中心广场', x: 26*T, z: 26*T, w: 13*T, d: 13*T, tile: 'plaza' },
-    { id: 'residential', name: '住宅区',   x: 21*T, z: 22*T, w: 7*T, d: 6*T, tile: 'grass' },
-    { id: 'commercial',  name: '商业区',   x: 31*T, z: 23*T, w: 6*T, d: 6*T, tile: 'stone' },
-    { id: 'workshop',    name: '工坊区',   x: 21*T, z: 30*T, w: 7*T, d: 5*T, tile: 'dirt' },
-    { id: 'dock',        name: '码头区',   x: 27*T, z: 32*T, w: 6*T, d: 4*T, tile: 'water' },
-    { id: 'farmGate',    name: '农田入口', x: 18*T, z: 34*T, w: 5*T, d: 4*T, tile: 'farm' },
-    { id: 'training',    name: '训练场',   x: 33*T, z: 30*T, w: 6*T, d: 5*T, tile: 'boundary' }
+    { id: 'plaza',       name: '中心广场', x: 26*T, z: 26*T, r: 6.5*T, shape: 'circle', tile: 'plaza' },
+    { id: 'residential', name: '住宅区',   x: 21*T, z: 22*T, w: 7*T, d: 6*T, color: 0xA8C08A },
+    { id: 'commercial',  name: '商业区',   x: 31*T, z: 23*T, w: 6*T, d: 6*T, color: 0xE3DCCB },
+    { id: 'workshop',    name: '工坊区',   x: 21*T, z: 30*T, w: 7*T, d: 5*T, color: 0xC69A4E },
+    { id: 'dock',        name: '码头区',   x: 27*T, z: 32*T, w: 6*T, d: 4*T, color: 0x7EA8A8 },
+    { id: 'farmGate',    name: '农田入口', x: 18*T, z: 34*T, w: 5*T, d: 4*T, color: 0xE0BE72 },
+    { id: 'training',    name: '训练场',   x: 33*T, z: 30*T, w: 6*T, d: 5*T, color: 0xA79B89 }
   ];
   CITY_ZONES.forEach(function (z) {
-    var geo = new THREE.PlaneGeometry(z.w, z.d);
-    var m = new THREE.Mesh(geo, tileMat(z.tile, z.w / PIXEL.tileWorld, z.d / PIXEL.tileWorld));
+    var geo, mat, y;
+    if (z.tile) {
+      // 中心广场是唯一硬质铺装：圆形石板，避免矩形与四周重叠。
+      geo = new THREE.CircleGeometry(z.r, 48);
+      mat = tileMat(z.tile, z.r * 2 / PIXEL.tileWorld, z.r * 2 / PIXEL.tileWorld);
+      y = 1.06;
+    } else {
+      // 其余功能区只用低透明色块淡淡标识，草地纹理仍透出；不写深度避免与相邻区 z-fighting。
+      // 原来用 water/boundary/farm 强图案整块铺，结果是大片蓝方块和密集横条，观感很乱。
+      geo = new THREE.PlaneGeometry(z.w, z.d);
+      mat = new THREE.MeshBasicMaterial({
+        color: z.color, transparent: true, opacity: .16,
+        depthWrite: false, side: THREE.DoubleSide
+      });
+      y = 1.02;
+    }
+    var m = new THREE.Mesh(geo, mat);
     m.rotation.x = -Math.PI / 2;
-    m.position.set(z.x, 1.05, z.z);
+    m.position.set(z.x, y, z.z);
     m.receiveShadow = true;
     m.userData.cityZone = z.id;
     mainWorld.add(m);
   });
   // 广场外圈压边，让中心在俯视下读得出来
   var plazaRing = new THREE.Mesh(
-    new THREE.RingGeometry(6.15*T, 6.55*T, 16),
+    new THREE.RingGeometry(6.5*T, 6.9*T, 48),
     new THREE.MeshBasicMaterial({ color: 0xA79B89, side: THREE.DoubleSide })
   );
   plazaRing.rotation.x = -Math.PI / 2;
@@ -706,10 +721,10 @@
     }
     for (i = 0; i < CITY_ZONES.length; i++) {
       var z0 = CITY_ZONES[i];
-      if (z0.tile === 'grass') continue;
+      // 淡色标识区不再铺满地面，草丛可以正常长出；只有圆形广场仍要避让。
       if (z0.shape === 'circle') {
         if (Math.sqrt((x - z0.x) * (x - z0.x) + (z - z0.z) * (z - z0.z)) < z0.r) return true;
-      } else if (Math.abs(x - z0.x) < z0.w / 2 && Math.abs(z - z0.z) < z0.d / 2) return true;
+      }
     }
     for (i = 0; i < HOUSES.length; i++) {
       if (Math.abs(x - HOUSES[i][0]) < 1.5 * T && Math.abs(z - HOUSES[i][1]) < 1.5 * T) return true;

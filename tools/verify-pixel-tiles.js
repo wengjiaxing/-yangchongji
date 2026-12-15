@@ -38,8 +38,9 @@ const puppeteer = require('puppeteer-core');
       })),
       zoneMeshCount: zoneMeshes.length,
       zoneMapped: zoneMeshes.filter(m => m.material && m.material.map).length,
+      zoneTint: zoneMeshes.filter(m => m.material && m.material.transparent && m.material.depthWrite === false).length,
       cssPixelated: document.getElementById('mapCanvas3d').style.imageRendering === 'pixelated',
-      zones: S.cityZones.map(z => z.id + ':' + z.tile)
+      zones: S.cityZones.map(z => z.id + ':' + (z.tile || ('tint#' + z.color.toString(16))))
     };
   });
 
@@ -48,7 +49,8 @@ const puppeteer = require('puppeteer-core');
   check('统一色板 24 色', data.paletteCount === 24, data.paletteCount + ' 色');
   check('7 种像素 tile 齐全', ['grass','stone','plaza','dirt','farm','water','boundary'].every(k => data.tileKeys.includes(k)), data.tileKeys.join(','));
   check('全部 tile 使用 Nearest 过滤', data.filters.every(f => f.mag && f.min && f.mip), JSON.stringify(data.filters.filter(f => !(f.mag && f.min && f.mip))));
-  check('功能区铺装已换成贴图', data.zoneMeshCount === 7 && data.zoneMapped === 7, data.zoneMapped + '/' + data.zoneMeshCount);
+  check('广场石板 + 淡色功能区', data.zoneMeshCount === 7 && data.zoneMapped === 1 && data.zoneTint === 6,
+    '贴图区=' + data.zoneMapped + '，淡色区=' + data.zoneTint + '，总=' + data.zoneMeshCount);
   check('画布启用像素化缩放', data.cssPixelated, String(data.cssPixelated));
   check('零页面错误', errors.length === 0, errors.join(' | '));
 

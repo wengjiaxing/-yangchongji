@@ -542,3 +542,22 @@
 - 顺带把三个场景验证脚本的导航等待从 `networkidle2` 改为 `domcontentloaded`（6MB 单文件偶发导航超时，与游戏逻辑无关）。
 - 截图 `.shots/nature-anchors.png`：树、竹子、蕨、岩石全部落地，仅保留设计上就飞的虫子。
 - 回归全绿：8 个验证脚本退出码均 0。已重建 `index.html`。
+
+---
+
+## v2.11 修复地板乱七八糟（2026-12-15）
+
+> 用户截图反馈：地板乱七八糟。截图里是大片水蓝方块 + 密集横条 + 石板交错斑驳。
+
+### 根因
+1. 功能区用 `water`/`boundary`/`farm` 强图案 tile 整块铺满：码头区变成大片水蓝矩形，训练场变成密集墨线横条，农田入口是条纹块。
+2. 多个功能区矩形坐标互相重叠且都在 y=1.05 的不透明平面，与广场产生深度冲突（z-fighting），形成斑驳。
+3. 住宅区 grass tile 与地面草地 grass 纹理相同、UV 相位不同，叠加产生摩尔纹。
+
+### 修复
+- `CITY_ZONES` 改为：中心广场用圆形 `plaza` 石板（半径 6.5T），其余 6 区用低透明纯色色块（opacity .16、depthWrite:false）淡淡标识，草地纹理透出，不再铺强图案、不再 z-fighting。
+- 广场外圈压边改为 6.5T~6.9T 圆环贴圆形广场边缘。
+- `decorBlocked` 不再按矩形功能区排除草丛，只避让圆形广场，草地装饰可正常长出。
+- 验证脚本 `verify-pixel-tiles` 断言改为「广场石板 + 6 淡色区」；新增 `tools/shot-floor-night.js` 复现夜晚旋转视角。
+- 截图 `.shots/pixel-tiles.png` 与 `.shots/floor-night.png`：白天/夜晚地板均干净，蓝方块与横条消失。
+- 8 个回归脚本全绿，已重建 `index.html`。
