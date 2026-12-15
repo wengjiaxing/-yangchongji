@@ -68,21 +68,29 @@ const puppeteer = require('puppeteer-core');
   ok(afterWear.after.maxHp > afterWear.before.maxHp, '穿戴后气血上限提升（' + afterWear.before.maxHp + '→' + afterWear.after.maxHp + '）');
   ok(afterWear.after.atk >= afterWear.before.atk, '穿戴后攻击不降');
 
-  console.log('=== 4. 三类功能店面UI + 专精工作台 ===');
-  await click('[data-fn="store"]');
-  ok(await shown('rpgStore'), '店面面板可打开');
+  console.log('=== 4. 三类独立店面 UI + 专精工作台（NPC 对话打开） ===');
+  const openGearShop = async id => {
+    await p.evaluate(async sid => {
+      const n = window.__rpg.debugCityNpcs().find(x => x.id === sid);
+      window.__scene3d.setPlayerPos(n.x, n.z);
+      await new Promise(r => setTimeout(r, 350));
+    }, id);
+    await click('#rpgStoreNpcBtn');
+  };
+  await openGearShop('weapon');
+  ok(await shown('rpgStore'), '武器店面板可由铁匠 NPC 打开');
   const storeUI = await p.evaluate(() => {
     const el = document.getElementById('rpgStore');
     return { tabs: el.querySelectorAll('[data-stab]').length, learn: el.querySelectorAll('[data-learn]').length,
              forge: el.querySelectorAll('[data-forge]').length, text: el.textContent };
   });
-  ok(storeUI.tabs === 4, '店面有4个标签（综合/武器/服装/饰品）实际' + storeUI.tabs);
+  ok(storeUI.tabs === 0, '店面没有集成页签（每店独立）');
   ok(storeUI.learn >= 1 && storeUI.forge >= 1, '店面含专精学习按钮与打造台（learn=' + storeUI.learn + ' forge=' + storeUI.forge + '）');
-  ok(storeUI.text.includes('武器店') || storeUI.text.includes('打造专精'), '店面文案正确');
-  // 切到服装店
-  await click('[data-stab="cloth"]');
+  ok(storeUI.text.includes('武器店') && storeUI.text.includes('打造专精'), '武器店文案正确');
+  await click('#rpgStore .rpg-px');
+  await openGearShop('cloth');
   const clothUI = await p.evaluate(() => document.getElementById('rpgStore').textContent);
-  ok(clothUI.includes('头盔') && clothUI.includes('裤子') && clothUI.includes('鞋子'), '服装店含头盔/裤子/鞋子');
+  ok(clothUI.includes('服装店') && clothUI.includes('头盔') && clothUI.includes('裤子') && clothUI.includes('鞋子'), '服装店独立显示头盔/裤子/鞋子');
 
   console.log('=== 5. 人物面板属性/装备两栏 ===');
   await click('[data-fn="hero"]');
@@ -142,7 +150,7 @@ const puppeteer = require('puppeteer-core');
     if (!bosses.length) return { skip: true };
     const t = bosses[0];
     // 把玩家移到怪物身边（安全区外才有战斗）
-    window.__scene3d.moveTo(t.x, t.z);
+    window.__scene3d.setPlayerPos(t.x, t.z);
     const p0 = window.__rpg.debugPlayerFighter();
     const sumHp = () => window.__rpg.debugBosses().filter(b => !b.dead).reduce((s, b) => s + b.hp, 0);
     const b0 = sumHp();

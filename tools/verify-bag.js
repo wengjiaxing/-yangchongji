@@ -32,14 +32,14 @@ const puppeteer=require('puppeteer-core');
  });
  console.log('背包面板显示:',bag.shown);
  console.log('背包内容:',bag.text);
- // 3) 互斥：点商店后背包应关闭
- await p.click('[data-fn="shop"]');
+ // 3) 互斥：点人物后背包应关闭（商店已不在底部，改用人物面板验证互斥）
+ await p.click('[data-fn="hero"]');
  const mutex=await p.evaluate(()=>({
    bagHidden:document.getElementById('rpgBag').classList.contains('hidden'),
-   shopShown:!document.getElementById('rpgShop').classList.contains('hidden'),
+   heroShown:!document.getElementById('rpgHero').classList.contains('hidden'),
    babyHidden:document.getElementById('rpgPanel').classList.contains('hidden')
  }));
- console.log('互斥切换:',JSON.stringify(mutex),'→ 正确:',mutex.bagHidden&&mutex.shopShown&&mutex.babyHidden);
+ console.log('互斥切换:',JSON.stringify(mutex),'→ 正确:',mutex.bagHidden&&mutex.heroShown&&mutex.babyHidden);
  // 4) 买道具后背包数量同步
  await p.evaluate(()=>window.__rpg.buyItem('book'));
  const sync=await p.evaluate(()=>{

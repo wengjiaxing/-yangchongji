@@ -14,10 +14,10 @@ const puppeteer = require('puppeteer-core');
   const click = async sel => { await p.evaluate(s => { const e = document.querySelector(s); if (e) e.click(); }, sel); await new Promise(r => setTimeout(r, 250)); };
   const shown = async id => p.evaluate(i => { const e = document.getElementById(i); return e && !e.classList.contains('hidden'); }, id);
 
-  console.log('=== 1. 底部功能栏 7 项，图鉴/繁殖已收起 ===');
+  console.log('=== 1. 底部功能栏 5 项，商店/店面已移到城中 NPC ===');
   const bar = await p.evaluate(() => Array.from(document.querySelectorAll('#rpgFnBar [data-fn]')).map(b => b.getAttribute('data-fn')));
   console.log('按钮:', bar.join(','));
-  ok(bar.length === 7 && bar.includes('pet') && bar.includes('store') && !bar.includes('codex') && !bar.includes('breed'), '功能栏 7 项（含店面），无独立图鉴/繁殖');
+  ok(bar.join(',') === 'hero,pet,bag,dungeon,social', '功能栏 5 项，无 shop/store/codex/breed');
 
   console.log('=== 2. 幻兽二级菜单 幻兽/图鉴/繁殖 ===');
   await click('[data-fn="pet"]');
@@ -37,7 +37,7 @@ const puppeteer = require('puppeteer-core');
   ok(!(await shown('rpgCodex')), '点 × 关闭图鉴');
 
   console.log('=== 4. 各面板都有可点的 × 关闭按钮 ===');
-  for (const [fn, panel] of [['shop','rpgShop'], ['bag','rpgBag'], ['hero','rpgHero'], ['dungeon','rpgDungeon']]) {
+  for (const [fn, panel] of [['bag','rpgBag'], ['hero','rpgHero'], ['dungeon','rpgDungeon']]) {
     await click('[data-fn="' + fn + '"]');
     // 人物面板已改为幻兽同款双窗口，关闭按钮是 .wt-x；其余侧栏仍用 .rpg-px
     const xSel = await p.evaluate(id => {
@@ -89,7 +89,7 @@ const puppeteer = require('puppeteer-core');
   console.log('场景 Group:', JSON.stringify(dgGroups));
 
   // 面板进入副本后应全部关闭
-  const anyPanel = await p.evaluate(() => ['rpgPanel','rpgShop','rpgBag','rpgHero','rpgBreed','rpgDungeon','rpgCodex'].some(id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); }));
+  const anyPanel = await p.evaluate(() => ['rpgPanel','rpgShop','rpgStore','rpgBag','rpgHero','rpgBreed','rpgDungeon','rpgCodex','rpgSect'].some(id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); }));
   ok(!anyPanel, '进副本后所有面板自动关闭');
 
   const exit = await p.evaluate(() => { window.__rpg.exitDungeon(); return { cur: window.__rpg.getDungeon(), scene: window.__rpg.getDungeonScene(), cls: document.getElementById('scene').className }; });

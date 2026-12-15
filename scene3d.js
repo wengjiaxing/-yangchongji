@@ -1960,6 +1960,8 @@
     // 供测试/外部驱动角色
     getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget || stick.active }; },
     moveTo: function (x, z) { moveTarget = { x: x, z: z }; },
+    // 测试/传送用：直接落到世界坐标，避免长距离寻路等待
+    setPlayerPos: function (x, z) { player.x = x; player.z = z; moveTarget = null; resetStick(); },
     // 虚拟摇杆：x 右为正、y 上为正，均归一化到 [-1,1]；传 0,0 或 stop 停止
     setStick: function (x, y) {
       stick.x = Math.max(-1, Math.min(1, x || 0));

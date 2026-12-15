@@ -15,8 +15,13 @@ const puppeteer = require('puppeteer-core');
   // 人物面板 - 装备
   await click('[data-hsub="equip"]');
   await p.screenshot({ path: '.shots/player-hero-equip.png' });
-  // 店面
-  await click('[data-fn="store"]');
+  // 武器店：由城中 NPC 对话打开，不再走底部 UI
+  await p.evaluate(async () => {
+    const n = window.__rpg.debugCityNpcs().find(x => x.id === 'weapon');
+    window.__scene3d.setPlayerPos(n.x, n.z);
+    await new Promise(r => setTimeout(r, 350));
+  });
+  await click('#rpgStoreNpcBtn');
   await p.screenshot({ path: '.shots/player-store.png' });
   console.log('screenshots saved');
   await b.close();

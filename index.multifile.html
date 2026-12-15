@@ -2157,7 +2157,7 @@ function openSpot(id){
   if(window.__rpg && typeof window.__rpg.enterDungeon==='function' && dg){
     window.__rpg.enterDungeon(dg);
     const bar=$('rpgDungeon'); // 同步打开副本面板显示维度信息
-    if(bar){ ['rpgPanel','rpgShop','rpgBag','rpgHero','rpgBreed'].forEach(x=>{const e=$(x);if(e)e.classList.add('hidden');}); bar.classList.remove('hidden'); }
+    if(bar){ ['rpgPanel','rpgShop','rpgStore','rpgBag','rpgHero','rpgBreed','rpgSect'].forEach(x=>{const e=$(x);if(e)e.classList.add('hidden');}); const sm=$('rpgSectMask'); if(sm)sm.classList.add('hidden'); bar.classList.remove('hidden'); }
     return;
   }
   // 回退（?rpg=0）：仍走旧采集特写

@@ -26,10 +26,18 @@ const puppeteer=require('puppeteer-core');
    cfg:window.__rpg.shopConfig()
  }));
  console.log('入口/配置',JSON.stringify(entries));
- // 2) 点击商店入口，面板显示
- await p.click('[data-fn="shop"]');
+ // 2) 走到杂货铺 NPC 并对话，面板显示（商店不再在底部 UI）
+ const openGeneral=async()=>{
+   await p.evaluate(async()=>{
+     const n=window.__rpg.debugCityNpcs().find(x=>x.id==='general');
+     window.__scene3d.setPlayerPos(n.x,n.z);
+     await new Promise(r=>setTimeout(r,350));
+   });
+   await p.click('#rpgStoreNpcBtn');
+ };
+ await openGeneral();
  const shown=await p.evaluate(()=>!document.getElementById('rpgShop').classList.contains('hidden'));
- console.log('点击入口后面板显示:',shown);
+ console.log('NPC 对话后面板显示:',shown);
  // 3) 买捕捉网（20币，+5）
  const before=await p.evaluate(()=>({coin:window.__rpg.getCoin(),net:window.__rpg.getState().items.net}));
  await p.evaluate(()=>window.__rpg.buyItem('net'));
@@ -50,9 +58,10 @@ const puppeteer=require('puppeteer-core');
  // 6) 页面顶部金币数字同步
  console.log('顶部金币DOM:',await p.evaluate(()=>document.getElementById('coinVal')&&document.getElementById('coinVal').textContent));
  // 截图
- await p.click('[data-fn="shop"]'); // 再点一下关掉再开，确保状态稳定
+ // 对话入口再开一次，确保状态稳定
+ await p.evaluate(()=>{ const e=document.getElementById('rpgShop'); if(e && !e.classList.contains('hidden')) e.querySelector('.rpg-px').click(); });
  const isHidden=await p.evaluate(()=>document.getElementById('rpgShop').classList.contains('hidden'));
- if(isHidden) await p.click('[data-fn="shop"]');
+ if(isHidden) await openGeneral();
  await p.screenshot({path:'tools/shop-view.png'});
  console.log('pageerror:',errs.length,errs.slice(0,3));
  await b.close();

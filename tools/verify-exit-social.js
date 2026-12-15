@@ -52,9 +52,9 @@ const puppeteer = require('puppeteer-core');
   ok(!(await shown('rpgSocial')), 'ESC 关闭好友弹窗');
 
   console.log('=== 3. 好友索要可用 + 互斥 ===');
-  await click('[data-fn="shop"]');
+  await click('[data-fn="bag"]');
   await click('[data-fn="social"]');
-  ok(!(await shown('rpgShop')), '打开好友弹窗时关闭商店面板（互斥）');
+  ok(!(await shown('rpgBag')), '打开好友弹窗时关闭背包面板（互斥）');
   const before = await p.evaluate(() => Object.keys(window.__codex.get()).length);
   await click('#rpgSocial [data-give="0"]');
   const afterCodex = await p.evaluate(() => Object.keys(window.__codex.get()).length);

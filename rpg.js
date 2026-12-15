@@ -86,6 +86,11 @@
   var RETURN_EPS = 6;                // 回到编队位的容差
   var FOLLOW_K = 5, CHASE_SPEED = 42, RETURN_SPEED = 52; // 跟随/出击/回位速度系数
   var PET_TELEPORT_R = 20 * T;       // 幻兽离玩家超过此距离 → 直接瞬移到身边归位点（不慢慢跑一大段）
+  // 玩家等级上限 = 幻兽满级(150) × 1.5；幻兽比玩家高 10 级就不能出征。
+  var MAX_PLAYER_LEVEL = 225;
+  var PET_OVERLEVEL_LIMIT = 10;
+  function clampPLv(n) { return Math.max(1, Math.min(MAX_PLAYER_LEVEL, Math.round(n || 1))); }
+  function canDeployPet(pet) { return !!pet && (pet.level || 1) <= (G.player.level || 1) + PET_OVERLEVEL_LIMIT; }
   // 副本怪物分级：小怪/精英不可捕捉（只掉资源），只有 BOSS 掉可捕捉幻兽；属性按倍率缩放
   var MOB_TIERS = {
     wild:   { name: '野怪', hp: 1.1, atk: .35, size: 30, starAdj: 0,  exp: 1,   coin: 1,   capturable: true,  color: '#e53935' },
@@ -459,6 +464,8 @@
       },
       // 玩家装备书/材料（按套装 1~10 计数）+ 已打造玩家装备背包，与幻兽完全独立
       pEquipBooks: {}, pEquipMats: {}, pEquipInv: [], pEquipSeq: 0,
+      // 师门：每日 20 个任务，玩家只能拜入一个师门
+      sect: { id: null, joinedAt: 0, day: '', tasks: [], doneTotal: 0 },
       // 神秘商店：每 2 小时刷新
       mystery: { items: [], nextAt: 0 }
     };
@@ -506,7 +513,7 @@
       // 玩家成长迁移：旧档补默认 player / 玩家装备体系
       if (!raw.player || typeof raw.player !== 'object') raw.player = d.player;
       var pl = raw.player;
-      pl.level = clampLv(pl.level || 1);
+      pl.level = clampPLv(pl.level || 1);
       if (typeof pl.exp !== 'number' || pl.exp < 0) pl.exp = 0;
       if (typeof pl.hp !== 'number') pl.hp = -1;
       if (typeof pl.mp !== 'number') pl.mp = -1;
@@ -522,6 +529,10 @@
       if (!raw.pEquipMats || typeof raw.pEquipMats !== 'object') raw.pEquipMats = {};
       if (!Array.isArray(raw.pEquipInv)) raw.pEquipInv = [];
       if (typeof raw.pEquipSeq !== 'number') raw.pEquipSeq = raw.pEquipInv.length + 1;
+      // 师门迁移：旧档未拜师，第一次接引时自选
+      if (!raw.sect || typeof raw.sect !== 'object') raw.sect = { id: null, joinedAt: 0, day: '', tasks: [], doneTotal: 0 };
+      if (!Array.isArray(raw.sect.tasks)) raw.sect.tasks = [];
+      if (typeof raw.sect.doneTotal !== 'number') raw.sect.doneTotal = 0;
       if (!raw.mystery || typeof raw.mystery !== 'object') raw.mystery = { items: [], nextAt: 0 };
       // 副本迁移：每日进入次数记录
       if (!raw.dungeonRuns || typeof raw.dungeonRuns !== 'object') raw.dungeonRuns = {};
@@ -844,7 +855,7 @@
   }
   function playerStat(pl) {
     pl = pl || G.player;
-    var L = clampLv(pl.level), a = pl.alloc || {};
+    var L = clampPLv(pl.level), a = pl.alloc || {};
     var st = {
       maxHp: Math.round(P_BASE.hp + L * P_GROW.hp),
       mp:    Math.round(P_BASE.mp + L * P_GROW.mp),
@@ -872,9 +883,10 @@
   function pExpNeed(level) { return Math.round(120 * Math.pow(level, 1.45) + 80 * level); }
   function addPlayerExp(amount) {
     var pl = G.player, ups = 0;
-    if (pl.level >= MAX_LEVEL) return 0;
+    if (pl.level >= MAX_PLAYER_LEVEL) return 0;
     pl.exp = (pl.exp || 0) + amount;
-    while (pl.level < MAX_LEVEL && pl.exp >= pExpNeed(pl.level)) { pl.exp -= pExpNeed(pl.level); pl.level++; ups++; }
+    while (pl.level < MAX_PLAYER_LEVEL && pl.exp >= pExpNeed(pl.level)) { pl.exp -= pExpNeed(pl.level); pl.level++; ups++; }
+    if (pl.level >= MAX_PLAYER_LEVEL) pl.exp = 0;
     if (ups > 0) { var st = playerStat(); pl.hp = st.maxHp; pl.mp = st.mp; }
     return ups;
   }
@@ -947,6 +959,203 @@
     }
     persist(); renderHero(); toast('加点已确定，属性正式生效');
     return true;
+  }
+
+  /* ---- 师门：玩家只能拜入一个门派，每天 20 个任务，奖励大量角色/幻兽经验 ---- */
+  var SECTS = [
+    { id: 'qingyun', name: '青云剑宗', icon: '🗡️', color: '#42a5f5', pMul: 1.20, petMul: 1.00,
+      desc: '剑气凌云，门规奖掖勤修', perk: '角色经验 +20%' },
+    { id: 'wanshou', name: '万兽宗', icon: '🐾', color: '#7cb342', pMul: 1.00, petMul: 1.20,
+      desc: '与灵兽同修，驯养一道独步', perk: '幻兽经验 +20%' },
+    { id: 'baihua', name: '百花谷', icon: '🌸', color: '#ec407a', pMul: 1.10, petMul: 1.10,
+      desc: '草木有情，滋养经脉与灵宠', perk: '双方经验 +10%，交付后回满血蓝' }
+  ];
+  var SECT_TASK_TYPES = [
+    { key: 'greet',    icon: '🙇', name: '师门请安', desc: '向掌门请安一次',       target: 1 },
+    { key: 'kill',     icon: '⚔️', name: '巡山除害', desc: '击败怪物 2 只',       target: 2 },
+    { key: 'train',    icon: '🐾', name: '驯兽修行', desc: '培养幻兽获得经验',     target: 2 },
+    { key: 'practice', icon: '🥋', name: '门派演练', desc: '完成一次门派演练',     target: 1 },
+    { key: 'capture',  icon: '🕸️', name: '收服灵宠', desc: '捕捉一只幻兽',        target: 1 },
+    { key: 'forge',    icon: '🔨', name: '门派铸造', desc: '打造一件人物装备',     target: 1 }
+  ];
+  function findSect(id) { return SECTS.find(function (s) { return s.id === id; }) || null; }
+  function sectSeed(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function sectDailyTasks() {
+    var seed = sectSeed(todayKey() + ':' + (G.sect.id || ''));
+    function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+    var list = [];
+    for (var i = 0; i < 20; i++) {
+      // 六种课业轮换，难度随序号缓慢上升；每天固定 20 个，跨天自动换新
+      var base = SECT_TASK_TYPES[(i + Math.floor(rnd() * 2)) % SECT_TASK_TYPES.length];
+      var target = base.target + Math.floor(i / 14);
+      list.push({ id: i + 1, type: base.key, name: base.name, icon: base.icon,
+                  desc: base.desc, target: target, progress: 0, claimed: false });
+    }
+    return list;
+  }
+  function sectEnsureDaily() {
+    if (!G.sect || !G.sect.id) return false;
+    if (G.sect.day !== todayKey() || !Array.isArray(G.sect.tasks) || G.sect.tasks.length !== 20) {
+      G.sect.day = todayKey();
+      G.sect.tasks = sectDailyTasks();
+      persist();
+      return true;
+    }
+    return false;
+  }
+  function sectProgress(type, n) {
+    if (!G.sect || !G.sect.id) return 0;
+    sectEnsureDaily();
+    var step = Math.max(1, n || 1), ready = 0, first = '';
+    G.sect.tasks.forEach(function (t) {
+      if (t.claimed || t.type !== type) return;
+      var before = t.progress || 0;
+      t.progress = Math.min(t.target, before + step);
+      if (before < t.target && t.progress >= t.target) { ready++; if (!first) first = t.name; }
+    });
+    if (ready) toast('📜 ' + ready + ' 个师门任务可交付：' + first);
+    persist(); renderSect();
+    return ready;
+  }
+  function sectClaim(idx) {
+    sectEnsureDaily();
+    var t = G.sect.tasks[idx];
+    if (!t || t.claimed || (t.progress || 0) < t.target) { toast('这个师门任务还没完成'); return false; }
+    var sec = findSect(G.sect.id); if (!sec) return false;
+    var pl = G.player;
+    var pGain = Math.max(1, Math.round(pExpNeed(pl.level) * 1.2 * sec.pMul));
+    var petNeed = G.pets.length
+      ? Math.max.apply(null, G.pets.map(function (x) { return expNeed(x.level || 1); }))
+      : expNeed(1);
+    var petGain = Math.max(1, Math.round(petNeed * 1.2 * sec.pMul));
+    var pUps = addPlayerExp(pGain), petUps = 0;
+    G.pets.forEach(function (pet) { petUps += addExp(pet, petGain); });
+    t.claimed = true; G.sect.doneTotal = (G.sect.doneTotal || 0) + 1;
+    if (sec.id === 'baihua') {
+      pHealFull();
+      G.pets.forEach(function (pet) { var p3 = pets3d.find(function (q) { return q.uid === pet.uid; }); if (p3) { p3.hp = p3.maxHp; p3.down = false; } });
+    }
+    enforceDeployLevel();
+    persist(); renderSect(); renderHero(); renderPanel(); renderBag();
+    toast('✅ ' + t.name + ' 交付完成！角色 EXP+' + pGain + '（↑' + pUps + '级） · 幻兽 EXP+' + petGain + (petUps ? '（有幻兽升级）' : ''));
+    return true;
+  }
+  function sectClaimReady() {
+    sectEnsureDaily();
+    var n = 0;
+    for (var i = 0; i < G.sect.tasks.length; i++) {
+      var t = G.sect.tasks[i];
+      if (!t.claimed && (t.progress || 0) >= t.target) { if (sectClaim(i)) n++; }
+    }
+    if (!n) toast('还没有可交付的师门任务');
+    return n;
+  }
+  function joinSect(id) {
+    var sec = findSect(id); if (!sec) return false;
+    if (G.sect.id) { toast('已经拜入「' + findSect(G.sect.id).name + '」，不能同时拜入多个师门'); return false; }
+    G.sect.id = sec.id; G.sect.joinedAt = Date.now();
+    G.sect.day = ''; G.sect.tasks = [];
+    sectEnsureDaily();
+    persist(); renderSect();
+    toast('🙏 拜入「' + sec.name + '」！今日 20 个师门任务已发放（' + sec.perk + '）');
+    return true;
+  }
+  function sectGreet() { if (!G.sect.id) return; sectProgress('greet', 1); toast('🙇 掌门：好好修行，莫负师门。'); }
+  function sectPractice() { if (!G.sect.id) return; sectProgress('practice', 1); toast('🥋 门派演练完成，筋骨舒展。'); }
+  function sectTrain() {
+    if (!G.sect.id) return;
+    var team = teamPets();
+    if (!team.length) { toast('没有出战幻兽可训，先去幻兽栏上阵一只'); return; }
+    var gain = Math.max(4, Math.round(expNeed(team[0].level || 1) * 0.25));
+    team.forEach(function (pet) { addExp(pet, gain); });
+    sectProgress('train', 1);
+    persist(); renderPanel();
+    toast('🐾 训宠完成，出战幻兽 EXP+' + gain);
+  }
+  // 幻兽比角色高 10 级 → 自动下阵；上阵时也再次校验
+  function enforceDeployLevel() {
+    if (!G || !G.pets) return false;
+    var changed = false, names = [];
+    G.pets.forEach(function (pet) {
+      if (pet.active && !canDeployPet(pet)) { pet.active = false; changed = true; names.push(pet.name); }
+    });
+    if (changed) {
+      if (typeof scene !== 'undefined' && scene) syncTeamMeshes();
+      renderPanel(); renderBag();
+      toast('🚫 ' + names.join('、') + ' 高于角色 10 级，已自动下阵');
+    }
+    return changed;
+  }
+  function renderSect() {
+    var box = $('rpgSect'); if (!box) return;
+    var sec = findSect(G.sect.id);
+    if (!sec) {
+      var cards = SECTS.map(function (s) {
+        return '<div class="rpg-sect-card" style="--sc:' + s.color + '">' +
+          '<div class="rpg-sect-ic">' + s.icon + '</div>' +
+          '<div class="rpg-sect-info"><b>' + s.name + '</b>' +
+          '<span class="rpg-mini">' + s.desc + ' · <em>' + s.perk + '</em></span></div>' +
+          '<button data-sjoin="' + s.id + '">拜师</button></div>';
+      }).join('');
+      box.innerHTML = '<div class="rpg-sect-cardbox">' +
+        '<button class="rpg-px" title="关闭">×</button>' +
+        '<h3>🏯 师门接引</h3>' +
+        '<div class="rpg-mini" style="margin-bottom:8px">一生只拜一师。选定师门后，每天可领 20 个师门任务，交付可得大量角色与幻兽经验。</div>' + cards + '</div>';
+    } else {
+      sectEnsureDaily();
+      var done = G.sect.tasks.filter(function (t) { return t.claimed; }).length;
+      var ready = G.sect.tasks.filter(function (t) { return !t.claimed && (t.progress || 0) >= t.target; }).length;
+      var rows = G.sect.tasks.map(function (t, i) {
+        var pct = Math.min(100, Math.round((t.progress || 0) / t.target * 100));
+        var btn = t.claimed ? '<span class="rpg-sect-done">已交付</span>'
+          : ((t.progress || 0) >= t.target
+            ? '<button data-sclaim="' + i + '">交付</button>'
+            : '<span class="rpg-sect-pg">' + (t.progress || 0) + '/' + t.target + '</span>');
+        return '<div class="rpg-sect-task' + (t.claimed ? ' done' : '') + '">' +
+          '<span class="rpg-sect-ti">' + t.icon + '</span>' +
+          '<span class="rpg-sect-tn"><b>' + t.name + '</b><small>' + t.desc + '</small>' +
+          '<i class="rpg-sect-bar"><u style="width:' + pct + '%"></u></i></span>' + btn + '</div>';
+      }).join('');
+      box.innerHTML = '<div class="rpg-sect-cardbox">' +
+        '<button class="rpg-px" title="关闭">×</button>' +
+        '<h3>' + sec.icon + ' ' + sec.name + ' <span class="rpg-mini">掌门门下</span></h3>' +
+        '<div class="rpg-sect-head"><div>今日任务 <b>' + done + '/20</b></div>' +
+        '<div>可交付 <b style="color:#c62828">' + ready + '</b></div><div>累计 <b>' + (G.sect.doneTotal || 0) + '</b></div></div>' +
+        '<div class="rpg-sect-acts">' +
+        '<button data-sact="greet">🙇 请安</button>' +
+        '<button data-sact="practice">🥋 演练</button>' +
+        '<button data-sact="train">🐾 训宠</button>' +
+        '<button data-sclaimall="1"' + (ready ? '' : ' disabled') + '>一键交付(' + ready + ')</button></div>' +
+        '<div class="rpg-mini" style="margin:4px 0">巡山/收服/铸造任务由打怪、捕捉、打造自动计入。' + sec.perk + '。</div>' +
+        '<div class="rpg-sect-list">' + rows + '</div></div>';
+    }
+    box.querySelectorAll('[data-sjoin]').forEach(function (b) {
+      b.onclick = function () { joinSect(b.getAttribute('data-sjoin')); };
+    });
+    box.querySelectorAll('[data-sact]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-sact');
+        if (k === 'greet') sectGreet(); else if (k === 'practice') sectPractice(); else sectTrain();
+      };
+    });
+    box.querySelectorAll('[data-sclaim]').forEach(function (b) {
+      b.onclick = function () { sectClaim(parseInt(b.getAttribute('data-sclaim'), 10)); };
+    });
+    var all = box.querySelector('[data-sclaimall]'); if (all) all.onclick = sectClaimReady;
+  }
+  function openSect() {
+    togglePanel('rpgSect', renderSect);
+    var mask = $('rpgSectMask'), box = $('rpgSect');
+    if (mask && box && !box.classList.contains('hidden')) mask.classList.remove('hidden');
+  }
+  function closeSect() {
+    var mask = $('rpgSectMask'), box = $('rpgSect');
+    if (mask) mask.classList.add('hidden');
+    if (box) box.classList.add('hidden');
   }
 
   function dmgOf(pet, skill) {
@@ -1056,7 +1265,8 @@
   function togglePanel(id, render) {
     closeDetail(); closeCodex(); closeSocial();
     if (id !== 'rpgHero') closeHero();
-    ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
+    if (id !== 'rpgSect') closeSect();
+    ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex', 'rpgSect'].forEach(function (x) {
       if (x !== id && $(x)) $(x).classList.add('hidden');
     });
     var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
@@ -1067,7 +1277,7 @@
   }
   // 图鉴弹窗开关：遮罩 + 卡片同显同隐，任何其它面板打开时都会先关掉它
   function openCodex() {
-    closeDetail(); closeSocial(); closeHero();
+    closeDetail(); closeSocial(); closeHero(); closeSect();
     ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
@@ -1083,7 +1293,7 @@
   }
   // 好友弹窗开关：与图鉴弹窗同款互斥逻辑
   function openSocial() {
-    closeDetail(); closeCodex(); closeHero();
+    closeDetail(); closeCodex(); closeHero(); closeSect();
     ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
@@ -1111,10 +1321,10 @@
   }
   // 统一关闭所有浮层面板（进/出副本、二级菜单切换时调用），避免遮住场景
   function closeAllPanels() {
-    ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
+    ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex', 'rpgSect'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
-    closeCodex(); closeSocial(); closeHero();
+    closeCodex(); closeSocial(); closeHero(); closeSect();
     var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
     closeDetail();
   }
@@ -1188,11 +1398,18 @@
     return { group: g, ring: ring, dg: dg };
   }
 
-  // 功能店面 NPC：三座主城各一个，靠近显示"进入店面"，点开直接定位到对应店
+  // 城中独立 NPC：每家店面一个掌柜 + 一位师门接引使，必须与 NPC 对话才能打开对应界面
   var STORE_NPCS = [
-    { id: 'weapon',  name: '⚔️ 武器店', x: 29 * T, z: 20 * T, color: '#ef5350', tab: 'weapon', desc: '铁匠铺 · 买武器 / 打造武器' },
-    { id: 'cloth',   name: '🧵 服装店', x: 63 * T, z: 25 * T, color: '#42a5f5', tab: 'cloth',  desc: '裁缝铺 · 头盔/衣服/裤子/鞋子' },
-    { id: 'jewelry', name: '💍 饰品店', x: 44 * T, z: 45 * T, color: '#ab47bc', tab: 'jewelry', desc: '首饰铺 · 手镯/项链/耳环' }
+    { id: 'general', kind: 'shop', name: '🛒 杂货铺', npc: '货郎阿福', icon: '🛒', x: 20 * T, z: 22 * T,
+      color: '#ffb300', desc: '捕捉道具 · 神秘商店' },
+    { id: 'weapon',  kind: 'gear', name: '⚔️ 武器店', npc: '铁匠老周', icon: '⚔️', x: 29 * T, z: 20 * T,
+      color: '#ef5350', tab: 'weapon', desc: '铁匠铺 · 买武器 / 打造武器' },
+    { id: 'cloth',   kind: 'gear', name: '🧵 服装店', npc: '裁缝阿芸', icon: '🧵', x: 63 * T, z: 25 * T,
+      color: '#42a5f5', tab: 'cloth', desc: '裁缝铺 · 头盔/衣服/裤子/鞋子' },
+    { id: 'jewelry', kind: 'gear', name: '💍 饰品店', npc: '首饰匠小满', icon: '💍', x: 44 * T, z: 45 * T,
+      color: '#ab47bc', tab: 'jewelry', desc: '首饰铺 · 手镯/项链/耳环' },
+    { id: 'sect',    kind: 'sect', name: '🏯 师门接引', npc: '接引长老', icon: '🏯', x: 23 * T, z: 31 * T,
+      color: '#26a69a', desc: '拜师 · 每日 20 个师门任务' }
   ];
   var storeNpcMeshes = [];
   function makeStoreNpcMesh(sn) {
@@ -1203,12 +1420,22 @@
     grd.addColorStop(0, sn.color); grd.addColorStop(1, 'rgba(0,0,0,0)');
     x.globalAlpha = .45; x.fillStyle = grd; x.beginPath(); x.arc(48, 48, 44, 0, 6.2832); x.fill(); x.globalAlpha = 1;
     x.font = '58px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(sn.tab === 'weapon' ? '⚔️' : sn.tab === 'cloth' ? '🧵' : '💍', 48, 50);
+    x.fillText(sn.icon || '🏪', 48, 50);
     var tex = new THREE.CanvasTexture(c);
     if (tex.colorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+    // NPC 本体：简单人形（身体+头+斗笠），让城中掌柜看得见、分得清
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 6, 14, 8),
+      new THREE.MeshLambertMaterial({ color: sn.color }));
+    body.position.y = 8; g.add(body);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8),
+      new THREE.MeshLambertMaterial({ color: '#ffd9b3' }));
+    head.position.y = 19; g.add(head);
+    var hat = new THREE.Mesh(new THREE.ConeGeometry(8, 5, 10),
+      new THREE.MeshLambertMaterial({ color: '#3a2a1a' }));
+    hat.position.y = 24; g.add(hat);
     var sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 26),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: false }));
-    sign.position.y = 30; sign.frustumCulled = false; g.add(sign);
+    sign.position.y = 42; sign.frustumCulled = false; g.add(sign);
     var ring = new THREE.Mesh(new THREE.RingGeometry(3 * T * .8, 3 * T, 36),
       new THREE.MeshBasicMaterial({ color: sn.color, transparent: true, opacity: .55, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 2; g.add(ring);
@@ -1393,6 +1620,7 @@
     b.respawn = (b.tier === 'wild') ? 18 : 0;
     var bar = b.bar; if (bar && bar.el) { bar.el.remove(); b.bar = null; }
     G.bossKills++;
+    sectProgress('kill', 1);   // 师门「巡山除害」按击杀次数计数
     var expMul = b.expMul || 1, coinMul = b.coinMul || 1;
     // 击杀经验：按野怪等级与星级结算，给全部幻兽（含待命，倒地的也给——都该有经验）；小怪/精英按倍率打折
     var gain = Math.max(4, Math.round(expNeed(b.level || 1) * (0.18 + b.star * 0.04) * expMul));
@@ -1406,6 +1634,7 @@
         if (p3) { var ns = petStat(pet); p3.maxHp = ns.maxHp; p3.hp = ns.maxHp; p3.down = false; }
       }
     });
+    enforceDeployLevel();   // 幻兽升级后若已高于角色 10 级，立即下阵
     // 玩家经验：击杀同样获得（稍低于幻兽），升级提示单独一行
     var pUps = addPlayerExp(Math.max(3, Math.round(gain * 0.8)));
     if (pUps > 0) { ups.push('人物 Lv.' + (G.player.level - pUps) + '→' + G.player.level + '（+' + (pUps * 5) + '属性点）'); }
@@ -1908,6 +2137,7 @@
                     level: 1, exp: 0, mp: -1, qualitySeed: Math.random(), active: false,
                     sex: Math.random() < 0.5 ? 'M' : 'F', breedAt: 0 });
       G.captures++;
+      sectProgress('capture', 1);   // 师门「收服灵宠」
       unlockCodex(d.sp.id);   // 收集到宝宝 → 点亮图鉴
       syncTeamMeshes();
     }
@@ -2479,7 +2709,34 @@
       '.rpg-hero-bagrow .hrb-ic{font-size:19px;line-height:1}' +
       '.rpg-hero-bagrow .hrb-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.rpg-hero-bagrow button{padding:3px 7px;font-size:10px;font-weight:800;border:2px solid #2b2b2b;border-radius:5px;background:#ffd54f;color:#3a2a00;box-shadow:2px 2px 0 rgba(0,0,0,.25);cursor:pointer;white-space:nowrap}' +
-      '.rgg-empty{font-size:11px;color:#6a5a3a;background:#fff;border:2px dashed #c9c9c9;border-radius:6px;padding:7px;line-height:1.6;text-align:center}';
+      '.rgg-empty{font-size:11px;color:#6a5a3a;background:#fff;border:2px dashed #c9c9c9;border-radius:6px;padding:7px;line-height:1.6;text-align:center}' +
+      // 师门面板：遮罩居中卡片，任务列表可滚动
+      '.rpg-sect{position:absolute;inset:0;z-index:62;display:flex;align-items:center;justify-content:center;pointer-events:none}' +
+      '.rpg-sect.hidden{display:none}' +
+      '.rpg-sect-cardbox{position:relative;pointer-events:auto;width:min(94%,520px);max-height:88%;overflow:auto;background:#fffdf5;color:#3a2a1a;border:3px solid #2b2b2b;border-radius:12px;box-shadow:4px 4px 0 rgba(0,0,0,.35);padding:12px;font:12px/1.5 var(--font-sans,sans-serif)}' +
+      '.rpg-sect .rpg-px{position:absolute;right:6px;top:5px;width:24px;height:24px;line-height:20px;text-align:center;border:2px solid #2b2b2b;border-radius:5px;background:#ff8a80;color:#3a0000;font-weight:800;cursor:pointer;padding:0}' +
+      '.rpg-sect h3{margin:0 0 7px;font-size:16px;color:#3a2a00;padding-right:26px}' +
+      '.rpg-sect-card{display:flex;align-items:center;gap:8px;padding:8px;margin-bottom:7px;border:2px solid #2b2b2b;border-radius:9px;background:#fff;border-left:6px solid var(--sc)}' +
+      '.rpg-sect-card .rpg-sect-ic{font-size:28px;width:38px;text-align:center}' +
+      '.rpg-sect-card .rpg-sect-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}' +
+      '.rpg-sect-card .rpg-sect-info b{font-size:14px;color:#3a2a00}' +
+      '.rpg-sect-card button{padding:6px 12px;border:2px solid #2b2b2b;border-radius:6px;background:#ffd54f;color:#3a2a00;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
+      '.rpg-sect-head{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border:2px solid #2b2b2b;border-radius:7px;background:#eef3ff;margin-bottom:6px;font-size:12px}' +
+      '.rpg-sect-acts{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px}' +
+      '.rpg-sect-acts button{flex:1;min-width:72px;padding:6px 4px;border:2px solid #2b2b2b;border-radius:6px;background:#ffd54f;color:#3a2a00;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 rgba(0,0,0,.22)}' +
+      '.rpg-sect-acts button:disabled{background:#e0e0e0;color:#999;cursor:default;box-shadow:none}' +
+      '.rpg-sect-list{max-height:340px;overflow:auto;border:2px solid #2b2b2b;border-radius:8px;background:#fff}' +
+      '.rpg-sect-task{display:flex;align-items:center;gap:7px;padding:5px 7px;border-bottom:1px dashed #d9c9a0;font-size:11px}' +
+      '.rpg-sect-task.done{opacity:.55}' +
+      '.rpg-sect-ti{font-size:19px;width:24px;text-align:center;flex:0 0 24px}' +
+      '.rpg-sect-tn{flex:1;min-width:0;display:flex;flex-direction:column}' +
+      '.rpg-sect-tn small{color:#6a5a3a;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-sect-bar{display:block;height:5px;border-radius:3px;background:#e0e0e0;overflow:hidden;margin-top:2px}' +
+      '.rpg-sect-bar u{display:block;height:100%;background:linear-gradient(90deg,#81c784,#43a047)}' +
+      '.rpg-sect-task>button{padding:4px 9px;border:2px solid #2b2b2b;border-radius:5px;background:#ffd54f;color:#3a2a00;font-weight:800;cursor:pointer;white-space:nowrap}' +
+      '.rpg-sect-done{font-size:10px;color:#2e7d32;font-weight:800;white-space:nowrap}' +
+      '.rpg-sect-pg{font-size:10px;color:#6a5a3a;white-space:nowrap}' +
+      '@media (max-width:600px){.rpg-sect-cardbox{width:96%;max-height:90%;padding:9px}.rpg-sect-list{max-height:46vh}}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -2489,17 +2746,18 @@
     host.addEventListener('click', function (e) {
       var t = e.target;
       if (t && t.classList && t.classList.contains('rpg-px')) {
-        var box = t.closest('.rpg-panel,.rpg-shop,.rpg-store,.rpg-bag,.rpg-breed,.rpg-dungeon,.rpg-codex,.rpg-social');
+        var box = t.closest('.rpg-panel,.rpg-shop,.rpg-store,.rpg-bag,.rpg-breed,.rpg-dungeon,.rpg-codex,.rpg-social,.rpg-sect');
         if (box) {
           box.classList.add('hidden');
           if (box.id === 'rpgCodex') closeCodex();   // 图鉴弹窗连同遮罩一起关
           if (box.id === 'rpgSocial') closeSocial(); // 好友弹窗连同遮罩一起关
+          if (box.id === 'rpgSect') closeSect();     // 师门弹窗连同遮罩一起关
         }
       }
     });
     // ESC 关闭图鉴弹窗（桌面端多一条退路）
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeCodex(); closeSocial(); closeHero(); }
+      if (e.key === 'Escape') { closeCodex(); closeSocial(); closeHero(); closeSect(); }
     });
 
     var entry = document.createElement('button');
@@ -2571,6 +2829,14 @@
     var social = document.createElement('div');
     social.className = 'rpg-social hidden'; social.id = 'rpgSocial'; host.appendChild(social);
 
+    // 师门弹窗：必须由城中「接引长老」对话打开，不在底部功能栏
+    var sectMask = document.createElement('div');
+    sectMask.className = 'rpg-codex-mask hidden'; sectMask.id = 'rpgSectMask';
+    sectMask.onclick = closeSect; host.appendChild(sectMask);
+    var sectBox = document.createElement('div');
+    sectBox.className = 'rpg-sect hidden'; sectBox.id = 'rpgSect';
+    sectBox.innerHTML = '<div class="rpg-sect-cardbox"></div>'; host.appendChild(sectBox);
+
     // 幻兽二级菜单：幻兽 / 图鉴 / 繁殖
     var petMenu = document.createElement('div');
     petMenu.className = 'rpg-petmenu hidden'; petMenu.id = 'rpgPetMenu';
@@ -2613,14 +2879,18 @@
     portalBtn.textContent = '🌀 进入副本'; host.appendChild(portalBtn);
     portalBtn.onclick = function () { if (nearPortalId) enterDungeon(nearPortalId); };
 
-    // 靠近店面 NPC 时显示：进入对应店面
+    // 靠近城中 NPC 时显示对话按钮：不同 NPC 打开不同店面/师门，底部不再有商店入口
     var storeBtn = document.createElement('button');
     storeBtn.className = 'rpg-btn rpg-portal'; storeBtn.id = 'rpgStoreNpcBtn';
-    storeBtn.style.display = 'none'; storeBtn.textContent = '🏪 进入店面'; host.appendChild(storeBtn);
+    storeBtn.style.display = 'none'; storeBtn.textContent = '💬 与 NPC 对话'; host.appendChild(storeBtn);
     storeBtn.onclick = function () {
       if (!nearStoreNpc) return;
-      storeTab = nearStoreNpc.tab;
-      togglePanel('rpgStore', renderStore);
+      toast('💬 ' + nearStoreNpc.npc + '：' + (nearStoreNpc.kind === 'sect'
+        ? '想拜师？入我门下，每日二十桩课业。'
+        : '来看看货吧，都是自家经营的。'));
+      if (nearStoreNpc.kind === 'shop') togglePanel('rpgShop', renderShop);
+      else if (nearStoreNpc.kind === 'sect') openSect();
+      else { storeTab = nearStoreNpc.tab; togglePanel('rpgStore', renderStore); }
     };
 
     // 副本内常驻退出按钮：进副本即显示，点一下回主城（不依赖打开副本面板）
@@ -2672,8 +2942,8 @@
     }
     back.style.display = 'block';
   }
-  // 底部功能栏：商店/角色/幻兽/背包/副本/好友。
-  // 用户拍板：图鉴、繁殖收进「幻兽」二级菜单（幻兽/图鉴/繁殖），不再各自占一个按钮。
+  // 底部功能栏：角色/幻兽/背包/副本/好友。
+  // 商店与三类装备店全部移出底部，必须由城中对应 NPC 对话打开；图鉴/繁殖收进幻兽二级菜单。
   function integrateButtons() {
     var host = $('scene'); if (!host) return;
     // 恢复上一版被收起的区域跳转与缩放
@@ -2688,8 +2958,6 @@
     var bar = document.createElement('div');
     bar.className = 'rpg-fnbar'; bar.id = 'rpgFnBar';
     bar.innerHTML =
-      '<button data-fn="shop"><span class="fn-ic">🛒</span>商店</button>' +
-      '<button data-fn="store"><span class="fn-ic">🏪</span>店面</button>' +
       '<button data-fn="hero"><span class="fn-ic">🧍</span>角色</button>' +
       '<button data-fn="pet"><span class="fn-ic">🐾</span>幻兽</button>' +
       '<button data-fn="bag"><span class="fn-ic">🎒</span>背包</button>' +
@@ -2707,9 +2975,7 @@
           return;
         }
         if (pm) pm.classList.add('hidden');
-        if (fn === 'shop') { var e1 = $('rpgShopEntry'); if (e1) e1.click(); }
-        else if (fn === 'store') { togglePanel('rpgStore', renderStore); }
-        else if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
+        if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
         else if (fn === 'bag') { var e4 = $('rpgBagEntry'); if (e4) e4.click(); }
         else if (fn === 'dungeon') { togglePanel('rpgDungeon', renderDungeon); }
         else if (fn === 'social') { openSocial(); }
@@ -3492,7 +3758,7 @@
     var coin = getCoin();
     checkMysteryRefresh();
     var head = '<button class="rpg-px" title="关闭">×</button>' +
-      '<h3>🛒 商店 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
+      '<h3>🛒 杂货铺 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
       '<div><span class="rpg-sublink" data-legacy="market">🏡 集市</span></div>' +
       '<div class="rpg-mini" style="margin-bottom:10px">打怪掉金币，在这里换捕捉道具</div>';
     // 神秘商店：每 2 小时刷新
@@ -3620,12 +3886,11 @@
      武器店(武器)、服装店(头盔/衣服/裤子/鞋子)、饰品店(手镯/项链/耳环)。
      每店卖当前玩家可做的低阶成品，并带对应打造台；打造需先学专精，专精等级=可做最高套。 */
   var STORE_TABS = [
-    { key: 'all',     name: '综合' },
-    { key: 'weapon',  name: '⚔️武器店' },
-    { key: 'cloth',   name: '🧵服装店' },
-    { key: 'jewelry', name: '💍饰品店' }
+    { key: 'weapon',  name: '⚔️ 武器店' },
+    { key: 'cloth',   name: '🧵 服装店' },
+    { key: 'jewelry', name: '💍 饰品店' }
   ];
-  var storeTab = 'all';
+  var storeTab = 'weapon';   // 每次只渲染一家店，由城中对应 NPC 指定，不再有综合页/页签
   function learnCraft(key) {
     var c = P_CRAFTS.find(function (x) { return x.key === key; }); if (!c) return;
     var lv = G.player.craft[key] || 0;
@@ -3661,6 +3926,7 @@
     G.pEquipMats[tier] -= P_FORGE_MAT_COST;
     var e = makePlayerEquip(slotKey, tier);
     G.pEquipInv.push(e);
+    sectProgress('forge', 1);   // 师门「门派铸造」
     persist(); renderStore(); renderHero(); renderBag();
     toast('🔨 打造成功：' + e.name + '（' + pEquipDesc(e) + '）已放入玩家装备背包');
   }
@@ -3681,53 +3947,40 @@
     var s = $('rpgStore'); if (!s) return;
     var coin = getCoin();
     var pl = G.player;
-    var tabs = STORE_TABS.map(function (t) {
-      return '<button data-stab="' + t.key + '" class="' + (storeTab === t.key ? 'on' : '') + '">' + t.name + '</button>';
-    }).join('');
+    var cat = STORE_TABS.find(function (t) { return t.key === storeTab; }) || STORE_TABS[0];
+    var craft = P_CRAFTS.find(function (c) { return c.key === cat.key; });
+    var lv = pl.craft[cat.key] || 0;
     var html = '<button class="rpg-px" title="关闭">×</button>' +
-      '<h3>🏪 功能店面 <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
-      '<div class="rpg-mini" style="margin-bottom:4px">先学打造专精，再用「装备书+材料+体力」打造；也可直接买成品</div>' +
-      '<div class="rpg-store-tabs">' + tabs + '</div>';
-    var showCats = STORE_TABS.filter(function (t) { return t.key !== 'all' && (storeTab === 'all' || storeTab === t.key); });
-    showCats.forEach(function (cat) {
-      var craft = P_CRAFTS.find(function (c) { return c.key === cat.key; });
-      var lv = pl.craft[cat.key] || 0;
-      html += '<div class="rpg-store-sec">' + cat.name + '</div>' +
-        '<div class="rpg-craft-lv">打造专精 Lv.' + lv + (lv === 0 ? '（未学习）' : '（可做最高「' + pTierName(lv) + '」套）') + '</div>';
-      // 学习/升级专精按钮
-      var learnTxt = lv === 0 ? ('学习 · 🪙' + craft.cost) : ('升到 Lv.' + (lv + 1) + ' · 🪙' + (craft.cost * lv) + ' + ' + pTierName(lv) + '书×1');
-      var maxed = lv >= 10;
-      html += '<div class="rpg-forge-row"><span class="fr-n">' + craft.desc +
-        (maxed ? ' · <b style="color:#ffb300">已满级</b>' : '') + '</span>' +
-        '<button data-learn="' + cat.key + '"' + (maxed ? ' disabled' : '') + '>' + (maxed ? 'MAX' : learnTxt) + '</button></div>';
-      // 该店各槽位成品
-      craft.slots.forEach(function (slotKey) {
-        var sl = pSlotByKey(slotKey);
-        var tier = Math.max(1, lv || 1);
-        var price = 60 + tier * 45;
-        html += '<div class="rpg-goods">' +
-          '<div class="rpg-goods-ic">' + sl.icon + '</div>' +
-          '<div class="rpg-goods-info"><b>' + sl.name + '</b> <span class="rpg-shop-coin">🪙' + price + '</span>' +
-          '<span class="rpg-mini">' + sl.desc + '</span></div>' +
-          '<button class="rpg-buy" data-bgear="' + slotKey + '">购买</button></div>';
-        // 打造台：列出可做的最高 3 套 + 当前套
-        var tiers = [];
-        for (var t = 1; t <= (lv || 1); t++) tiers.push(t);
-        if (tiers.length > 3) tiers = tiers.slice(-3);
-        tiers.forEach(function (tt) {
-          var bk = G.pEquipBooks[tt] || 0, mt = G.pEquipMats[tt] || 0;
-          var can = bk >= P_FORGE_BOOK_COST && mt >= P_FORGE_MAT_COST && G.stamina.cur >= P_FORGE_STAMINA && tt <= lv;
-          html += '<div class="rpg-forge-row"><span class="fr-n">🔨 ' + pTierName(tt) + sl.name +
-            ' <span style="color:#9fc7c0">书' + bk + '/' + P_FORGE_BOOK_COST + ' 材' + mt + '/' + P_FORGE_MAT_COST + ' 力' + G.stamina.cur + '/' + P_FORGE_STAMINA + '</span></span>' +
-            '<button data-forge="' + slotKey + ':' + tt + '"' + (can ? '' : ' disabled') + '>打造</button></div>';
-        });
-        if (!tiers.length) html += '<div class="rpg-mini" style="margin:2px 0 6px">学专精后解锁打造台</div>';
+      '<h3>' + cat.name + ' <span class="rpg-shop-coin">🪙 ' + coin + '</span></h3>' +
+      '<div class="rpg-mini" style="margin-bottom:4px">独立店面 · 先学打造专精，再用「装备书+材料+体力」打造；也可直接买成品</div>' +
+      '<div class="rpg-craft-lv">打造专精 Lv.' + lv + (lv === 0 ? '（未学习）' : '（可做最高「' + pTierName(lv) + '」套）') + '</div>';
+    var learnTxt = lv === 0 ? ('学习 · 🪙' + craft.cost) : ('升到 Lv.' + (lv + 1) + ' · 🪙' + (craft.cost * lv) + ' + ' + pTierName(lv) + '书×1');
+    var maxed = lv >= 10;
+    html += '<div class="rpg-forge-row"><span class="fr-n">' + craft.desc +
+      (maxed ? ' · <b style="color:#ffb300">已满级</b>' : '') + '</span>' +
+      '<button data-learn="' + cat.key + '"' + (maxed ? ' disabled' : '') + '>' + (maxed ? 'MAX' : learnTxt) + '</button></div>';
+    craft.slots.forEach(function (slotKey) {
+      var sl = pSlotByKey(slotKey);
+      var tier = Math.max(1, lv || 1);
+      var price = 60 + tier * 45;
+      html += '<div class="rpg-goods">' +
+        '<div class="rpg-goods-ic">' + sl.icon + '</div>' +
+        '<div class="rpg-goods-info"><b>' + sl.name + '</b> <span class="rpg-shop-coin">🪙' + price + '</span>' +
+        '<span class="rpg-mini">' + sl.desc + '</span></div>' +
+        '<button class="rpg-buy" data-bgear="' + slotKey + '">购买</button></div>';
+      var tiers = [];
+      for (var t = 1; t <= (lv || 1); t++) tiers.push(t);
+      if (tiers.length > 3) tiers = tiers.slice(-3);
+      tiers.forEach(function (tt) {
+        var bk = G.pEquipBooks[tt] || 0, mt = G.pEquipMats[tt] || 0;
+        var can = bk >= P_FORGE_BOOK_COST && mt >= P_FORGE_MAT_COST && G.stamina.cur >= P_FORGE_STAMINA && tt <= lv;
+        html += '<div class="rpg-forge-row"><span class="fr-n">🔨 ' + pTierName(tt) + sl.name +
+          ' <span style="color:#9fc7c0">书' + bk + '/' + P_FORGE_BOOK_COST + ' 材' + mt + '/' + P_FORGE_MAT_COST + ' 力' + G.stamina.cur + '/' + P_FORGE_STAMINA + '</span></span>' +
+          '<button data-forge="' + slotKey + ':' + tt + '"' + (can ? '' : ' disabled') + '>打造</button></div>';
       });
+      if (!tiers.length) html += '<div class="rpg-mini" style="margin:2px 0 6px">学专精后解锁打造台</div>';
     });
     s.innerHTML = html;
-    s.querySelectorAll('[data-stab]').forEach(function (b) {
-      b.onclick = function () { storeTab = b.getAttribute('data-stab'); renderStore(); };
-    });
     s.querySelectorAll('[data-learn]').forEach(function (b) {
       b.onclick = function () { learnCraft(b.getAttribute('data-learn')); };
     });
@@ -3888,7 +4141,7 @@
     var pl = G.player, pst = playerStat(), curHp = pCurHp();
     var pre = playerStat(Object.assign({}, pl, { alloc: hPointsObj() }));
     var mpNow = pl.mp < 0 ? pst.mp : Math.max(0, Math.min(pl.mp, pst.mp));
-    var expPct = pl.level >= MAX_LEVEL ? 100 : Math.round((pl.exp || 0) / pExpNeed(pl.level) * 100);
+    var expPct = pl.level >= MAX_PLAYER_LEVEL ? 100 : Math.round((pl.exp || 0) / pExpNeed(pl.level) * 100);
     function pv(diff, next) {
       return diff ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (diff > 0 ? '+' : '') + diff + '→' + next + '</b>' : '';
     }
@@ -3912,7 +4165,7 @@
       line('法防', '' + pst.fdef, pv(pre.fdef - pst.fdef, pre.fdef)) +
       line('体力', G.stamina.cur + '/' + G.stamina.max) +
       line('装备', wornCount + '/8 件') +
-      line('经验', pl.level >= MAX_LEVEL ? '已满级' : ((pl.exp || 0) + '/' + pExpNeed(pl.level)));
+      line('经验', pl.level >= MAX_PLAYER_LEVEL ? '已满级' : ((pl.exp || 0) + '/' + pExpNeed(pl.level)));
     var free = hFreePoints(), dirty = hDirty();
     var allocRows = P_POINT_KEYS.map(function (k) {
       var v = hPoint(k), locked = v <= (pl.alloc[k] || 0);
@@ -4054,6 +4307,10 @@
         toast('出战已满 ' + TEAM_SIZE + ' 只，请先下阵一只');
         return;
       }
+      if (!canDeployPet(pet)) {
+        toast(pet.name + ' Lv.' + pet.level + ' 高于角色 Lv.' + G.player.level + ' 超过 ' + PET_OVERLEVEL_LIMIT + ' 级，不能出征');
+        return;
+      }
       pet.active = true;
       toast(pet.name + ' 已上阵');
     }
@@ -4087,6 +4344,7 @@
     if (!api) { setTimeout(start, 120); return; }
     scene = api.scene; camera = api.camera;
     settlePendingExp();   // 补结算历史存档堆积的经验，修复"经验满不升级"
+    enforceDeployLevel(); // 历史档里高于角色 10 级的幻兽直接下阵
     initPlayerFighter();  // 玩家独立战斗单位：血量/血条初始化
     labelGlobalUntil = Date.now() + LABEL_SHOW_MS;   // 登录/刷新后头顶标签亮 5 秒
     buildUI();
@@ -4146,7 +4404,7 @@
           });
           nearStoreNpc = snf;
           sb.style.display = snf ? 'block' : 'none';
-          if (snf) sb.textContent = '🏪 ' + snf.name;
+          if (snf) sb.textContent = '💬 与 ' + snf.npc + ' 对话';
         }
       }
     }, 200);
@@ -4252,6 +4510,31 @@
     renderRpgCodex: renderRpgCodex,
     openSocial: openSocial,
     closeSocial: closeSocial,
+    openSect: openSect,
+    closeSect: closeSect,
+    debugSectState: function () {
+      sectEnsureDaily();
+      return { id: G.sect.id, name: (findSect(G.sect.id) || {}).name || null, day: G.sect.day,
+               total: G.sect.tasks.length, claimed: G.sect.tasks.filter(function (t) { return t.claimed; }).length,
+               doneTotal: G.sect.doneTotal, tasks: G.sect.tasks.map(function (t) {
+                 return { id: t.id, type: t.type, name: t.name, progress: t.progress, target: t.target, claimed: t.claimed };
+               }) };
+    },
+    debugJoinSect: joinSect,
+    debugSectProgress: function (type, n) { return sectProgress(type, n); },
+    debugSectClaimReady: sectClaimReady,
+    debugSectResetDaily: function () { G.sect.day = ''; G.sect.tasks = []; sectEnsureDaily(); return G.sect.tasks.length; },
+    debugSetPetLevel: function (uid, lv) {
+      var pet = G.pets.find(function (x) { return x.uid === uid; }); if (!pet) return null;
+      pet.level = Math.max(1, Math.min(MAX_LEVEL, Math.round(lv || 1))); pet.exp = 0;
+      enforceDeployLevel(); persist(); renderPanel();
+      return { uid: pet.uid, level: pet.level, active: !!pet.active };
+    },
+    debugLevelRules: function () {
+      return { petMax: MAX_LEVEL, playerMax: MAX_PLAYER_LEVEL, overlevelLimit: PET_OVERLEVEL_LIMIT,
+               playerLevel: G.player.level, deployable: G.pets.filter(canDeployPet).length };
+    },
+    debugCityNpcs: function () { return STORE_NPCS.map(function (s) { return { id: s.id, kind: s.kind, name: s.name, npc: s.npc, x: s.x, z: s.z }; }); },
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
     addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },
