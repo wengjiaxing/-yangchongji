@@ -29,29 +29,39 @@ const puppeteer = require('puppeteer-core');
   await wait(2500);
   await p.evaluate(() => window.__rpg.debugAddPlayerExp(100000));
 
-  console.log('=== 1. 人物面板沿用幻兽双窗口布局 ===');
+  console.log('=== 1. 人物面板三栏布局（左装备 / 中展示 / 右属性） ===');
   await click('#rpgHeroEntry');
   ok(await shown('rpgHero'), '人物面板可打开');
-  ok(await shown('rpgHeroMask'), '人物面板带遮罩（与幻兽面板一致）');
+  ok(await shown('rpgHeroMask'), '人物面板带遮罩');
   const layout = await p.evaluate(() => {
     const h = document.getElementById('rpgHero');
-    const left = h.querySelector('.rpg-win.left'), right = h.querySelector('.rpg-win.right');
+    const rail = h.querySelector('.rpg-hero-equip');
+    const stage = h.querySelector('.rpg-hero-stage');
+    const info = h.querySelector('.rpg-hero-info');
+    const rect = e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), w: Math.round(r.width) }; };
     return {
-      leftTitle: left && left.querySelector('.rpg-wintitle').textContent.trim(),
-      rightTitle: right && right.querySelector('.rpg-wintitle').textContent.trim(),
-      hasCols: !!h.querySelector('.rpg-cols'),
-      hasPot: h.textContent.includes('潜能'),
+      topTabs: Array.from(h.querySelectorAll('.rpg-hero-tabs button')).map(b => b.textContent.trim()),
+      hasRail: !!rail, hasStage: !!stage, hasInfo: !!info,
+      rail: rail ? rect(rail) : null,
+      stage: stage ? rect(stage) : null,
+      info: info ? rect(info) : null,
+      hasScore: !!h.querySelector('.rpg-hero-score'),
+      hasStats: !!h.querySelector('.rpg-hero-statlist'),
+      hasAlloc: !!h.querySelector('.rpg-hero-alloc'),
       hasConfirm: !!document.getElementById('rpgHeroAllocConfirm'),
-      slots: h.querySelectorAll('[data-pslot]').length,
-      rightSlots: right ? right.querySelectorAll('[data-pslot]').length : 0,
-      allocButtons: h.querySelectorAll('[data-halloc]').length
+      slots: rail ? rail.querySelectorAll('[data-pslot]').length : 0,
+      allocButtons: h.querySelectorAll('[data-halloc]').length,
+      portrait: stage ? stage.textContent.includes('乡下养虫少年') : false
     };
   });
-  ok(layout.leftTitle.includes('人物属性'), '左窗口标题为人物属性（' + layout.leftTitle + '）');
-  ok(layout.rightTitle.includes('人物装备'), '右窗口标题为人物装备（' + layout.rightTitle + '）');
-  ok(layout.hasCols && layout.hasPot && layout.hasConfirm, '左窗含数值/五维/潜能/确定加点，对齐幻兽面板');
+  ok(layout.topTabs.join('/') === '个人信息/个人展示/装备背包', '顶部三页签与参考图一致（' + layout.topTabs.join('/') + '）');
+  ok(layout.hasRail && layout.hasStage && layout.hasInfo, '三栏容器齐全');
+  ok(layout.rail.x < layout.stage.x && layout.stage.x < layout.info.x,
+    '左装备→中展示→右属性横向排列 ' + JSON.stringify({ rail: layout.rail.x, stage: layout.stage.x, info: layout.info.x }));
+  ok(layout.slots === 8, '左栏竖排 8 格装备（实际 ' + layout.slots + '）');
+  ok(layout.portrait, '中栏展示角色立绘与名称');
+  ok(layout.hasScore && layout.hasStats && layout.hasAlloc && layout.hasConfirm, '右栏含评分/属性列表/五维加点/确定按钮');
   ok(layout.allocButtons === 10, '五维各有 +/− 按钮（实际 ' + layout.allocButtons + '）');
-  ok(layout.slots === 8 && layout.rightSlots === 8, '右窗常驻 8 格人物装备（实际 ' + layout.slots + '/' + layout.rightSlots + '）');
 
   console.log('=== 2. 加点草稿：预览不落存档，确定后生效 ===');
   const before = await p.evaluate(() => window.__rpg.debugPlayer().alloc.strength);
@@ -62,7 +72,7 @@ const puppeteer = require('puppeteer-core');
     confirmEnabled: !document.getElementById('rpgHeroAllocConfirm').disabled
   }));
   ok(draft.stored === before, '+ 只改草稿，不写存档（' + before + '→' + draft.stored + '）');
-  ok(draft.preview, '面板显示 +3→终值 加点预览');
+  ok(draft.preview, '属性列表显示 +3→终值 加点预览');
   ok(draft.confirmEnabled, '草稿有变更时「确定加点」可点');
   await click('#rpgHeroAllocConfirm');
   const after = await p.evaluate(() => ({
@@ -70,9 +80,16 @@ const puppeteer = require('puppeteer-core');
     confirmDisabled: document.getElementById('rpgHeroAllocConfirm').disabled
   }));
   ok(after.stored === before + 1, '确定加点后正式生效（' + before + '→' + after.stored + '）');
-  ok(after.confirmDisabled, '确认后按钮回到「已生效」禁用态');
+  ok(after.confirmDisabled, '确认后按钮回到禁用态');
 
-  console.log('=== 3. 关闭丢弃未确认草稿，遮罩与面板同步 ===');
+  console.log('=== 3. 装备背包页签与关闭丢弃草稿 ===');
+  await click('[data-hsub="equip"]');
+  const bag = await p.evaluate(() => {
+    const h = document.getElementById('rpgHero');
+    return { box: !!h.querySelector('.rpg-hero-bagbox'), text: h.textContent.includes('玩家装备背包'), slots: h.querySelectorAll('[data-pslot]').length };
+  });
+  ok(bag.box && bag.text && bag.slots === 8, '装备背包页签显示背包且左栏8格仍在');
+  await click('[data-hsub="info"]');
   const magicBefore = await p.evaluate(() => window.__rpg.debugPlayer().alloc.magic);
   await click('[data-halloc="magic:1"]');
   await click('#rpgHeroX');
@@ -82,19 +99,27 @@ const puppeteer = require('puppeteer-core');
   ok(magicAfter === magicBefore, '未确认草稿关闭后丢弃（' + magicBefore + '→' + magicAfter + '）');
   const reopened = await p.evaluate(() => document.getElementById('rpgHeroAllocConfirm').disabled);
   ok(reopened, '重开面板没有待确认加点');
-  await wait(1800);   // 等 toast 消失，避免遮住装备格
+  await wait(1800);   // 等 toast 消失，避免遮住面板
   await p.screenshot({ path: '.shots/hero-panel.png', fullPage: false });
 
-  console.log('=== 4. 窄屏仍可见双窗口与8格 ===');
+  console.log('=== 4. 窄屏仍可见三栏与8格 ===');
   await p.setViewport({ width: 420, height: 900 });
   await wait(400);
   const mobile = await p.evaluate(() => {
     const h = document.getElementById('rpgHero');
     const r = h.getBoundingClientRect();
-    return { w: Math.round(r.width), h: Math.round(r.height), slots: h.querySelectorAll('[data-pslot]').length };
+    const rail = h.querySelector('.rpg-hero-equip');
+    const rr = rail.getBoundingClientRect();
+    const stage = h.querySelector('.rpg-hero-stage').getBoundingClientRect();
+    return {
+      w: Math.round(r.width), h: Math.round(r.height),
+      slots: h.querySelectorAll('[data-pslot]').length,
+      stacked: rr.bottom <= stage.top + 2
+    };
   });
   ok(mobile.w > 300 && mobile.h > 200 && mobile.slots === 8,
     '420px 宽下面板尺寸正常 ' + JSON.stringify(mobile));
+  ok(mobile.stacked, '窄屏下装备栏在角色展示上方纵向堆叠');
   await p.screenshot({ path: '.shots/hero-panel-mobile.png', fullPage: false });
 
   ok(errs.length === 0, '零页面运行错误（' + errs.length + '）' + (errs.length ? ': ' + errs[0] : ''));
