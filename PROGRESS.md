@@ -452,3 +452,22 @@
 ### 验证
 - 新增 `tools/verify-sex-avatar.js`：11/11 通过（5只头像图+符号+配色一致、属性面板展示图符号+配色、切换幻兽符号仍有效、零页面错误）。
 - 新增 `tools/shot-sex-avatar.js`：幻兽栏 + 属性面板截图核对视觉正确。
+
+---
+
+## v2.6 场景地基（2026-12-15 商业化差距评估后的第一步）
+
+> 用户反馈「地图惨不忍睹、城市规划乱、比例一直没改过来」。先审计再动代码：
+> `SCALE.js` 数值其实正确（人 16 / 房 38~42 / 教堂 64），真实问题是透视相机下 billboard 无深度补偿，
+> 审计脚本把视锥外的房子也算进去得到 52~1474px 的跨度。用户先选「场景地基」并确认主城功能分区图后开工。
+
+### 实现清单
+1. **Billboard 透视补偿**：`scene3d.js` 增加 `viewDepth()` / `updateBillboardScale()`，按物体视深相对镜头焦点同向缩放（远放大、近缩小，钳制 0.35~2），并在每帧 billboard 转向后更新；同步 `baseOffset` 保证缩放后底座仍贴地。主角不参与补偿，保持原生透视手感。
+2. **主城功能分区**：新增 `CITY_ZONES` 七区（中心广场/住宅/商业/工坊/码头/农田入口/训练场），地面色块 + 广场压边环 + 中心喷泉地标；主城内部补十字主轴与广场环路，路压在色块之上。
+3. **建筑按分区重排**：`HOUSES` 从散点硬编码改为 `CITY_HOUSES` 分区配置表（住宅/商业/工坊/地标），地标使用钟楼/教堂贴图且在吉卜力模式下不被水彩小屋覆盖；调试导出 `cityZones / cityHouses`。
+
+### 验证
+- 新增 `tools/verify-city-foundation.js`：9/9 通过（七区齐全、建筑分组、视锥内可见房缩放后最大/最小从 2.1 降到 1.4、最大房高 162.6px < 主角 47.8px 的 5 倍、零运行错误）。
+- 截图 `.shots/city-foundation.png`：白天主城可见广场环、喷泉、路网与按区聚集的房子，近处房子不再压扁视角。
+- 回归：verify-ui-fixes 29/29、verify-dungeon 8/8、verify-teleport-waves 18/18、verify-codex-sex-sort 18/18 全绿；verify-ghibli 仅「子场景背景图已应用」断言失败（与本次改动无关，openSpot 未改）。
+- 已重跑 `python build-standalone.py` 重建 index.html（6.16MB）。

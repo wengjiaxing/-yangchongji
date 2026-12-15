@@ -3120,6 +3120,46 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     mainWorld.add(patch);
   }
 
+  /* ---------- 主城功能分区（水乡主城，按确认规划图） ----------
+     中心广场为核心，四周按住/商/工/采集/副本入口分块。
+     色块只做地面视觉，不参与碰撞；建筑坐标在下方按同一分区重排。 */
+  var CITY_ZONES = [
+    { id: 'plaza',       name: '中心广场', x: 26*T, z: 26*T, r: 6.5*T, color: 0xe8d8b4, shape: 'circle' },
+    { id: 'residential', name: '住宅区',   x: 21*T, z: 22*T, w: 7*T, d: 6*T, color: 0xd9e8c8 },
+    { id: 'commercial',  name: '商业区',   x: 31*T, z: 23*T, w: 6*T, d: 6*T, color: 0xf0dfc0 },
+    { id: 'workshop',    name: '工坊区',   x: 21*T, z: 30*T, w: 7*T, d: 5*T, color: 0xd8d2c4 },
+    { id: 'dock',        name: '码头区',   x: 27*T, z: 32*T, w: 6*T, d: 4*T, color: 0xbcdfe0 },
+    { id: 'farmGate',    name: '农田入口', x: 18*T, z: 34*T, w: 5*T, d: 4*T, color: 0xe4d9a8 },
+    { id: 'training',    name: '训练场',   x: 33*T, z: 30*T, w: 6*T, d: 5*T, color: 0xd5c9e0 }
+  ];
+  CITY_ZONES.forEach(function (z) {
+    var geo = z.shape === 'circle' ? new THREE.CircleGeometry(z.r, 40) : new THREE.PlaneGeometry(z.w, z.d);
+    var m = new THREE.Mesh(geo, lam(z.color, { transparent: true, opacity: .42, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(z.x, 1.05, z.z);
+    m.receiveShadow = true;
+    m.userData.cityZone = z.id;
+    mainWorld.add(m);
+  });
+  // 广场外圈压边，让中心在俯视下读得出来
+  var plazaRing = new THREE.Mesh(
+    new THREE.RingGeometry(6.15*T, 6.55*T, 48),
+    lam(0xcbb58c, { transparent: true, opacity: .78, depthWrite: false })
+  );
+  plazaRing.rotation.x = -Math.PI / 2;
+  plazaRing.position.set(26*T, 1.08, 26*T);
+  mainWorld.add(plazaRing);
+  // 中心喷泉：广场地标，纯视觉无碰撞
+  var fountain = new THREE.Group();
+  var basin = new THREE.Mesh(new THREE.CylinderGeometry(2.1*T, 2.1*T, 1.4, 20), M.stone);
+  basin.position.y = 1.7; basin.receiveShadow = true; fountain.add(basin);
+  var fwater = new THREE.Mesh(new THREE.CircleGeometry(1.75*T, 20), M.water);
+  fwater.rotation.x = -Math.PI / 2; fwater.position.y = 2.45; fountain.add(fwater);
+  var fpillar = new THREE.Mesh(new THREE.CylinderGeometry(.35*T, .5*T, 4.5*T, 10), M.stone);
+  fpillar.position.y = 4.2; fpillar.castShadow = true; fountain.add(fpillar);
+  fountain.position.set(26*T, 0, 26*T);
+  mainWorld.add(fountain);
+
   /* ---------- 石板路（连接各区域） ---------- */
   function road(points, width) {
     var curve = new THREE.CatmullRomCurve3(points.map(function (p) { return new THREE.Vector3(p[0], 1.2, p[1]); }));
@@ -3140,6 +3180,15 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   road([[26*T,26*T],[21*T,18*T],[16*T,10*T]], 14);
   road([[26*T,26*T],[19*T,36*T],[12*T,48*T]], 14);
   road([[38*T,27*T],[50*T,20*T],[66*T,14*T]], 13);
+  // 主城内部路网：十字主轴 + 广场环路（路压在分区色块之上）
+  road([[18*T,26*T],[26*T,26*T],[34*T,26*T]], 12);
+  road([[26*T,18*T],[26*T,26*T],[26*T,34*T]], 12);
+  var ringRoad = [];
+  for (var ri = 0; ri <= 20; ri++) {
+    var ra = ri / 20 * Math.PI * 2;
+    ringRoad.push([26*T + 6.5*T*Math.cos(ra), 26*T + 6.5*T*Math.sin(ra)]);
+  }
+  road(ringRoad, 10);
 
   /* ---------- Billboard 建筑贴图（程序化 2D 欧式房子） ---------- */
   function houseTexture(type, seed) {
@@ -3194,6 +3243,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     m.castShadow = true;
     m.userData.baseY = h / 2;
     m.userData.h = h;
+    m.userData.baseOffset = -2;   // 贴地偏移，透视补偿缩放后仍保持底座落地
     m.userData.ghHouse = true;
     mainWorld.add(m); billboards.push(m);
     // 石基底座，避免贴纸感（下探入地面，消除浮空）。吉卜力贴图自带水彩地面，不需要底座。
@@ -3204,28 +3254,49 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     return m;
   }
 
-  // 村镇建筑布局（按区域规划，不是随机摆）
-  var HOUSES = [
-    // 村子
-    [22*T,22*T,0],[29*T,22*T,1],[33*T,27*T,2],[20*T,30*T,0],[27*T,31*T,1],
-    [24*T,25*T,2],[31*T,30*T,0],
-    // 镇上
-    [58*T,25*T,1],[62*T,25*T,2],[67*T,26*T,0],[59*T,32*T,2],[65*T,32*T,1],[69*T,30*T,0],
-    // 野外边缘
-    [14*T,13*T,1],[19*T,8*T,0],
-    // 竹林边缘
-    [62*T,11*T,2],[70*T,17*T,0],
-    // 农田边
-    [9*T,45*T,1],[16*T,51*T,0]
-  ];
+  // 村镇建筑布局：按确认的主城规划图分区配置，不再随机散点。
+  // 每项 [x, z, 贴图变体, 功能区]；type 3 用钟楼/教堂贴图作地标。
+  var CITY_HOUSES = {
+    village: {
+      residential: [[21*T,21*T,0],[23*T,21*T,1],[20*T,24*T,1],[22*T,25*T,0],[24*T,23*T,0]],
+      commercial:  [[30*T,22*T,2],[32*T,24*T,2],[30*T,26*T,1]],
+      workshop:    [[20*T,30*T,1],[22*T,31*T,2],[24*T,30*T,1]],
+      landmark:    [[26*T,19*T,3]]
+    },
+    town: {
+      residential: [[58*T,25*T,1],[62*T,25*T,2],[67*T,26*T,0]],
+      commercial:  [[59*T,32*T,2],[65*T,32*T,1]],
+      workshop:    [[69*T,30*T,0]]
+    },
+    field: {
+      residential: [[9*T,45*T,1],[16*T,51*T,0]]
+    },
+    outskirts: {
+      wild:   [[14*T,13*T,1],[19*T,8*T,0]],
+      bamboo: [[62*T,11*T,2],[70*T,17*T,0]]
+    }
+  };
+  var HOUSES = [];
+  Object.keys(CITY_HOUSES).forEach(function (region) {
+    var blocks = CITY_HOUSES[region];
+    Object.keys(blocks).forEach(function (zone) {
+      blocks[zone].forEach(function (h) { HOUSES.push([h[0], h[1], h[2], zone]); });
+    });
+  });
   HOUSES.forEach(function (h, i) {
     var bh = (BB.humanBase != null ? BB.humanBase : 30) + (i % 3) * (BB.humanStep != null ? BB.humanStep : 4);
-    var m = addBillboard(houseTexture(h[2], i), h[0], h[1], bh);
+    var isLandmark = h[2] === 3;
+    var tex = isLandmark ? churchTexture() : houseTexture(h[2], i);
+    var height = isLandmark ? (BB.church != null ? BB.church * .8 : 52) : bh;
+    var m = addBillboard(tex, h[0], h[1], height);
     m.userData.houseType = h[2];   // 0/1/2：吉卜力模式下分配不同建筑变体
+    m.userData.cityZone = h[3];    // 功能区标记，便于后续做门面/NPC 绑定
+    m.userData.landmark = isLandmark;
   });
   // 教堂（镇上地标）
   var church = addBillboard(churchTexture(), 72 * T, 24 * T, BB.church != null ? BB.church : 52);
   church.userData.houseType = 3;   // 教堂用独立变体
+  church.userData.landmark = true; // 地标保留教堂贴图，不被水彩小屋变体覆盖
 
   /* ---------- 3D 树 / 灌木 ---------- */
   function tree(wx, wz, s, t) {
@@ -3278,6 +3349,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     m.userData.nature = true;
     m.userData.natureKey = key;
     m.userData.h = h;
+    m.userData.baseOffset = 0;    // 自然素材底边贴地
     mainWorld.add(m);
     billboards.push(m);   // 复用建筑 billboard 的绕 Y 转向相机逻辑
   }
@@ -3627,7 +3699,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     };
     if (GHIBLI_TEXTURES.house) {
       billboards.forEach(function (m) {
-        if (!m.userData.ghHouse) return;
+        if (!m.userData.ghHouse || m.userData.landmark) return;
         var tex = houseSet[m.userData.houseType] || GHIBLI_TEXTURES.house;
         var h = m.userData.h * (BB.houseMul != null ? BB.houseMul : 1.12);   // 水彩小屋略放大，避免互相遮挡
         m.geometry.dispose();
@@ -3876,6 +3948,29 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       fz - Math.cos(azimuth) * ahead
     );
     camera.lookAt(look);
+  }
+
+  /* ---------- Billboard 透视补偿 ----------
+     透视相机下，同一世界高度的物体离相机越近屏幕越大，近处房子会被放大到主角的十几倍。
+     这里按物体到相机的视深同向缩放 billboard（远的放大、近的缩小），让屏幕高度重新只由 SCALE 的世界高度决定。
+     主角不参与补偿：它始终在镜头焦点附近，保持原生透视手感。 */
+  var _camFwd = new THREE.Vector3(), _camTmp = new THREE.Vector3();
+  function viewDepth(x, y, z) {
+    _camTmp.set(x, y, z).sub(camera.position);
+    return Math.max(1, _camTmp.dot(_camFwd));
+  }
+  function updateBillboardScale() {
+    camera.getWorldDirection(_camFwd);
+    var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
+    var ref = viewDepth(fx, 0, fz);
+    for (var i = 0; i < billboards.length; i++) {
+      var b = billboards[i];
+      if (!b.visible || !b.parent || !b.parent.visible) continue;
+      var d = viewDepth(b.position.x, b.position.y, b.position.z);
+      var s = Math.max(.35, Math.min(2, d / ref));
+      b.scale.setScalar(s);
+      b.position.y = b.userData.h * s / 2 + (b.userData.baseOffset || 0);
+    }
   }
 
   function sizeCanvas() {
@@ -4341,11 +4436,12 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       if (left <= 0) moveMark.visible = false;
       else moveMark.material.opacity = Math.min(.9, left / 500);
     }
-    // billboard 只绕 Y 轴转向相机
+    // billboard 只绕 Y 轴转向相机，并按视深补偿屏幕比例
     for (var i = 0; i < billboards.length; i++) {
       var b = billboards[i];
       b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
     }
+    updateBillboardScale();
     // 虫子飞动
     for (var i = 0; i < bugs.length; i++) {
       var bg = bugs[i], m = bg.mesh;
@@ -4398,6 +4494,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     getAzimuth: function () { return azimuth; },
     rotateBy: function (delta) { azimuth += delta; updateCamera(); renderWorld(); positionPins(); },
     style: STYLE, billboards: billboards, bugs: bugs,
+    cityZones: CITY_ZONES, cityHouses: HOUSES,
     hero: hero, pitch: PITCH,
     // 供测试/外部驱动角色
     getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget || stick.active }; },
