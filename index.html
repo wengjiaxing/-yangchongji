@@ -3428,39 +3428,89 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   }
   road(ringRoad, 10);
 
-  /* ---------- Billboard 建筑贴图：统一色板的像素门面 ---------- */
-  function houseTexture(type, seed) {
-    var t = (PIXEL.sprite['house' + (type % 3)] || PIXEL.sprite.house0).clone();
-    t.needsUpdate = true;
-    return t;
-  }
-  function churchTexture() {
-    var t = PIXEL.sprite.landmark.clone();
-    t.needsUpdate = true;
-    return t;
-  }
-
-  var billboards = [];
-  function addBillboard(tex, wx, wz, h, rot) {
-    var m = new THREE.Mesh(new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h),
-      new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
-    m.position.set(wx, h / 2 - 2, wz);
-    m.rotation.y = rot || 0;
-    m.castShadow = true;
-    m.userData.baseY = h / 2;
-    m.userData.h = h;
-    m.userData.ax = wx; m.userData.az = wz;   // 世界锚点，用于面片贴地
-    m.userData.baseScale = { x: 1, y: 1 };
-    m.userData.baseOffset = -2;   // 贴地偏移，透视补偿缩放后仍保持底座落地
-    m.userData.ghHouse = true;
-    mainWorld.add(m); billboards.push(m);
-    // 石基底座，避免贴纸感（下探入地面，消除浮空）。吉卜力贴图自带水彩地面，不需要底座。
-    if (!GHIBLI) {
-      var base = new THREE.Mesh(new THREE.BoxGeometry(h * .55, 8, h * .22), lam(STYLE.stone));
-      base.position.set(wx, 0, wz); base.castShadow = true; mainWorld.add(base);
-    }
+  /* ---------- 固定建筑：统一色板的程序化 3D 几何体 ----------
+     固定物（建筑）走真 3D，旋转镜头自然正确，不再需要面片朝向补偿；
+     草丛/野花/灌木与树等大批量复用素材继续走面片，统一跟随镜头。 */
+  var houses3d = [];
+  function pc(k) { return parseInt(PIXEL.palette[k].slice(1), 16); }
+  function boxPart(g, w, h, d, color, x, y, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color));
+    m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
     return m;
   }
+  function make3DHouse(type, h, seed) {
+    var g = new THREE.Group();
+    var wallC = [pc('paper'), pc('wood'), pc('paper')][type % 3];
+    var roofC = [pc('stoneDark'), pc('red'), pc('redDark')][type % 3];
+    var trimC = [pc('woodDark'), pc('woodDark'), pc('red')][type % 3];
+    var w = h * .62, d = h * .52, wallH = h * .6, roofH = h * .4;
+    var baseY = 2.5;
+    boxPart(g, w * 1.12, 2.5, d * 1.12, pc('stoneDark'), 0, 1.25, 0);
+    boxPart(g, w, wallH, d, wallC, 0, baseY + wallH / 2, 0);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) {
+      boxPart(g, h * .06, wallH, h * .06, trimC, q[0] * w * .46, baseY + wallH / 2, q[1] * d * .46);
+    });
+    var roofY = baseY + wallH + roofH * .42, slopeW = w * .68;
+    var s1 = boxPart(g, slopeW, h * .055, d * 1.16, roofC, -w * .24, roofY, 0); s1.rotation.z = .52;
+    var s2 = boxPart(g, slopeW, h * .055, d * 1.16, roofC, w * .24, roofY, 0); s2.rotation.z = -.52;
+    boxPart(g, h * .06, h * .06, d * 1.2, pc('ink2'), 0, baseY + wallH + roofH * .84, 0);
+    boxPart(g, w * .18, h * .24, h * .04, pc('wood'), 0, baseY + h * .12, d * .51);
+    boxPart(g, h * .02, h * .02, h * .05, pc('gold'), w * .05, baseY + h * .12, d * .53);
+    [-1, 1].forEach(function (sign) {
+      boxPart(g, w * .16, w * .16, h * .04, pc('water'), -w * .26, baseY + wallH * .62, sign * d * .51);
+      boxPart(g, w * .16, w * .16, h * .04, pc('water'), w * .26, baseY + wallH * .62, sign * d * .51);
+      boxPart(g, h * .04, w * .16, w * .16, pc('water'), sign * w * .51, baseY + wallH * .62, 0);
+    });
+    if (type % 3 === 0) {
+      [-1, 1].forEach(function (sign) {
+        boxPart(g, w * .2, h * .04, h * .06, pc('red'), sign * w * .26, baseY + wallH * .45, d * .54);
+      });
+    } else if (type % 3 === 1) {
+      boxPart(g, h * .1, h * .22, h * .1, pc('stone'), w * .26, baseY + wallH + roofH * .5, -d * .2);
+      boxPart(g, w * .22, h * .05, h * .05, pc('gold'), 0, baseY + wallH * .82, d * .54);
+    } else {
+      [-1, 1].forEach(function (sign) {
+        boxPart(g, h * .06, wallH, h * .06, pc('red'), sign * w * .44, baseY + wallH / 2, d * .52);
+      });
+      boxPart(g, w * .6, h * .05, d * .18, pc('redLight'), 0, baseY + wallH * .9, d * .56);
+    }
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return g;
+  }
+  function make3DLandmark(h) {
+    var g = new THREE.Group();
+    var w = h * .42, wallH = h * .68;
+    boxPart(g, w * 1.2, 2.5, w * 1.2, pc('stoneDark'), 0, 1.25, 0);
+    boxPart(g, w, wallH, w, pc('stone'), 0, 2.5 + wallH / 2, 0);
+    var clockY = 2.5 + wallH * .68;
+    boxPart(g, w * .5, w * .5, h * .05, pc('gold'), 0, clockY, w * .52);
+    boxPart(g, w * .34, w * .34, h * .06, pc('paper'), 0, clockY, w * .55);
+    boxPart(g, h * .03, w * .18, h * .07, pc('ink'), 0, clockY + w * .03, w * .57);
+    boxPart(g, w * .16, h * .03, h * .07, pc('ink'), w * .08, clockY, w * .57);
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(w * .85, h * .3, 4), lam(pc('red')));
+    cone.position.y = 2.5 + wallH + h * .15;
+    cone.rotation.y = Math.PI / 4;
+    cone.castShadow = true;
+    g.add(cone);
+    boxPart(g, h * .2, h * .26, h * .04, pc('wood'), 0, 2.5 + h * .13, w * .52);
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return g;
+  }
+  function add3DHouse(x, z, type, h, zone, seed) {
+    var g = type === 3 ? make3DLandmark(h) : make3DHouse(type, h, seed);
+    g.position.set(x, 0, z);
+    g.userData.houseType = type;
+    g.userData.cityZone = zone;
+    g.userData.landmark = type === 3;
+    g.userData.h = h;
+    mainWorld.add(g);
+    houses3d.push(g);
+    return g;
+  }
+
+  var billboards = [];   // 只放大批量复用、需要跟随镜头的面片（草丛/野花/灌木/树/自然素材）
 
   // 村镇建筑布局：按确认的主城规划图分区配置，不再随机散点。
   // 每项 [x, z, 贴图变体, 功能区]；type 3 用钟楼/教堂贴图作地标。
@@ -3494,18 +3544,11 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   HOUSES.forEach(function (h, i) {
     var bh = (BB.humanBase != null ? BB.humanBase : 30) + (i % 3) * (BB.humanStep != null ? BB.humanStep : 4);
     var isLandmark = h[2] === 3;
-    var tex = isLandmark ? churchTexture() : houseTexture(h[2], i);
     var height = isLandmark ? (BB.church != null ? BB.church * .8 : 52) : bh;
-    var m = addBillboard(tex, h[0], h[1], height);
-    m.userData.houseType = h[2];   // 0/1/2：吉卜力模式下分配不同建筑变体
-    m.userData.cityZone = h[3];    // 功能区标记，便于后续做门面/NPC 绑定
-    m.userData.landmark = isLandmark;
+    add3DHouse(h[0], h[1], h[2], height, h[3], i);
   });
-  // 教堂（镇上地标）
-  var church = addBillboard(churchTexture(), 72 * T, 24 * T, BB.church != null ? BB.church : 52);
-  church.userData.houseType = 3;   // 教堂用独立变体
-  church.userData.landmark = true; // 地标保留钟楼贴图
-  applyPixelBuildings();           // 所有建筑统一像素门面
+  // 镇上钟楼地标
+  add3DHouse(72 * T, 24 * T, 3, BB.church != null ? BB.church : 52, 'landmark', 99);
 
   /* ---------- 地面装饰面片：草丛 / 野花 / 灌木 ----------
      地面 tile 只负责底色纹理，真正的草丛/野花/灌木用像素精灵面片表达，
@@ -3953,22 +3996,9 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     hero.userData.ghibli = true;
     HERO_H = ch; HERO_ANKLE = ch / 2;
   }
-  function applyPixelBuildings() {
-    billboards.forEach(function (m) {
-      if (!m.userData.ghHouse) return;
-      var tex = m.userData.landmark ? PIXEL.sprite.landmark
-        : (PIXEL.sprite['house' + (m.userData.houseType % 3)] || PIXEL.sprite.house0);
-      var h = m.userData.h;
-      m.geometry.dispose();
-      m.geometry = new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h);
-      m.material.map = tex;
-      m.material.alphaTest = .5;
-      m.material.needsUpdate = true;
-    });
-  }
   function applyGhibliTextures() {
     if (!GHIBLI) return;
-    // 建筑已统一走像素门面，不再被水彩小屋贴图覆盖；其余树/角色维持原逻辑。
+    // 建筑已统一走程序化 3D 几何体，不再被水彩贴图覆盖；其余树/角色维持原逻辑。
     // 桂花树：tree.png 替换
     var tTex = GHIBLI_TEXTURES.tree;
     if (tTex) {
@@ -4774,7 +4804,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     // 相对旋转视角：手机端旋转按钮 / 双指手势调用（delta 为弧度）
     getAzimuth: function () { return azimuth; },
     rotateBy: function (delta) { azimuth += delta; updateCamera(); renderWorld(); positionPins(); },
-    style: STYLE, billboards: billboards, bugs: bugs, decor: decor,
+    style: STYLE, billboards: billboards, bugs: bugs, decor: decor, houses3d: houses3d,
     cityZones: CITY_ZONES, cityHouses: HOUSES, pixel: PIXEL,
     hero: hero, get pitch() { return PITCH; },
     setPitch: function (deg) { PITCH = deg * Math.PI / 180; updateCamera(); renderWorld(); positionPins(); },

@@ -508,3 +508,21 @@
 - 截图 `.shots/pixel-buildings-0.png` 与 `.shots/pixel-buildings-90.png`：像素建筑直立，旋转后无歪斜；草丛/野花/灌木已散落在地面。
 - 回归全绿：verify-city-foundation、verify-pixel-tiles、verify-ui-fixes、verify-dungeon、verify-teleport-waves、verify-codex-sex-sort 退出码均 0。
 - 已重建 `index.html`（6.17MB）。
+
+---
+
+## v2.9 固定建筑改真 3D + 复用素材保持面片（2026-12-15）
+
+> 用户决策：建筑改回 3D 模型；草丛、树等大批量复用素材继续跟随镜头旋转。
+> 「固定的走 3D，大批量复用的走镜头跟随面片」。
+
+### 实现清单
+1. **程序化 3D 建筑**：`scene3d.js` 新增 `make3DHouse()` / `make3DLandmark()`，用统一 24 色板的 BoxGeometry 拼出住宅/工坊/商铺/钟楼四种真 3D 建筑（石基、墙体、四角柱、人字屋顶、四面门窗、烟囱/招牌/布棚/钟面），共 25 栋挂在 `houses3d`。
+2. **建筑退出面片体系**：删除 `addBillboard` / `houseTexture` / `churchTexture` / `applyPixelBuildings`，建筑不再进 `billboards`，不再做视深补偿和 faceSprite；旋转镜头时靠真 3D 几何自然正确。
+3. **复用素材保持面片**：360 个草丛/野花/灌木与树/自然素材继续走 `faceSprite` 整体朝向相机；`billboards` 数组现在只含这些复用面片。
+
+### 验证
+- `tools/verify-pixel-buildings.js` 7/7：25 栋建筑每栋 8~20 个网格；面片中建筑数 0；装饰面片 360 个三类齐全且五个方位全部朝向相机；建筑 quaternion 在 0/45/90/180/270° 恒为 (0,0,0,1) 不翻转；俯角 38°；零页面错误。
+- 截图 `.shots/pixel-buildings-0.png` / `-90.png`：3D 建筑有真实体积，旋转后立体关系正确不歪；草丛/野花仍贴地跟随。
+- 回归全绿：verify-city-foundation、verify-pixel-tiles、verify-ui-fixes、verify-dungeon、verify-teleport-waves、verify-codex-sex-sort 退出码均 0。
+- 已重建 `index.html`。

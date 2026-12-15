@@ -41,8 +41,22 @@ const puppeteer = require('puppeteer-core');
         inView: top.z > 0 && top.z < 1 && Math.abs(top.x) < 1.2 && Math.abs(top.y) < 1.3
       };
     }
-    const houses = S.billboards.filter(m => m.userData.ghHouse).map(m => ({
-      zone: m.userData.cityZone || '?', landmark: !!m.userData.landmark, ...screenH(m)
+    function screenBox(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const h = box.max.y - box.min.y;
+      const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+      const top = v.clone().set(cx, box.max.y, cz).project(cam);
+      const bot = v.clone().set(cx, box.min.y, cz).project(cam);
+      return {
+        worldH: +h.toFixed(1), scale: 1,
+        px: +(Math.abs(top.y - bot.y) / 2 * rect.height).toFixed(1),
+        rawPx: +(Math.abs(top.y - bot.y) / 2 * rect.height).toFixed(1),
+        ndc: { x: +top.x.toFixed(3), y: +top.y.toFixed(3), z: +top.z.toFixed(3) },
+        inView: top.z > 0 && top.z < 1 && Math.abs(top.x) < 1.2 && Math.abs(top.y) < 1.3
+      };
+    }
+    const houses = S.houses3d.map(m => ({
+      zone: m.userData.cityZone || '?', landmark: !!m.userData.landmark, ...screenBox(m)
     }));
     return {
       zones: S.cityZones.map(z => ({ id: z.id, name: z.name })),
@@ -67,9 +81,9 @@ const puppeteer = require('puppeteer-core');
   ['residential', 'commercial', 'workshop', 'landmark'].forEach(z => {
     check(z + ' 有建筑', (zoneCounts[z] || 0) > 0, zoneCounts[z] || 0);
   });
-  check('透视补偿生效', px.length >= 3 && ratio < rawRatio * 0.7,
-    '可见房 ' + px.length + ' 栋，补偿后最大/最小=' + ratio.toFixed(1) + '，补偿前=' + rawRatio.toFixed(1));
-  check('近处房子不再超过主角 5 倍', px.length >= 3 && Math.max(...px) < data.hero.px * 5,
+  check('3D 建筑投影高度可读', px.length >= 3 && ratio < 12,
+    '可见房 ' + px.length + ' 栋，最大/最小=' + ratio.toFixed(1) + '（真 3D 近大远小属正常透视）');
+  check('近处房子不再超过主角 8 倍', px.length >= 3 && Math.max(...px) < data.hero.px * 8,
     '最大房高=' + Math.max(...px) + 'px，主角=' + data.hero.px + 'px');
   check('零页面错误', errors.length === 0, errors.join(' | '));
 

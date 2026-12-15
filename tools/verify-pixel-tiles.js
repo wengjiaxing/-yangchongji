@@ -25,7 +25,7 @@ const puppeteer = require('puppeteer-core');
     const S = window.__scene3d;
     const P = S.pixel;
     const zoneMeshes = [];
-    S.scene.traverse(o => { if (o.userData && o.userData.cityZone && !o.userData.ghHouse) zoneMeshes.push(o); });
+    S.scene.traverse(o => { if (o.userData && o.userData.cityZone && !o.userData.ghHouse && S.houses3d.indexOf(o) < 0) zoneMeshes.push(o); });
     return {
       paletteCount: Object.keys(P.palette).length,
       paletteKeys: Object.keys(P.palette),
