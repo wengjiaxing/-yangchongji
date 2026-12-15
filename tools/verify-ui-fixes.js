@@ -39,10 +39,18 @@ const puppeteer = require('puppeteer-core');
   console.log('=== 4. 各面板都有可点的 × 关闭按钮 ===');
   for (const [fn, panel] of [['shop','rpgShop'], ['bag','rpgBag'], ['hero','rpgHero'], ['dungeon','rpgDungeon']]) {
     await click('[data-fn="' + fn + '"]');
-    const hasX = await p.evaluate(id => { const e = document.getElementById(id); return e && !!e.querySelector('.rpg-px'); }, panel);
-    ok(hasX, panel + ' 有关闭按钮');
-    if (hasX) await click('#' + panel + ' .rpg-px');
+    // 人物面板已改为幻兽同款双窗口，关闭按钮是 .wt-x；其余侧栏仍用 .rpg-px
+    const xSel = await p.evaluate(id => {
+      const e = document.getElementById(id);
+      if (!e) return null;
+      if (e.querySelector('.wt-x')) return '#' + id + ' .wt-x';
+      if (e.querySelector('.rpg-px')) return '#' + id + ' .rpg-px';
+      return null;
+    }, panel);
+    ok(!!xSel, panel + ' 有关闭按钮');
+    if (xSel) await click(xSel);
     ok(!(await shown(panel)), panel + ' 点 × 后关闭');
+    if (panel === 'rpgHero') ok(!(await shown('rpgHeroMask')), '人物面板关闭时遮罩同步隐藏');
   }
   // 繁殖面板
   await click('[data-fn="pet"]');

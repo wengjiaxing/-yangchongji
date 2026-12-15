@@ -601,3 +601,22 @@
 - 截图 `.shots/player-hero-attr.png` / `player-hero-equip.png` / `player-store.png` 视觉确认。
 - 回归全绿：city-foundation、pixel-tiles、pixel-buildings、nature-anchors、ui-fixes(29/29)、dungeon、teleport-waves、codex-sex-sort 退出码均 0。
 - 已重建 `index.html`（6.21MB）。
+
+---
+
+## v2.14 人物面板对齐幻兽属性面板布局（2026-12-15）
+
+> 用户需求：角色加点面板按幻兽属性面板来布局。
+
+### 实现
+- 人物面板从右侧小浮层改为与幻兽属性面板同款「遮罩 + 居中双窗口」：左窗「人物属性」、右窗「人物装备」，共用 cel-shaded 卡通皮肤（墨线/硬投影/奶油底）。
+- 左窗复用幻兽面板的 `rpg-pettop` 信息区 + `rpg-sline` 数值栏 + `rpg-cols` 双列 + `rpg-pot` 潜能 + `rpg-acts` 确定按钮；右窗固定常驻 8 格装备与穿戴明细，点格子脱下、切「装备背包」穿脱。
+- 加点交互对齐幻兽：点 +/− 先进草稿，面板显示 `+N→终值` 预览；点「确定加点」才写存档并同步战斗实体血蓝；关闭面板丢弃未确认草稿，避免误操作直接改属性。
+- 面板管理补齐：`openHero`/`closeHero` 与遮罩同显隐；`togglePanel`、图鉴/好友、进副本、ESC 均会关闭人物面板并清草稿。
+
+### 验证
+- 新增 `tools/verify-hero-panel.js`：17/17 通过（双窗口标题/遮罩/五维10按钮/8格常驻、预览不落存档→确定生效、×同步关遮罩并丢弃草稿、420px 窄屏尺寸正常），零页面错误。
+- 更新 `tools/verify-ui-fixes.js`：人物面板关闭按钮从 `.rpg-px` 改认 `.wt-x`，并补遮罩同步断言；30/30 通过。
+- `verify-player-system.js` 35/35、`verify-bag.js`、`verify-shop.js` 全绿。
+- 截图 `.shots/hero-panel.png` / `hero-panel-mobile.png` 视觉核对。
+- 已重建 `index.html`（6.22MB）。

@@ -5703,13 +5703,15 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   var P_POINT_GAIN = { body: { hp: 12 }, magic: { mp: 8, spi: 3 }, strength: { atk: 3 },
                        stamina: { def: 3 }, agile: { spd: 2 } };
   var P_ATTR_NAME = { body: '体质', magic: '魔力', strength: '力量', stamina: '耐力', agile: '敏捷' };
+  var P_POINT_KEYS = ['body', 'magic', 'strength', 'stamina', 'agile'];
   function pFreePoints() {
     var pl = G.player, used = 0;
     ['body', 'magic', 'strength', 'stamina', 'agile'].forEach(function (k) { used += (pl.alloc[k] || 0); });
     return Math.max(0, (pl.level - 1) * 5 - used);
   }
-  function playerStat() {
-    var pl = G.player, L = clampLv(pl.level), a = pl.alloc || {};
+  function playerStat(pl) {
+    pl = pl || G.player;
+    var L = clampLv(pl.level), a = pl.alloc || {};
     var st = {
       maxHp: Math.round(P_BASE.hp + L * P_GROW.hp),
       mp:    Math.round(P_BASE.mp + L * P_GROW.mp),
@@ -5756,11 +5758,63 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     var st = playerStat();
     pl.hp = Math.min(pl.hp < 0 ? st.maxHp : pl.hp, st.maxHp);
     if (pl.hp < 0) pl.hp = st.maxHp;
+    heroAllocDraft = null;   // 底层直接加点时丢弃面板草稿，避免预览与存档叠加
     persist(); renderHero();
     return true;
   }
   function pHealFull() { var st = playerStat(); G.player.hp = st.maxHp; G.player.mp = st.mp; }
   function pCurHp() { var st = playerStat(); return G.player.hp < 0 ? st.maxHp : Math.min(G.player.hp, st.maxHp); }
+
+  /* ---- 人物加点草稿：面板 +/− 只改草稿，点「确定加点」才写存档（与幻兽面板一致） ---- */
+  var heroAllocDraft = null;
+  function hDraft() { if (!heroAllocDraft) heroAllocDraft = {}; return heroAllocDraft; }
+  function hPoint(key) { return (G.player.alloc[key] || 0) + (hDraft()[key] || 0); }
+  function hPointsObj() {
+    var o = {};
+    P_POINT_KEYS.forEach(function (k) { o[k] = hPoint(k); });
+    return o;
+  }
+  function hFreePoints() {
+    var used = 0;
+    P_POINT_KEYS.forEach(function (k) { used += hPoint(k); });
+    return Math.max(0, (G.player.level - 1) * 5 - used);
+  }
+  function hDirty() {
+    return P_POINT_KEYS.some(function (k) { return (hDraft()[k] || 0) !== 0; });
+  }
+  function hAllocDelta(key, delta) {
+    if (P_ATTR_NAME[key] == null) return false;
+    var d = hDraft();
+    if (delta > 0) {
+      if (hFreePoints() <= 0) { toast('没有可分配的属性点了，升级后再来'); return false; }
+      d[key] = (d[key] || 0) + 1;
+    } else {
+      if (hPoint(key) <= (G.player.alloc[key] || 0)) { toast('已生效的属性点不能退，只能撤回本次加点'); return false; }
+      d[key] = (d[key] || 0) - 1;
+    }
+    renderHero();
+    return true;
+  }
+  function hConfirmAlloc() {
+    if (!hDirty()) { toast('还没有待确认的加点'); return false; }
+    var pts = hPointsObj(), used = 0;
+    P_POINT_KEYS.forEach(function (k) { used += pts[k]; });
+    if (used > (G.player.level - 1) * 5) {
+      heroAllocDraft = null; toast('属性点超出上限，请重新分配'); renderHero(); return false;
+    }
+    var oldMax = playerStat().maxHp;
+    P_POINT_KEYS.forEach(function (k) { G.player.alloc[k] = pts[k]; });
+    heroAllocDraft = null;
+    var st = playerStat(), ratio = oldMax > 0 ? pCurHp() / oldMax : 1;
+    G.player.hp = Math.min(st.maxHp, Math.max(1, Math.round(st.maxHp * ratio)));
+    G.player.mp = Math.min(G.player.mp < 0 ? st.mp : G.player.mp, st.mp);
+    if (playerFighter) {
+      playerFighter.maxHp = st.maxHp;
+      playerFighter.hp = Math.min(st.maxHp, Math.max(1, Math.round(st.maxHp * ratio)));
+    }
+    persist(); renderHero(); toast('加点已确定，属性正式生效');
+    return true;
+  }
 
   function dmgOf(pet, skill) {
     var st = petStat(pet);
@@ -5868,6 +5922,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   // 必须在模块作用域（不能在 buildUI 内部），否则 integrateButtons 等外部函数调不到。
   function togglePanel(id, render) {
     closeDetail(); closeCodex(); closeSocial();
+    if (id !== 'rpgHero') closeHero();
     ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
       if (x !== id && $(x)) $(x).classList.add('hidden');
     });
@@ -5879,7 +5934,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   }
   // 图鉴弹窗开关：遮罩 + 卡片同显同隐，任何其它面板打开时都会先关掉它
   function openCodex() {
-    closeDetail(); closeSocial();
+    closeDetail(); closeSocial(); closeHero();
     ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
@@ -5895,7 +5950,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
   }
   // 好友弹窗开关：与图鉴弹窗同款互斥逻辑
   function openSocial() {
-    closeDetail(); closeCodex();
+    closeDetail(); closeCodex(); closeHero();
     ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
@@ -5909,12 +5964,24 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     if (mask) mask.classList.add('hidden');
     if (box) box.classList.add('hidden');
   }
+  // 人物面板：与幻兽属性面板同款「遮罩 + 居中双窗口」，关闭时丢弃未确认加点草稿
+  function openHero() {
+    togglePanel('rpgHero', renderHero);
+    var mask = $('rpgHeroMask');
+    if (mask && !$('rpgHero').classList.contains('hidden')) mask.classList.remove('hidden');
+  }
+  function closeHero() {
+    heroAllocDraft = null;
+    var mask = $('rpgHeroMask'), box = $('rpgHero');
+    if (mask) mask.classList.add('hidden');
+    if (box) box.classList.add('hidden');
+  }
   // 统一关闭所有浮层面板（进/出副本、二级菜单切换时调用），避免遮住场景
   function closeAllPanels() {
     ['rpgPanel', 'rpgShop', 'rpgStore', 'rpgBag', 'rpgHero', 'rpgBreed', 'rpgDungeon', 'rpgCodex'].forEach(function (x) {
       var el = $(x); if (el) el.classList.add('hidden');
     });
-    closeCodex(); closeSocial();
+    closeCodex(); closeSocial(); closeHero();
     var pm = $('rpgPetMenu'); if (pm) pm.classList.add('hidden');
     closeDetail();
   }
@@ -7216,7 +7283,24 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
       '.rpg-itemtip .it-acts button{border:2px solid #2b2b2b;background:#ffd54f;color:#3a2a00;border-radius:6px;box-shadow:2px 2px 0 rgba(0,0,0,.25)}' +
       // 加点预览绿（方案要求）+ 高亮
       '.rpg-preview{color:#2e7d32;background:#e8f5e9;border:1px solid #2e7d32}' +
-      '.rpg-win.flash{box-shadow:0 0 0 3px #ffd54f,0 0 18px #ffd54f}';
+      '.rpg-win.flash{box-shadow:0 0 0 3px #ffd54f,0 0 18px #ffd54f}' +
+      // 人物面板：沿用幻兽双窗口皮肤，补人物专属信息区/装备区
+      '.rpg-hero-detail .rpg-heroid{flex:0 0 42%;min-width:0;border:2px solid #2b2b2b;border-radius:7px;background:#eef3ff;padding:5px 6px;color:#2b2b2b;display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:10px;line-height:1.3;overflow:hidden}' +
+      '.rpg-hero-detail .rpg-heroid .hi-lv{font-size:12px;font-weight:800;color:#8a6a00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-hero-detail .rpg-heroid .hi-line{display:block;border-bottom:1px dashed #c9c9c9;padding-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-hero-detail .rpg-heroid .hi-line b{display:block;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}' +
+      '.rpg-hero-detail .rpg-bottom button.on{background:#ffd54f;color:#3a2a00}' +
+      '.rpg-hero-detail .rpg-orbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center;margin:7px 0 8px}' +
+      '.rpg-hero-detail .rpg-hero-gear{border:2px solid #2b2b2b;border-radius:7px;background:#fffdf5;padding:5px 7px;margin-bottom:7px}' +
+      '.rpg-hero-detail .rgg-line{display:flex;align-items:center;justify-content:space-between;gap:6px;height:19px;font-size:11px;border-bottom:1px dashed #d9c9a0}' +
+      '.rpg-hero-detail .rgg-line .rgg-n{color:#8a6a00;font-weight:800;white-space:nowrap}' +
+      '.rpg-hero-detail .rgg-line .rgg-v{flex:1;min-width:0;text-align:right;color:#2b2b2b;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rpg-hero-detail .rgg-tip{font-size:10px;color:#6a5a3a;margin:4px 0 0;line-height:1.5}' +
+      '.rpg-hero-detail .rpg-hero-bagrow{display:flex;align-items:center;gap:6px;padding:4px;margin-bottom:4px;border:2px solid #2b2b2b;border-radius:6px;background:#fffdf5;font-size:10px}' +
+      '.rpg-hero-detail .rpg-hero-bagrow .hrb-ic{font-size:19px;line-height:1}' +
+      '.rpg-hero-detail .rpg-hero-bagrow .hrb-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rpg-hero-detail .rpg-hero-bagrow button{padding:3px 7px;font-size:10px;font-weight:800;border:2px solid #2b2b2b;border-radius:5px;background:#ffd54f;color:#3a2a00;box-shadow:2px 2px 0 rgba(0,0,0,.25);cursor:pointer;white-space:nowrap}' +
+      '.rpg-hero-detail .rgg-empty{font-size:11px;color:#6a5a3a;background:#fff;border:2px dashed #c9c9c9;border-radius:6px;padding:7px;line-height:1.6;text-align:center}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
   function buildUI() {
@@ -7236,7 +7320,7 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     });
     // ESC 关闭图鉴弹窗（桌面端多一条退路）
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeCodex(); closeSocial(); }
+      if (e.key === 'Escape') { closeCodex(); closeSocial(); closeHero(); }
     });
 
     var entry = document.createElement('button');
@@ -7277,10 +7361,14 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
 
     var heroEntry = document.createElement('button');
     heroEntry.className = 'rpg-btn rpg-hero-entry'; heroEntry.id = 'rpgHeroEntry'; heroEntry.textContent = '🧍 人物';
-    heroEntry.onclick = function () { togglePanel('rpgHero', renderHero); };
+    heroEntry.onclick = openHero;
     host.appendChild(heroEntry);
+    // 人物属性面板：遮罩 + 居中卡片，排版与幻兽属性面板一致
+    var heroMask = document.createElement('div');
+    heroMask.className = 'rpg-detail-mask hidden'; heroMask.id = 'rpgHeroMask';
+    heroMask.onclick = closeHero; host.appendChild(heroMask);
     var heroPanel = document.createElement('div');
-    heroPanel.className = 'rpg-bag hidden'; heroPanel.id = 'rpgHero'; host.appendChild(heroPanel);
+    heroPanel.className = 'rpg-detail rpg-hero-detail hidden'; heroPanel.id = 'rpgHero'; host.appendChild(heroPanel);
 
     // 繁殖浮层（同种同星一公一母交配产蛋 + 真实时间孵化）
     var breed = document.createElement('div');
@@ -8614,74 +8702,132 @@ window.HERO_VIEWS = {"front":{"w":112,"h":150,"rgba":"AAAAAAAAAAAAAAAAAAAAAAAAAA
     }
     showItemTip(en.icon, en.name, own, en.desc);
   }
-  var heroSubTab = 'attr';   // attr=属性 / equip=装备
+  var heroSubTab = 'attr';   // attr=属性加点 / equip=装备背包（右窗8格常驻）
   function renderHero() {
     var h = $('rpgHero'); if (!h) return;
     checkStaminaDaily();
     var pl = G.player, pst = playerStat(), curHp = pCurHp();
-    var hpPct = Math.round(curHp / pst.maxHp * 100);
+    var pre = playerStat(Object.assign({}, pl, { alloc: hPointsObj() }));
+    var mpNow = pl.mp < 0 ? pst.mp : Math.max(0, Math.min(pl.mp, pst.mp));
     var expPct = pl.level >= MAX_LEVEL ? 100 : Math.round((pl.exp || 0) / pExpNeed(pl.level) * 100);
-    var tabs = '<div class="rpg-bag-tabs">' +
-      '<button data-hsub="attr" class="' + (heroSubTab === 'attr' ? 'on' : '') + '">📊 属性</button>' +
-      '<button data-hsub="equip" class="' + (heroSubTab === 'equip' ? 'on' : '') + '">🎽 装备</button></div>';
-    var html = '<button class="rpg-px" title="关闭">×</button>' +
-      '<h3>🧍 人物 <span class="rpg-mini">Lv.' + pl.level + ' · 乡下养虫少年</span></h3>' +
-      '<div style="text-align:center;font-size:42px;line-height:1.1;margin:2px 0 4px">🧑‍🌾</div>' +
-      '<div class="rpg-mini" style="margin-bottom:3px">❤ 气血 ' + curHp + '/' + pst.maxHp + '</div>' +
-      '<div class="rpg-hpbar"><i style="width:' + hpPct + '%"></i></div>' +
-      '<div class="rpg-mini" style="margin:5px 0 1px">经验 ' + (pl.level >= MAX_LEVEL ? 'MAX' : (pl.exp + '/' + pExpNeed(pl.level))) + '</div>' +
-      '<div class="rpg-hpbar" style="height:6px"><i style="width:' + expPct + '%;background:linear-gradient(90deg,#42a5f5,#7e57c2)"></i></div>' +
-      tabs;
-    if (heroSubTab === 'attr') {
-      html += '<div style="margin-top:6px">' +
-        '<div class="rpg-hero-stat"><span>⚔️ 攻击</span><b>' + pst.atk + '</b></div>' +
-        '<div class="rpg-hero-stat"><span>🛡️ 防御</span><b>' + pst.def + '</b></div>' +
-        '<div class="rpg-hero-stat"><span>💨 速度</span><b>' + pst.spd + '</b></div>' +
-        '<div class="rpg-hero-stat"><span>🔮 灵力</span><b>' + pst.spi + '</b></div>' +
-        '<div class="rpg-hero-stat"><span>✨ 魔法</span><b>' + (pl.mp < 0 ? pst.mp : pl.mp) + '/' + pst.mp + '</b></div>' +
-        '<div class="rpg-hero-stat"><span>体力</span><b>' + G.stamina.cur + '/' + G.stamina.max + '</b></div>' +
-        '</div>';
-      var free = pFreePoints();
-      html += '<div class="rpg-store-sec">五维属性点 <span style="color:#c62828">可分配 ' + free + '</span></div>';
-      ['body', 'magic', 'strength', 'stamina', 'agile'].forEach(function (k) {
-        var v = pl.alloc[k] || 0;
-        html += '<div class="rpg-alloc-row"><span class="an">' + P_ATTR_NAME[k] + ' <b>' + v + '</b></span>' +
-          '<button data-alloc="' + k + ':-1"' + (v <= 0 ? ' disabled' : '') + '>−</button>' +
-          '<button data-alloc="' + k + ':1"' + (free <= 0 ? ' disabled' : '') + '>+</button></div>';
-      });
-      html += '<div class="rpg-mini" style="margin-top:6px">每升 1 级 +5 属性点。攻击看力量、气血看体质、防御看耐力、速度看敏捷。</div>';
-    } else {
-      html += '<div class="rpg-store-sec">8 格装备 <span style="color:#9fc7c0">点击穿/脱</span></div><div class="rpg-hero-grid">';
-      P_EQUIP_SLOTS.forEach(function (sl) {
-        var e = pEquipById(pl.equips[sl.key]);
-        html += '<div class="rpg-hero-slot' + (e ? '' : ' empty') + '" data-pslot="' + sl.key + '" title="' +
-          (e ? esc(e.name + ' · ' + pEquipDesc(e)) : sl.name + '（空）') + '">' +
-          (e ? '<span class="hs-tier">' + e.tier + '套</span>' : '') +
-          '<span>' + sl.icon + '</span><span class="hs-lb">' + sl.name + '</span></div>';
-      });
-      html += '</div>';
-      html += '<div class="rpg-store-sec">玩家装备背包（' + (G.pEquipInv || []).length + ' 件）</div>';
-      if (!(G.pEquipInv || []).length) {
-        html += '<div class="rpg-mini">还没有人物装备。去「商店 → 武器/服装/饰品店」购买或打造。</div>';
-      } else {
-        (G.pEquipInv || []).slice().reverse().forEach(function (e) {
-          var worn = pl.equips[e.slot] === e.id;
-          var sl = pSlotByKey(e.slot);
-          html += '<div class="rpg-goods">' +
-            '<div class="rpg-goods-ic">' + sl.icon + '</div>' +
-            '<div class="rpg-goods-info"><b>' + esc(e.name) + (worn ? ' <span style="color:#43a047">(穿戴中)</span>' : '') + '</b>' +
-            '<span class="rpg-mini">' + pEquipDesc(e) + ' · ' + sl.desc + '</span></div>' +
-            '<button class="rpg-buy" data-pwear="' + e.id + '">' + (worn ? '脱下' : '穿戴') + '</button></div>';
-        });
-      }
+    function pv(diff, next) {
+      return diff ? '<b class="rpg-preview" title="加点预览，确认后生效">' + (diff > 0 ? '+' : '') + diff + '→' + next + '</b>' : '';
     }
+    function sline(label, val, prev) {
+      return '<div class="rpg-sline"><span class="sl">' + label + '</span><span class="sv">' + val + (prev || '') + '</span></div>';
+    }
+    var usedPts = 0;
+    P_POINT_KEYS.forEach(function (k) { usedPts += (pl.alloc[k] || 0); });
+    var totalPts = (pl.level - 1) * 5;
+    // 左窗数值栏：与幻兽面板同款 rpg-sline，确认前显示 +N→终值 预览
+    var leftStats =
+      sline('气血', curHp + '/' + pst.maxHp, pv(pre.maxHp - pst.maxHp, pre.maxHp)) +
+      sline('魔法', mpNow + '/' + pst.mp, pv(pre.mp - pst.mp, pre.mp)) +
+      sline('攻击', '' + pst.atk, pv(pre.atk - pst.atk, pre.atk)) +
+      sline('防御', '' + pst.def, pv(pre.def - pst.def, pre.def)) +
+      sline('速度', '' + pst.spd, pv(pre.spd - pst.spd, pre.spd)) +
+      sline('灵力', '' + pst.spi, pv(pre.spi - pst.spi, pre.spi)) +
+      sline('法伤', '' + pst.spi, pv(pre.spi - pst.spi, pre.spi)) +
+      sline('法防', '' + pst.fdef, pv(pre.fdef - pst.fdef, pre.fdef)) +
+      sline('体力', G.stamina.cur + '/' + G.stamina.max, '');
+    // 左窗加点栏：五维 +/− + 潜能，点「确定加点」才写存档
+    var free = hFreePoints(), dirty = hDirty();
+    var allocRows = P_POINT_KEYS.map(function (k) {
+      var v = hPoint(k), locked = v <= (pl.alloc[k] || 0);
+      return '<div class="rpg-aline"><span class="al">' + P_ATTR_NAME[k] + '</span>' +
+        '<span class="av">' + v + '</span>' +
+        '<button data-halloc="' + k + ':1"' + (free <= 0 ? ' disabled' : '') + ' title="分配一点">+</button>' +
+        '<button data-halloc="' + k + ':-1"' + (locked ? ' disabled' : '') + ' title="撤回本次加点，已确认的点不能退">−</button></div>';
+    }).join('') + '<div class="rpg-pot">潜能 ' + free + ' 点</div>';
+    // 右窗：8 格装备固定常驻，点格子脱下；下方是当前穿戴明细
+    var slots = P_EQUIP_SLOTS.map(function (sl) {
+      var e = pEquipById(pl.equips[sl.key]);
+      return '<div class="rpg-eqslot' + (e ? ' has' : ' empty') + '" data-pslot="' + sl.key + '" title="' +
+        (e ? esc(e.name + ' · ' + pEquipDesc(e)) : sl.name + '（空，点击提示）') + '">' +
+        (e ? '<span class="eq-g">' + e.tier + '套</span>' : '') +
+        (e ? sl.icon : '<span class="eq-q">?</span>') + '<span class="eq-lab">' + sl.name + '</span></div>';
+    }).join('');
+    var gearLines = P_EQUIP_SLOTS.map(function (sl) {
+      var e = pEquipById(pl.equips[sl.key]);
+      return '<div class="rgg-line"><span class="rgg-n">' + sl.name + '</span>' +
+        '<span class="rgg-v">' + (e ? esc(e.name) + ' · ' + pEquipDesc(e) : '未穿戴') + '</span></div>';
+    }).join('');
+    // 左窗下半页：属性/加点 或 装备背包，沿用 data-hsub 兼容既有入口
+    var leftLower;
+    if (heroSubTab === 'attr') {
+      leftLower = '<div class="rpg-cols"><div class="rpg-statcol">' + leftStats + '</div>' +
+        '<div class="rpg-alloccol">' + allocRows + '</div></div>' +
+        '<div class="rpg-mini" style="margin-top:4px">五维：体质加气血、魔力加魔法/灵力、力量加攻击、耐力加防御、敏捷加速度。</div>' +
+        '<div class="rpg-acts"><button id="rpgHeroAllocConfirm"' + (dirty ? '' : ' disabled') + '>' + (dirty ? '确定加点' : '已生效') + '</button></div>';
+    } else {
+      var inv = (G.pEquipInv || []).slice().reverse();
+      var bagHtml = !inv.length
+        ? '<div class="rgg-empty">还没有人物装备<br>去「武器店 / 服装店 / 饰品店」购买或打造</div>'
+        : inv.map(function (e) {
+            var worn = pl.equips[e.slot] === e.id, sl = pSlotByKey(e.slot);
+            return '<div class="rpg-hero-bagrow"><span class="hrb-ic">' + sl.icon + '</span>' +
+              '<span class="hrb-n" title="' + esc(e.name + ' · ' + pEquipDesc(e)) + '">' + esc(e.name) +
+              (worn ? '（穿戴中）' : '') + '</span>' +
+              '<button data-pwear="' + e.id + '">' + (worn ? '脱下' : '穿戴') + '</button></div>';
+          }).join('');
+      leftLower = '<div class="rpg-store-sec">玩家装备背包（' + (G.pEquipInv || []).length + ' 件）</div>' + bagHtml;
+    }
+    var html =
+      '<div class="rpg-win2">' +
+        '<div class="rpg-win left">' +
+          '<div class="rpg-wintitle">人物属性' +
+            '<button class="wt-q" id="rpgHeroQ" title="操作说明">?</button>' +
+            '<button class="wt-x" id="rpgHeroX" title="关闭">×</button></div>' +
+          '<div class="rpg-winbody">' +
+            '<div class="rpg-pettop">' +
+              '<div class="rpg-heroid">' +
+                '<div class="hi-lv">Lv.' + pl.level + ' · 养虫少年</div>' +
+                '<div class="hi-line"><span>身份</span><b>乡下养虫少年</b></div>' +
+                '<div class="hi-line"><span>体力</span><b>' + G.stamina.cur + '/' + G.stamina.max + '</b></div>' +
+                '<div class="hi-line"><span>已分配</span><b>' + usedPts + '/' + totalPts + '</b></div>' +
+              '</div>' +
+              '<div class="rpg-petview">' +
+                '<span class="pv-wuxing" style="color:#3a2a00;background:#ffd54f">人</span>' +
+                '<span class="pv-type">独立参战</span>' +
+                '<span class="pv-portrait">🧑‍🌾</span>' +
+                '<div class="pv-foot"><button id="rpgHeroHeal">回满血蓝</button></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="rpg-carry"><b>🧍 养虫少年</b> · 当前出战 · 人物装备 ' +
+              Object.values(pl.equips).filter(Boolean).length + '/8 件</div>' +
+            leftLower +
+            '<div class="rpg-bottom">' +
+              '<button data-hsub="attr" class="' + (heroSubTab === 'attr' ? 'on' : '') + '">📊 属性加点</button>' +
+              '<button data-hsub="equip" class="' + (heroSubTab === 'equip' ? 'on' : '') + '">🎽 装备背包</button>' +
+            '</div>' +
+            '<div class="rpg-exprow"><span>经验</span><span class="eb"><i style="width:' + expPct + '%"></i>' +
+              '<span class="ev">' + (pl.level >= MAX_LEVEL ? '已满级' : ((pl.exp || 0) + '/' + pExpNeed(pl.level))) + '</span></span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rpg-win right">' +
+          '<div class="rpg-wintitle">人物装备</div>' +
+          '<div class="rpg-winbody">' +
+            '<div class="rpg-orbs">' + slots + '</div>' +
+            '<div class="rpg-hero-gear">' + gearLines + '</div>' +
+            '<div class="rpg-store-sec">说明</div>' +
+            '<div class="rgg-tip">人物与幻兽装备互不通用。点上方格子脱下，点「装备背包」条目穿戴。每升 1 级获得 5 点潜能，属性需点「确定加点」才生效。</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
     h.innerHTML = html;
+    $('rpgHeroX').onclick = closeHero;
+    $('rpgHeroQ').onclick = function () { toast('点 +/− 调整五维 → 确定加点；右侧 8 格是人物装备，与幻兽装备独立'); };
+    $('rpgHeroHeal').onclick = function () { pHealFull(); persist(); renderHero(); toast('气血与魔法已回满'); };
     h.querySelectorAll('[data-hsub]').forEach(function (b) {
       b.onclick = function () { heroSubTab = b.getAttribute('data-hsub'); renderHero(); };
     });
-    h.querySelectorAll('[data-alloc]').forEach(function (b) {
-      b.onclick = function () { var a = b.getAttribute('data-alloc').split(':'); allocPoint(a[0], parseInt(a[1], 10)); };
+    h.querySelectorAll('[data-halloc]').forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute('data-halloc').split(':');
+        hAllocDelta(a[0], parseInt(a[1], 10));
+      };
     });
+    var confirm = $('rpgHeroAllocConfirm'); if (confirm) confirm.onclick = hConfirmAlloc;
     h.querySelectorAll('[data-pwear]').forEach(function (b) {
       b.onclick = function () { wearPlayerEquip(b.getAttribute('data-pwear')); };
     });
