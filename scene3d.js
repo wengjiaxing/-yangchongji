@@ -1409,10 +1409,12 @@
     faceSprite(hero, player.x, player.z, HERO_H, 0);
   }
 
-  /* ---------- Billboard 透视补偿 ----------
-     透视相机下，同一世界高度的物体离相机越近屏幕越大，近处房子会被放大到主角的十几倍。
-     这里按物体到相机的视深同向缩放 billboard（远的放大、近的缩小），让屏幕高度重新只由 SCALE 的世界高度决定。
-     主角不参与补偿：它始终在镜头焦点附近，保持原生透视手感。 */
+  /* ---------- 面片缩放：自然透视，不做视深补偿 ----------
+     历史坑：曾对 billboard 加 s = d/ref 视深补偿，想让屏幕尺寸恒定。但补偿与透视叠加后被
+     clamp 扭曲，出现「远的树被放大、近的树被缩小」的反向拉扯（实测近处 scale 1.55、远处 0.73），
+     玩家走近树反而变小、走远反而变大，非常反直觉。
+     现在房子已是真 3D、主角也不补偿；剩下的 billboard 全是树/草/竹子等自然植被，
+     本就该遵循近大远小的自然透视。这里只恢复基准尺寸并让面片朝向相机，不做任何深度缩放。 */
   var _camFwd = new THREE.Vector3(), _camTmp = new THREE.Vector3();
   function viewDepth(x, y, z) {
     _camTmp.set(x, y, z).sub(camera.position);
@@ -1420,22 +1422,15 @@
   }
   function updateBillboardScale() {
     camera.getWorldDirection(_camFwd);
-    var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
-    var ref = viewDepth(fx, 0, fz);
     for (var i = 0; i < billboards.length; i++) {
       var b = billboards[i];
       if (!b.visible || !b.parent || !b.parent.visible) continue;
-      var d = viewDepth(b.userData.ax == null ? b.position.x : b.userData.ax,
-                        b.userData.h / 2,
-                        b.userData.az == null ? b.position.z : b.userData.az);
-      var isDecor = !!b.userData.decor;
-      var s = isDecor ? Math.max(.7, Math.min(1.4, d / ref)) : Math.max(.35, Math.min(2, d / ref));
       var bs = b.userData.baseScale || { x: 1, y: 1 };
-      b.scale.set(bs.x * s, bs.y * s, 1);
+      b.scale.set(bs.x, bs.y, 1);
       faceSprite(b,
         b.userData.ax == null ? b.position.x : b.userData.ax,
         b.userData.az == null ? b.position.z : b.userData.az,
-        b.userData.h * s, b.userData.baseOffset || 0);
+        b.userData.h, b.userData.baseOffset || 0);
     }
   }
 
