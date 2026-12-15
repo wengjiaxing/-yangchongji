@@ -334,6 +334,132 @@
     x.fillStyle = p.stoneDark; x.fillRect(5, 5, 2, 1); x.fillRect(12, 13, 2, 1);
   });
 
+  /* ---------- 像素精灵：建筑门面 + 草丛/野花/灌木 ----------
+     全部使用同一套 24 色板与整数像素绘制，NearestFilter，严禁抗锯齿糊边。 */
+  function makePixelSprite(w, h, draw, seed) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    draw(ctx, PIXEL.palette, pixelRand(seed || 20261215));
+    var tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  PIXEL.sprite = {};
+
+  // 住宅：白墙灰瓦 + 木梁 + 花箱
+  PIXEL.sprite.house0 = makePixelSprite(32, 48, function (x, p) {
+    x.fillStyle = p.ink;
+    x.beginPath(); x.moveTo(2, 21); x.lineTo(16, 6); x.lineTo(30, 21); x.lineTo(30, 23); x.lineTo(2, 23); x.closePath(); x.fill();
+    x.fillStyle = p.stoneDark;
+    x.beginPath(); x.moveTo(4, 20); x.lineTo(16, 9); x.lineTo(28, 20); x.closePath(); x.fill();
+    x.fillStyle = p.stoneLight;
+    x.fillRect(6, 18, 3, 1); x.fillRect(11, 14, 3, 1); x.fillRect(18, 14, 3, 1); x.fillRect(23, 18, 3, 1);
+    x.fillStyle = p.ink; x.fillRect(6, 22, 20, 23);
+    x.fillStyle = p.paper; x.fillRect(8, 23, 16, 21);
+    x.fillStyle = p.woodDark; x.fillRect(7, 23, 2, 21); x.fillRect(23, 23, 2, 21); x.fillRect(7, 32, 18, 2);
+    x.fillStyle = p.water; x.fillRect(10, 25, 5, 5); x.fillRect(18, 25, 5, 5);
+    x.fillStyle = p.ink2; x.fillRect(10, 25, 5, 1); x.fillRect(18, 25, 5, 1);
+    x.fillStyle = p.woodLight; x.fillRect(9, 30, 7, 1); x.fillRect(17, 30, 7, 1);
+    x.fillStyle = p.red; x.fillRect(10, 31, 5, 1); x.fillRect(18, 31, 5, 1);
+    x.fillStyle = p.gold; x.fillRect(11, 30, 1, 1); x.fillRect(20, 30, 1, 1);
+    x.fillStyle = p.wood; x.fillRect(14, 36, 5, 8);
+    x.fillStyle = p.ink; x.fillRect(14, 36, 5, 1); x.fillRect(14, 36, 1, 8);
+    x.fillStyle = p.gold; x.fillRect(17, 40, 1, 1);
+    x.fillStyle = p.stone; x.fillRect(6, 45, 20, 3);
+    x.fillStyle = p.stoneDark; x.fillRect(6, 47, 20, 1);
+  }, 101);
+
+  // 工坊：木墙朱红屋顶 + 烟囱 + 工具招牌
+  PIXEL.sprite.house1 = makePixelSprite(32, 48, function (x, p) {
+    x.fillStyle = p.ink; x.fillRect(22, 7, 6, 16);
+    x.fillStyle = p.redDark; x.fillRect(23, 8, 4, 14);
+    x.fillStyle = p.ink;
+    x.beginPath(); x.moveTo(2, 21); x.lineTo(16, 8); x.lineTo(30, 21); x.lineTo(30, 23); x.lineTo(2, 23); x.closePath(); x.fill();
+    x.fillStyle = p.red;
+    x.beginPath(); x.moveTo(4, 20); x.lineTo(16, 10); x.lineTo(28, 20); x.closePath(); x.fill();
+    x.fillStyle = p.redLight; x.fillRect(7, 18, 3, 1); x.fillRect(12, 14, 3, 1); x.fillRect(19, 15, 3, 1);
+    x.fillStyle = p.ink; x.fillRect(6, 22, 20, 23);
+    x.fillStyle = p.wood; x.fillRect(8, 23, 16, 21);
+    x.fillStyle = p.woodDark; x.fillRect(8, 23, 2, 21); x.fillRect(22, 23, 2, 21); x.fillRect(8, 33, 16, 2);
+    x.fillStyle = p.gold; x.fillRect(10, 24, 8, 4);
+    x.fillStyle = p.ink; x.fillRect(11, 25, 2, 2); x.fillRect(15, 25, 2, 2);
+    x.fillStyle = p.water; x.fillRect(10, 27, 8, 5);
+    x.fillStyle = p.ink2; x.fillRect(13, 27, 1, 5); x.fillRect(10, 29, 8, 1);
+    x.fillStyle = p.woodDark; x.fillRect(19, 36, 5, 8);
+    x.fillStyle = p.gold; x.fillRect(21, 40, 1, 1);
+    x.fillStyle = p.stone; x.fillRect(6, 45, 20, 3);
+    x.fillStyle = p.stoneDark; x.fillRect(6, 47, 20, 1);
+  }, 202);
+
+  // 商铺：朱红柱子 + 布棚 + 招牌
+  PIXEL.sprite.house2 = makePixelSprite(32, 48, function (x, p) {
+    x.fillStyle = p.ink;
+    x.beginPath(); x.moveTo(2, 21); x.lineTo(16, 7); x.lineTo(30, 21); x.lineTo(30, 23); x.lineTo(2, 23); x.closePath(); x.fill();
+    x.fillStyle = p.redDark;
+    x.beginPath(); x.moveTo(4, 20); x.lineTo(16, 9); x.lineTo(28, 20); x.closePath(); x.fill();
+    x.fillStyle = p.ink; x.fillRect(6, 22, 20, 23);
+    x.fillStyle = p.paper; x.fillRect(8, 23, 16, 21);
+    x.fillStyle = p.red; x.fillRect(8, 23, 3, 21); x.fillRect(21, 23, 3, 21);
+    x.fillStyle = p.ink; x.fillRect(9, 20, 14, 5);
+    x.fillStyle = p.gold; x.fillRect(11, 21, 2, 3); x.fillRect(15, 21, 2, 3); x.fillRect(19, 21, 2, 3);
+    x.fillStyle = p.redLight; x.fillRect(8, 28, 16, 2);
+    x.fillStyle = p.paper; x.fillRect(11, 28, 3, 2); x.fillRect(18, 28, 3, 2);
+    x.fillStyle = p.water; x.fillRect(11, 31, 4, 4); x.fillRect(18, 31, 4, 4);
+    x.fillStyle = p.wood; x.fillRect(14, 37, 5, 7);
+    x.fillStyle = p.gold; x.fillRect(17, 40, 1, 1);
+    x.fillStyle = p.stone; x.fillRect(6, 45, 20, 3);
+    x.fillStyle = p.stoneDark; x.fillRect(6, 47, 20, 1);
+  }, 303);
+
+  // 地标钟楼：青灰砖塔 + 金钟面 + 朱红尖顶
+  PIXEL.sprite.landmark = makePixelSprite(32, 56, function (x, p) {
+    x.fillStyle = p.ink;
+    x.beginPath(); x.moveTo(4, 21); x.lineTo(16, 3); x.lineTo(28, 21); x.closePath(); x.fill();
+    x.fillStyle = p.red;
+    x.beginPath(); x.moveTo(6, 20); x.lineTo(16, 6); x.lineTo(26, 20); x.closePath(); x.fill();
+    x.fillStyle = p.redLight; x.fillRect(12, 11, 2, 5);
+    x.fillStyle = p.gold; x.fillRect(15, 2, 2, 4);
+    x.fillStyle = p.ink; x.fillRect(8, 20, 16, 33);
+    x.fillStyle = p.stone; x.fillRect(10, 21, 12, 31);
+    x.fillStyle = p.stoneDark; x.fillRect(10, 21, 1, 31); x.fillRect(21, 21, 1, 31); x.fillRect(10, 40, 12, 1);
+    x.fillStyle = p.gold; x.fillRect(12, 24, 8, 8);
+    x.fillStyle = p.paper; x.fillRect(13, 25, 6, 6);
+    x.fillStyle = p.ink; x.fillRect(15, 26, 1, 3); x.fillRect(16, 28, 3, 1);
+    x.fillStyle = p.water; x.fillRect(13, 34, 6, 5);
+    x.fillStyle = p.gold; x.fillRect(14, 35, 4, 3);
+    x.fillStyle = p.wood; x.fillRect(13, 44, 6, 9);
+    x.fillStyle = p.stoneDark; x.fillRect(8, 53, 16, 3);
+  }, 404);
+
+  // 地面装饰面片：草丛 / 野花 / 灌木
+  PIXEL.sprite.grassTuft = makePixelSprite(16, 16, function (x, p, r) {
+    var i, px;
+    for (i = 0; i < 7; i++) {
+      px = 2 + ((r() * 12) | 0);
+      x.fillStyle = p.grassDark; x.fillRect(px, 8 + ((r() * 4) | 0), 1, 6);
+      x.fillStyle = p.grassLight; x.fillRect(px, 7 + ((r() * 4) | 0), 1, 2);
+    }
+  }, 505);
+  PIXEL.sprite.flower = makePixelSprite(16, 16, function (x, p) {
+    x.fillStyle = p.grassDark; x.fillRect(7, 8, 1, 7); x.fillRect(5, 11, 2, 1); x.fillRect(8, 10, 2, 1);
+    x.fillStyle = p.red; x.fillRect(6, 4, 2, 2); x.fillRect(8, 3, 2, 2); x.fillRect(6, 6, 2, 1); x.fillRect(9, 6, 2, 1);
+    x.fillStyle = p.gold; x.fillRect(7, 5, 2, 2);
+    x.fillStyle = p.paper; x.fillRect(8, 4, 1, 1);
+  }, 606);
+  PIXEL.sprite.bush = makePixelSprite(16, 16, function (x, p) {
+    x.fillStyle = p.ink2; x.fillRect(4, 8, 8, 6); x.fillRect(5, 6, 6, 2);
+    x.fillStyle = p.grassDark; x.fillRect(5, 8, 6, 5); x.fillRect(6, 6, 4, 2);
+    x.fillStyle = p.grassMid; x.fillRect(6, 7, 3, 3); x.fillRect(9, 9, 2, 2);
+    x.fillStyle = p.grassLight; x.fillRect(6, 7, 2, 1);
+    x.fillStyle = p.gold; x.fillRect(8, 9, 1, 1); x.fillRect(11, 11, 1, 1);
+  }, 707);
+
   /* ---------- 3D 地面 ---------- */
   var gGeo = new THREE.PlaneGeometry(WPX, HPX, 60, 44);
   gGeo.rotateX(-Math.PI / 2);
@@ -395,7 +521,9 @@
   mainWorld.add(fountain);
 
   /* ---------- 石板路：平面 ribbon + 16px 像素石板 tile ---------- */
+  var ROAD_LINES = [];   // 供地面装饰避让：{points, half}
   function road(points, width) {
+    ROAD_LINES.push({ points: points, half: width / 2 + 6 });
     var curve = new THREE.CatmullRomCurve3(points.map(function (p) { return new THREE.Vector3(p[0], 1.2, p[1]); }));
     var len = curve.getLength();
     var n = Math.max(8, Math.floor(len / (width * 0.5)));
@@ -437,48 +565,16 @@
   }
   road(ringRoad, 10);
 
-  /* ---------- Billboard 建筑贴图（程序化 2D 欧式房子） ---------- */
+  /* ---------- Billboard 建筑贴图：统一色板的像素门面 ---------- */
   function houseTexture(type, seed) {
-    var c = document.createElement('canvas'); c.width = 128; c.height = 152;
-    var x = c.getContext('2d');
-    var wall = STYLE.wall[type % 3], roof = STYLE.roof[type % 3];
-    // 石基
-    x.fillStyle = STYLE.stone; x.fillRect(14, 138, 100, 14);
-    // 墙
-    x.fillStyle = wall; x.fillRect(18, 60, 92, 80);
-    // 屋顶（人字）
-    x.fillStyle = roof; x.beginPath(); x.moveTo(6, 64); x.lineTo(64, 12); x.lineTo(122, 64); x.closePath(); x.fill();
-    x.fillStyle = 'rgba(0,0,0,.12)'; x.beginPath(); x.moveTo(64, 12); x.lineTo(122, 64); x.lineTo(64, 64); x.closePath(); x.fill();
-    // 半木梁
-    x.strokeStyle = STYLE.timber; x.lineWidth = 5; x.strokeRect(18, 60, 92, 80);
-    x.beginPath(); x.moveTo(64, 60); x.lineTo(64, 140); x.moveTo(18, 98); x.lineTo(110, 98); x.stroke();
-    x.lineWidth = 3; x.beginPath(); x.moveTo(22, 64); x.lineTo(41, 96); x.moveTo(106, 64); x.lineTo(87, 96); x.stroke();
-    // 门
-    x.fillStyle = '#7a5638'; x.fillRect(54, 108, 20, 32);
-    x.fillStyle = '#c9a86a'; x.beginPath(); x.arc(70, 124, 2, 0, Math.PI * 2); x.fill();
-    // 窗 + 花箱
-    x.fillStyle = '#a8dcea'; x.fillRect(26, 74, 18, 18); x.fillRect(84, 74, 18, 18);
-    x.fillStyle = STYLE.timber2; x.fillRect(24, 92, 22, 5); x.fillRect(82, 92, 22, 5);
-    x.fillStyle = STYLE.flower[seed % 3]; x.fillRect(28, 89, 5, 5);
-    x.fillStyle = STYLE.flower[(seed + 1) % 3]; x.fillRect(38, 89, 5, 5);
-    x.fillStyle = STYLE.flower[(seed + 2) % 3]; x.fillRect(88, 89, 5, 5);
-    // 烟囱
-    x.fillStyle = STYLE.stone; x.fillRect(92, 24, 12, 26);
-    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    var t = (PIXEL.sprite['house' + (type % 3)] || PIXEL.sprite.house0).clone();
+    t.needsUpdate = true;
+    return t;
   }
   function churchTexture() {
-    var c = document.createElement('canvas'); c.width = 128; c.height = 176;
-    var x = c.getContext('2d');
-    x.fillStyle = STYLE.wall[2]; x.fillRect(20, 70, 88, 82);
-    x.fillStyle = STYLE.roof[2]; x.beginPath(); x.moveTo(12, 74); x.lineTo(64, 34); x.lineTo(116, 74); x.closePath(); x.fill();
-    // 钟塔
-    x.fillStyle = STYLE.wall[0]; x.fillRect(48, 22, 32, 54);
-    x.fillStyle = STYLE.roof[0]; x.beginPath(); x.moveTo(42, 24); x.lineTo(64, 2); x.lineTo(86, 24); x.closePath(); x.fill();
-    x.fillStyle = STYLE.timber; x.fillRect(62, 6, 4, 12); x.fillRect(58, 9, 12, 4);
-    x.fillStyle = '#a8dcea'; x.fillRect(58, 34, 12, 16);
-    x.fillStyle = '#7a5638'; x.fillRect(56, 118, 16, 34);
-    x.fillStyle = '#a8dcea'; x.fillRect(28, 86, 14, 18); x.fillRect(86, 86, 14, 18);
-    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    var t = PIXEL.sprite.landmark.clone();
+    t.needsUpdate = true;
+    return t;
   }
 
   var billboards = [];
@@ -490,6 +586,8 @@
     m.castShadow = true;
     m.userData.baseY = h / 2;
     m.userData.h = h;
+    m.userData.ax = wx; m.userData.az = wz;   // 世界锚点，用于面片贴地
+    m.userData.baseScale = { x: 1, y: 1 };
     m.userData.baseOffset = -2;   // 贴地偏移，透视补偿缩放后仍保持底座落地
     m.userData.ghHouse = true;
     mainWorld.add(m); billboards.push(m);
@@ -543,7 +641,65 @@
   // 教堂（镇上地标）
   var church = addBillboard(churchTexture(), 72 * T, 24 * T, BB.church != null ? BB.church : 52);
   church.userData.houseType = 3;   // 教堂用独立变体
-  church.userData.landmark = true; // 地标保留教堂贴图，不被水彩小屋变体覆盖
+  church.userData.landmark = true; // 地标保留钟楼贴图
+  applyPixelBuildings();           // 所有建筑统一像素门面
+
+  /* ---------- 地面装饰面片：草丛 / 野花 / 灌木 ----------
+     地面 tile 只负责底色纹理，真正的草丛/野花/灌木用像素精灵面片表达，
+     按确定性随机散布，避开道路、广场、非草地功能区、建筑与池塘。 */
+  function distToSeg(px, pz, ax, az, bx, bz) {
+    var dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    var t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+    var qx = ax + t * dx, qz = az + t * dz;
+    return Math.sqrt((px - qx) * (px - qx) + (pz - qz) * (pz - qz));
+  }
+  function decorBlocked(x, z) {
+    var i, j, ln;
+    for (i = 0; i < ROAD_LINES.length; i++) {
+      ln = ROAD_LINES[i];
+      for (j = 0; j < ln.points.length - 1; j++) {
+        if (distToSeg(x, z, ln.points[j][0], ln.points[j][1], ln.points[j + 1][0], ln.points[j + 1][1]) < ln.half) return true;
+      }
+    }
+    for (i = 0; i < CITY_ZONES.length; i++) {
+      var z0 = CITY_ZONES[i];
+      if (z0.tile === 'grass') continue;
+      if (z0.shape === 'circle') {
+        if (Math.sqrt((x - z0.x) * (x - z0.x) + (z - z0.z) * (z - z0.z)) < z0.r) return true;
+      } else if (Math.abs(x - z0.x) < z0.w / 2 && Math.abs(z - z0.z) < z0.d / 2) return true;
+    }
+    for (i = 0; i < HOUSES.length; i++) {
+      if (Math.abs(x - HOUSES[i][0]) < 1.5 * T && Math.abs(z - HOUSES[i][1]) < 1.5 * T) return true;
+    }
+    if (Math.sqrt((x - 32 * T) * (x - 32 * T) + (z - 44 * T) * (z - 44 * T)) < 86) return true;
+    return false;
+  }
+  var decor = [];
+  var decorRand = pixelRand(20261216);
+  var decorGeom = new THREE.PlaneGeometry(1, 1);
+  var decorMats = {
+    grassTuft: new THREE.MeshLambertMaterial({ map: PIXEL.sprite.grassTuft, transparent: true, alphaTest: .4, side: THREE.DoubleSide }),
+    flower: new THREE.MeshLambertMaterial({ map: PIXEL.sprite.flower, transparent: true, alphaTest: .4, side: THREE.DoubleSide }),
+    bush: new THREE.MeshLambertMaterial({ map: PIXEL.sprite.bush, transparent: true, alphaTest: .4, side: THREE.DoubleSide })
+  };
+  var DECOR_TARGET = 360, tries = 0;
+  while (decor.length < DECOR_TARGET && tries++ < 8000) {
+    var dx = 8 + decorRand() * (WPX - 16), dz = 8 + decorRand() * (HPX - 16);
+    if (decorBlocked(dx, dz)) continue;
+    var roll = decorRand();
+    var key = roll < .6 ? 'grassTuft' : (roll < .88 ? 'flower' : 'bush');
+    var dh = key === 'bush' ? .95 * T : (key === 'flower' ? .62 * T : .48 * T);
+    var aspect = PIXEL.sprite[key].image.width / PIXEL.sprite[key].image.height;
+    var dm = new THREE.Mesh(decorGeom, decorMats[key]);
+    dm.scale.set(dh * aspect, dh, 1);
+    dm.userData.decor = true;
+    dm.userData.decorKey = key;
+    dm.userData.h = dh;
+    dm.userData.ax = dx; dm.userData.az = dz;
+    dm.userData.baseScale = { x: dh * aspect, y: dh };
+    dm.userData.baseOffset = 0;
+    mainWorld.add(dm); decor.push(dm); billboards.push(dm);
+  }
 
   /* ---------- 3D 树 / 灌木 ---------- */
   function tree(wx, wz, s, t) {
@@ -934,29 +1090,22 @@
     hero.userData.ghibli = true;
     HERO_H = ch; HERO_ANKLE = ch / 2;
   }
+  function applyPixelBuildings() {
+    billboards.forEach(function (m) {
+      if (!m.userData.ghHouse) return;
+      var tex = m.userData.landmark ? PIXEL.sprite.landmark
+        : (PIXEL.sprite['house' + (m.userData.houseType % 3)] || PIXEL.sprite.house0);
+      var h = m.userData.h;
+      m.geometry.dispose();
+      m.geometry = new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h);
+      m.material.map = tex;
+      m.material.alphaTest = .5;
+      m.material.needsUpdate = true;
+    });
+  }
   function applyGhibliTextures() {
     if (!GHIBLI) return;
-    // 建筑：4 种水彩小屋变体，按 houseType 分配，避免 20 栋全一样。
-    // 变体还没加载完时回退到 house，加载后 apply 会被再次调用刷新。
-    var houseSet = {
-      0: GHIBLI_TEXTURES.house,
-      1: GHIBLI_TEXTURES.house1 || GHIBLI_TEXTURES.house,
-      2: GHIBLI_TEXTURES.house2 || GHIBLI_TEXTURES.house,
-      3: GHIBLI_TEXTURES.house3 || GHIBLI_TEXTURES.house
-    };
-    if (GHIBLI_TEXTURES.house) {
-      billboards.forEach(function (m) {
-        if (!m.userData.ghHouse || m.userData.landmark) return;
-        var tex = houseSet[m.userData.houseType] || GHIBLI_TEXTURES.house;
-        var h = m.userData.h * (BB.houseMul != null ? BB.houseMul : 1.12);   // 水彩小屋略放大，避免互相遮挡
-        m.geometry.dispose();
-        m.geometry = new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h);
-        m.position.y = h / 2 - 2;
-        m.material.map = tex;
-        m.material.alphaTest = .12;
-        m.material.needsUpdate = true;
-      });
-    }
+    // 建筑已统一走像素门面，不再被水彩小屋贴图覆盖；其余树/角色维持原逻辑。
     // 桂花树：tree.png 替换
     var tTex = GHIBLI_TEXTURES.tree;
     if (tTex) {
@@ -1163,17 +1312,31 @@
   }
 
   /* ---------- 摄像机：第三人称跟随（镜头在角色背后） ---------- */
-  var PITCH = 30 * Math.PI / 180;   // 俯角，锁死（对齐视频游戏 25°~35° 低机位）
+  var PITCH = 38 * Math.PI / 180;   // 俯角，锁死；面片整体朝向后俯视不再畸变
   var azimuth = Math.PI / 4;         // 镜头绕角色的水平方位，可旋转
   var camDist = 300;                 // 由 cam.w 换算
   var target = new THREE.Vector3(WPX / 2, 0, HPX / 2);
+
+  /* ---------- 面片朝向：整体对齐相机成像平面 ----------
+     旧实现只让面片绕 Y 轴转向相机；俯视透视下它与成像平面有夹角，
+     越靠画面边缘梯形畸变越明显，旋转镜头就「歪歪扭扭」。
+     这里让面片整体复制相机姿态（含俯仰），并按相机 up 向量把底边推回世界锚点。 */
+  var _camUp = new THREE.Vector3();
+  function faceSprite(obj, x, z, h, baseOffset, extraY) {
+    _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    var half = h / 2;
+    obj.quaternion.copy(camera.quaternion);
+    obj.position.set(
+      x + _camUp.x * half,
+      (baseOffset || 0) + _camUp.y * half + (extraY || 0),
+      z + _camUp.z * half
+    );
+  }
 
   function updateCamera() {
     // 镜头焦点 = 全局 cam 视口中心（拖动/导航只改这里，角色不跟着滑）。
     // 角色 player 是独立世界坐标；点击移动时由 loop 把 cam 焦点平滑跟随过去。
     var fx = cam.x + cam.w / 2, fz = cam.y + cam.h / 2;
-    hero.position.set(player.x, HERO_ANKLE, player.z);  // 中心抬到半身高，脚踩地面
-    hero.rotation.y = azimuth;       // 精灵面片始终正对相机
 
     var d = cam.w * 0.82;
     camDist = d;
@@ -1195,6 +1358,8 @@
       fz - Math.cos(azimuth) * ahead
     );
     camera.lookAt(look);
+    // 角色也整体朝向相机：不被俯角压扁，旋转时始终保持直立屏幕观感。
+    faceSprite(hero, player.x, player.z, HERO_H, 0);
   }
 
   /* ---------- Billboard 透视补偿 ----------
@@ -1213,10 +1378,17 @@
     for (var i = 0; i < billboards.length; i++) {
       var b = billboards[i];
       if (!b.visible || !b.parent || !b.parent.visible) continue;
-      var d = viewDepth(b.position.x, b.position.y, b.position.z);
-      var s = Math.max(.35, Math.min(2, d / ref));
-      b.scale.setScalar(s);
-      b.position.y = b.userData.h * s / 2 + (b.userData.baseOffset || 0);
+      var d = viewDepth(b.userData.ax == null ? b.position.x : b.userData.ax,
+                        b.userData.h / 2,
+                        b.userData.az == null ? b.position.z : b.userData.az);
+      var isDecor = !!b.userData.decor;
+      var s = isDecor ? Math.max(.7, Math.min(1.4, d / ref)) : Math.max(.35, Math.min(2, d / ref));
+      var bs = b.userData.baseScale || { x: 1, y: 1 };
+      b.scale.set(bs.x * s, bs.y * s, 1);
+      faceSprite(b,
+        b.userData.ax == null ? b.position.x : b.userData.ax,
+        b.userData.az == null ? b.position.z : b.userData.az,
+        b.userData.h * s, b.userData.baseOffset || 0);
     }
   }
 
@@ -1665,29 +1837,28 @@
     }
     // 行走动画：按当前方向的 4 帧迈步 + 身体起伏；静止用站立帧 + 呼吸
     var frames = heroDirFrames[DIR_KEYS[heroDir]] || heroDirFrames.back;
+    var bob, tilt;
     if (walking) {
       walkPhase += 0.28;
       var fi = Math.floor(walkPhase) % 4;
       hero.material.map = frames[fi];
-      hero.position.set(player.x, HERO_ANKLE + Math.abs(Math.sin(walkPhase * Math.PI)) * 3.2, player.z);
-      hero.rotation.z = Math.sin(walkPhase * Math.PI) * 0.07;
+      bob = Math.abs(Math.sin(walkPhase * Math.PI)) * 3.2;
+      tilt = Math.sin(walkPhase * Math.PI) * 0.07;
     } else {
       walkPhase = 0;
       hero.material.map = frames[0];
-      hero.position.set(player.x, HERO_ANKLE + Math.sin(t * 1.6) * 0.5, player.z);
-      hero.rotation.z = 0;
+      bob = Math.sin(t * 1.6) * 0.5;
+      tilt = 0;
     }
+    faceSprite(hero, player.x, player.z, HERO_H, 0, bob);
+    if (tilt) hero.rotateZ(tilt);
     // 点击落点光标：短暂显示后淡出
     if (moveMark.visible) {
       var left = moveMarkUntil - performance.now();
       if (left <= 0) moveMark.visible = false;
       else moveMark.material.opacity = Math.min(.9, left / 500);
     }
-    // billboard 只绕 Y 轴转向相机，并按视深补偿屏幕比例
-    for (var i = 0; i < billboards.length; i++) {
-      var b = billboards[i];
-      b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
-    }
+    // 所有面片整体朝向相机（含俯仰），并按视深补偿屏幕比例
     updateBillboardScale();
     // 虫子飞动
     for (var i = 0; i < bugs.length; i++) {
@@ -1740,9 +1911,10 @@
     // 相对旋转视角：手机端旋转按钮 / 双指手势调用（delta 为弧度）
     getAzimuth: function () { return azimuth; },
     rotateBy: function (delta) { azimuth += delta; updateCamera(); renderWorld(); positionPins(); },
-    style: STYLE, billboards: billboards, bugs: bugs,
+    style: STYLE, billboards: billboards, bugs: bugs, decor: decor,
     cityZones: CITY_ZONES, cityHouses: HOUSES, pixel: PIXEL,
-    hero: hero, pitch: PITCH,
+    hero: hero, get pitch() { return PITCH; },
+    setPitch: function (deg) { PITCH = deg * Math.PI / 180; updateCamera(); renderWorld(); positionPins(); },
     // 供测试/外部驱动角色
     getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget || stick.active }; },
     moveTo: function (x, z) { moveTarget = { x: x, z: z }; },

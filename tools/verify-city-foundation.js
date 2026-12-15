@@ -30,10 +30,9 @@ const puppeteer = require('puppeteer-core');
       const g = mesh.geometry;
       const h = (g && g.parameters && g.parameters.height) || mesh.userData.h || 0;
       const s = mesh.scale.y || 1;
-      const wh = h * s;
-      const p = mesh.position;
-      const top = v.clone().set(p.x, p.y + wh / 2, p.z).project(cam);
-      const bot = v.clone().set(p.x, p.y - wh / 2, p.z).project(cam);
+      mesh.updateMatrixWorld(true);
+      const top = mesh.localToWorld(v.clone().set(0, h / 2, 0)).project(cam);
+      const bot = mesh.localToWorld(v.clone().set(0, -h / 2, 0)).project(cam);
       return {
         worldH: +h.toFixed(1), scale: +s.toFixed(3),
         px: +(Math.abs(top.y - bot.y) / 2 * rect.height).toFixed(1),

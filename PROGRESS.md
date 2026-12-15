@@ -490,3 +490,21 @@
 - 截图 `.shots/pixel-tiles.png`：地面/广场/道路已呈现清晰像素格；房子与角色仍是旧水彩素材，等待下一批替换。
 - 回归：verify-city-foundation、verify-ui-fixes 29/29、verify-dungeon 8/8、verify-teleport-waves 18/18、verify-codex-sex-sort 18/18 全绿。
 - 已重跑 `python build-standalone.py` 重建 index.html（6.16MB）。
+
+---
+
+## v2.8 像素建筑 + 地面装饰面片 + 旋转畸变修复（2026-12-15）
+
+> 用户反馈：建筑仍是水彩；草地不能只靠地面贴图，需要草丛/野花/灌木面片；旋转镜头时房子歪斜。
+> 诊断：旧 billboard 只绕 Y 轴转向相机，俯视透视下与成像平面存在夹角，离画面中心越远梯形畸变越明显；单纯加大俯角只会更糟。
+
+### 实现清单
+1. **建筑换像素门面**：`PIXEL.sprite` 新增住宅/工坊/商铺/钟楼四种 32px 像素贴图，统一 24 色板 + `NearestFilter`；`houseTexture()`/`churchTexture()` 改为像素贴图克隆，`applyGhibliTextures()` 不再用水彩小屋覆盖建筑，新增 `applyPixelBuildings()` 统一重贴。
+2. **地面装饰面片**：新增草丛/野花/灌木三种 16px 像素精灵，确定性随机散布 360 个（草 218 / 花 97 / 灌木 45），避开道路、广场、非草地功能区、建筑与池塘。
+3. **旋转畸变修复**：新增 `faceSprite()`，建筑与主角均整体复制相机姿态（含俯仰），并按相机 up 向量把面片底边推回世界锚点；俯角 30° → 38°；主角不再被俯角压扁，行走摆动改为局部旋转；视深补偿改为保留宽高比缩放，装饰面片单独钳制 0.7~1.4。
+
+### 验证
+- 新增 `tools/verify-pixel-buildings.js`：7/7 通过。抽样建筑 32×48 且 Nearest 过滤；360 个装饰面片三类齐全；俯角 38°；0/45/90/180/270° 旋转时建筑宽高比恒为 0.662（波动 0.0%）；全部面片 up 与相机 up 点积 1.0；零页面错误。
+- 截图 `.shots/pixel-buildings-0.png` 与 `.shots/pixel-buildings-90.png`：像素建筑直立，旋转后无歪斜；草丛/野花/灌木已散落在地面。
+- 回归全绿：verify-city-foundation、verify-pixel-tiles、verify-ui-fixes、verify-dungeon、verify-teleport-waves、verify-codex-sex-sort 退出码均 0。
+- 已重建 `index.html`（6.17MB）。
