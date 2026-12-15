@@ -66,7 +66,7 @@
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   var cvs = renderer.domElement;
   cvs.id = 'mapCanvas3d';
-  cvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;touch-action:none';
+  cvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;touch-action:none;image-rendering:pixelated';
   var anchor = document.getElementById('nightMask');
   sceneEl.insertBefore(cvs, anchor || null);
 
@@ -227,6 +227,113 @@
     soil: lam(0x9a8060), crop: lam(0x9ec46a)
   };
 
+  /* ---------- 现代像素 + 轻国风：统一色板与 16px tile ----------
+     24 色封顶，所有像素素材共用；tile 在世界里占 2T，主角 1T，符合像素 RPG 的可读尺度。 */
+  var PIXEL = {
+    tilePx: 16,
+    tileWorld: 2 * T,
+    palette: {
+      ink: '#2F2A28', ink2: '#4A4038', paper: '#F4EFE3', glow: '#FFF6DB',
+      stone: '#C8BFAE', stoneDark: '#A79B89',
+      wood: '#8A5A3B', woodDark: '#6B422C',
+      red: '#C85A4A', redDark: '#9E3F35',
+      grass: '#6E9E72', grassDark: '#4F7A5B', grassLight: '#A8C08A',
+      water: '#5C8A8F', waterLight: '#7EA8A8',
+      gold: '#E0BE72', goldDark: '#C69A4E', night: '#2C3A4E',
+      stoneLight: '#E3DCCB', woodLight: '#A9764E', redLight: '#E08B76',
+      grassMid: '#7FB57F', waterDeep: '#3F6E73', goldLight: '#F0D99A'
+    },
+    tex: {}
+  };
+  function pixelRand(seed) {
+    var s = seed >>> 0;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function makeTile(draw) {
+    var c = document.createElement('canvas');
+    c.width = c.height = PIXEL.tilePx;
+    var ctx = c.getContext('2d');
+    draw(ctx, PIXEL.palette, pixelRand(20261215));
+    var tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  function tileMat(name, rx, ry) {
+    var t = PIXEL.tex[name].clone();
+    t.needsUpdate = true;
+    t.repeat.set(Math.max(1, rx || 1), Math.max(1, ry || 1));
+    return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
+  }
+  PIXEL.tex.grass = makeTile(function (x, p, r) {
+    x.fillStyle = p.grass; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = p.grassMid; x.fillRect(2, 2, 4, 1); x.fillRect(10, 12, 3, 1);
+    var i, px, py;
+    for (i = 0; i < 14; i++) {
+      px = (r() * 16) | 0; py = (r() * 16) | 0;
+      x.fillStyle = r() < .55 ? p.grassDark : p.grassLight;
+      x.fillRect(px, py, 1, 1);
+    }
+    for (i = 0; i < 5; i++) {
+      px = (r() * 16) | 0; py = (r() * 14) | 0;
+      x.fillStyle = p.grassDark; x.fillRect(px, py, 1, 2);
+    }
+  });
+  PIXEL.tex.stone = makeTile(function (x, p) {
+    x.fillStyle = p.stone; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = p.stoneDark;
+    x.fillRect(0, 7, 16, 1); x.fillRect(7, 0, 1, 7);
+    x.fillRect(3, 8, 1, 8); x.fillRect(12, 8, 1, 8);
+    x.fillStyle = p.paper; x.fillRect(1, 1, 3, 1); x.fillRect(9, 9, 3, 1);
+    x.fillStyle = p.stoneLight; x.fillRect(13, 1, 2, 1);
+  });
+  PIXEL.tex.plaza = makeTile(function (x, p) {
+    x.fillStyle = p.stone; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = p.stoneDark;
+    x.fillRect(0, 5, 16, 1); x.fillRect(0, 11, 16, 1);
+    x.fillRect(7, 0, 1, 5); x.fillRect(3, 6, 1, 5);
+    x.fillRect(11, 6, 1, 5); x.fillRect(7, 12, 1, 4);
+    x.fillStyle = p.paper; x.fillRect(1, 1, 2, 1); x.fillRect(9, 7, 2, 1);
+  });
+  PIXEL.tex.dirt = makeTile(function (x, p, r) {
+    x.fillStyle = p.wood; x.fillRect(0, 0, 16, 16);
+    var i, px, py;
+    for (i = 0; i < 20; i++) {
+      px = (r() * 16) | 0; py = (r() * 16) | 0;
+      x.fillStyle = r() < .6 ? p.woodDark : p.goldDark;
+      x.fillRect(px, py, 1, 1);
+    }
+  });
+  PIXEL.tex.farm = makeTile(function (x, p, r) {
+    x.fillStyle = p.goldDark; x.fillRect(0, 0, 16, 16);
+    var i, px;
+    for (i = 0; i < 4; i++) {
+      px = i * 4 + 1;
+      x.fillStyle = p.gold; x.fillRect(px, 0, 2, 16);
+      x.fillStyle = p.goldLight; x.fillRect(px, 1, 1, 3);
+      x.fillStyle = p.grassDark; x.fillRect(px, 3, 1, 2); x.fillRect(px + 1, 10, 1, 2);
+    }
+    for (i = 0; i < 6; i++) { x.fillStyle = p.woodDark; x.fillRect((r() * 16) | 0, (r() * 16) | 0, 1, 1); }
+  });
+  PIXEL.tex.water = makeTile(function (x, p, r) {
+    x.fillStyle = p.water; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = p.waterLight;
+    x.fillRect(1, 3, 5, 1); x.fillRect(9, 6, 5, 1); x.fillRect(4, 11, 6, 1);
+    x.fillStyle = p.glow; x.fillRect(12, 2, 1, 1); x.fillRect(6, 9, 1, 1);
+    x.fillStyle = p.waterDeep; x.fillRect(2, 14, 4, 1);
+    var i; for (i = 0; i < 3; i++) { x.fillStyle = p.night; x.fillRect((r() * 16) | 0, (r() * 16) | 0, 1, 1); }
+  });
+  PIXEL.tex.boundary = makeTile(function (x, p) {
+    x.fillStyle = p.ink2; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = p.ink;
+    x.fillRect(0, 0, 1, 16); x.fillRect(8, 0, 1, 16);
+    x.fillRect(2, 2, 2, 2); x.fillRect(10, 8, 2, 2);
+    x.fillStyle = p.stoneDark; x.fillRect(5, 5, 2, 1); x.fillRect(12, 13, 2, 1);
+  });
+
   /* ---------- 3D 地面 ---------- */
   var gGeo = new THREE.PlaneGeometry(WPX, HPX, 60, 44);
   gGeo.rotateX(-Math.PI / 2);
@@ -240,38 +347,28 @@
     gp.setY(i, y);
   }
   gGeo.computeVertexNormals();
-  var ground = new THREE.Mesh(gGeo, M.grass);
+  var ground = new THREE.Mesh(gGeo, tileMat('grass', WPX / PIXEL.tileWorld, HPX / PIXEL.tileWorld));
   ground.position.set(WPX / 2, 0, HPX / 2);
   ground.receiveShadow = true;
   mainWorld.add(ground);
 
-  // 草地色块：低饱和 + 低不透明度，避免绘本风场景里出现突兀的浅色多边形
-  for (var i = 0; i < 90; i++) {
-    var px = Math.random() * WPX, pz = Math.random() * HPX;
-    var patchMat = (Math.random() < .5 ? M.grass2 : M.grass3).clone();
-    patchMat.transparent = true; patchMat.opacity = .55;
-    var patch = new THREE.Mesh(new THREE.CircleGeometry(20 + Math.random() * 50, 9), patchMat);
-    patch.rotation.x = -Math.PI / 2;
-    patch.position.set(px, 0.6, pz);
-    patch.receiveShadow = true;
-    mainWorld.add(patch);
-  }
+  // 旧水彩草地色块已移除：地面统一由 16px 像素 tile 的色板噪声承担。
 
   /* ---------- 主城功能分区（水乡主城，按确认规划图） ----------
      中心广场为核心，四周按住/商/工/采集/副本入口分块。
      色块只做地面视觉，不参与碰撞；建筑坐标在下方按同一分区重排。 */
   var CITY_ZONES = [
-    { id: 'plaza',       name: '中心广场', x: 26*T, z: 26*T, r: 6.5*T, color: 0xe8d8b4, shape: 'circle' },
-    { id: 'residential', name: '住宅区',   x: 21*T, z: 22*T, w: 7*T, d: 6*T, color: 0xd9e8c8 },
-    { id: 'commercial',  name: '商业区',   x: 31*T, z: 23*T, w: 6*T, d: 6*T, color: 0xf0dfc0 },
-    { id: 'workshop',    name: '工坊区',   x: 21*T, z: 30*T, w: 7*T, d: 5*T, color: 0xd8d2c4 },
-    { id: 'dock',        name: '码头区',   x: 27*T, z: 32*T, w: 6*T, d: 4*T, color: 0xbcdfe0 },
-    { id: 'farmGate',    name: '农田入口', x: 18*T, z: 34*T, w: 5*T, d: 4*T, color: 0xe4d9a8 },
-    { id: 'training',    name: '训练场',   x: 33*T, z: 30*T, w: 6*T, d: 5*T, color: 0xd5c9e0 }
+    { id: 'plaza',       name: '中心广场', x: 26*T, z: 26*T, w: 13*T, d: 13*T, tile: 'plaza' },
+    { id: 'residential', name: '住宅区',   x: 21*T, z: 22*T, w: 7*T, d: 6*T, tile: 'grass' },
+    { id: 'commercial',  name: '商业区',   x: 31*T, z: 23*T, w: 6*T, d: 6*T, tile: 'stone' },
+    { id: 'workshop',    name: '工坊区',   x: 21*T, z: 30*T, w: 7*T, d: 5*T, tile: 'dirt' },
+    { id: 'dock',        name: '码头区',   x: 27*T, z: 32*T, w: 6*T, d: 4*T, tile: 'water' },
+    { id: 'farmGate',    name: '农田入口', x: 18*T, z: 34*T, w: 5*T, d: 4*T, tile: 'farm' },
+    { id: 'training',    name: '训练场',   x: 33*T, z: 30*T, w: 6*T, d: 5*T, tile: 'boundary' }
   ];
   CITY_ZONES.forEach(function (z) {
-    var geo = z.shape === 'circle' ? new THREE.CircleGeometry(z.r, 40) : new THREE.PlaneGeometry(z.w, z.d);
-    var m = new THREE.Mesh(geo, lam(z.color, { transparent: true, opacity: .42, depthWrite: false }));
+    var geo = new THREE.PlaneGeometry(z.w, z.d);
+    var m = new THREE.Mesh(geo, tileMat(z.tile, z.w / PIXEL.tileWorld, z.d / PIXEL.tileWorld));
     m.rotation.x = -Math.PI / 2;
     m.position.set(z.x, 1.05, z.z);
     m.receiveShadow = true;
@@ -280,37 +377,50 @@
   });
   // 广场外圈压边，让中心在俯视下读得出来
   var plazaRing = new THREE.Mesh(
-    new THREE.RingGeometry(6.15*T, 6.55*T, 48),
-    lam(0xcbb58c, { transparent: true, opacity: .78, depthWrite: false })
+    new THREE.RingGeometry(6.15*T, 6.55*T, 16),
+    new THREE.MeshBasicMaterial({ color: 0xA79B89, side: THREE.DoubleSide })
   );
   plazaRing.rotation.x = -Math.PI / 2;
   plazaRing.position.set(26*T, 1.08, 26*T);
   mainWorld.add(plazaRing);
-  // 中心喷泉：广场地标，纯视觉无碰撞
+  // 中心喷泉：方块几何 + 像素贴图，纯视觉无碰撞
   var fountain = new THREE.Group();
-  var basin = new THREE.Mesh(new THREE.CylinderGeometry(2.1*T, 2.1*T, 1.4, 20), M.stone);
+  var basin = new THREE.Mesh(new THREE.BoxGeometry(4*T, 1.4, 4*T), tileMat('stone', 2, 2));
   basin.position.y = 1.7; basin.receiveShadow = true; fountain.add(basin);
-  var fwater = new THREE.Mesh(new THREE.CircleGeometry(1.75*T, 20), M.water);
+  var fwater = new THREE.Mesh(new THREE.PlaneGeometry(3.2*T, 3.2*T), tileMat('water', 2, 2));
   fwater.rotation.x = -Math.PI / 2; fwater.position.y = 2.45; fountain.add(fwater);
-  var fpillar = new THREE.Mesh(new THREE.CylinderGeometry(.35*T, .5*T, 4.5*T, 10), M.stone);
+  var fpillar = new THREE.Mesh(new THREE.BoxGeometry(.8*T, 4.5*T, .8*T), tileMat('stone', 1, 3));
   fpillar.position.y = 4.2; fpillar.castShadow = true; fountain.add(fpillar);
   fountain.position.set(26*T, 0, 26*T);
   mainWorld.add(fountain);
 
-  /* ---------- 石板路（连接各区域） ---------- */
+  /* ---------- 石板路：平面 ribbon + 16px 像素石板 tile ---------- */
   function road(points, width) {
     var curve = new THREE.CatmullRomCurve3(points.map(function (p) { return new THREE.Vector3(p[0], 1.2, p[1]); }));
-    var n = Math.max(2, Math.floor(curve.getLength() / (width * 0.7)));
-    var inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(width * .62, width * .62, 1.4, 6), M.path, n);
-    var d = new THREE.Object3D();
-    for (var i = 0; i < n; i++) {
-      var p = curve.getPoint(i / (n - 1));
-      d.position.set(p.x + (Math.random() - .5) * width * .5, 1.2, p.z + (Math.random() - .5) * width * .5);
-      d.rotation.y = Math.random() * Math.PI;
-      var s = .85 + Math.random() * .35; d.scale.set(s, 1, s);
-      d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
+    var len = curve.getLength();
+    var n = Math.max(8, Math.floor(len / (width * 0.5)));
+    var pos = [], uv = [], idx = [], total = 0, prev = curve.getPoint(0);
+    var half = width / 2;
+    for (var i = 0; i <= n; i++) {
+      var p = curve.getPoint(i / n);
+      var p0 = curve.getPoint(Math.max(0, (i - 1) / n));
+      var p1 = curve.getPoint(Math.min(1, (i + 1) / n));
+      total += p.distanceTo(prev); prev = p;
+      var dx = p1.x - p0.x, dz = p1.z - p0.z;
+      var m = Math.max(1e-4, Math.sqrt(dx * dx + dz * dz));
+      var nx = -dz / m * half, nz = dx / m * half;
+      pos.push(p.x + nx, 1.2, p.z + nz, p.x - nx, 1.2, p.z - nz);
+      uv.push(total / PIXEL.tileWorld, 0, total / PIXEL.tileWorld, 1);
+      if (i < n) { var a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
-    inst.receiveShadow = true; mainWorld.add(inst);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    var msh = new THREE.Mesh(geo, tileMat('stone', 1, 1));
+    msh.receiveShadow = true;
+    mainWorld.add(msh);
   }
   // 村子→镇上主轴；村子→野外；村子→农田；→竹林
   road([[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]], 16);
@@ -615,17 +725,17 @@
   }
 
   /* ---------- 池塘 / 农田 ---------- */
-  var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 20), M.water);
+  var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 16), tileMat('water', 5, 5));
   pond.rotation.x = -Math.PI / 2; pond.position.set(32 * T, 1.5, 44 * T);
   mainWorld.add(pond);
-  var pondRing = new THREE.Mesh(new THREE.RingGeometry(68, 80, 20), M.stone);
+  var pondRing = new THREE.Mesh(new THREE.RingGeometry(68, 80, 16), tileMat('stone', 4, 1));
   pondRing.rotation.x = -Math.PI / 2; pondRing.position.set(32 * T, 1.6, 44 * T);
   mainWorld.add(pondRing);
   // 农田田垄
   for (var i = 0; i < 8; i++) {
-    var row = new THREE.Mesh(new THREE.BoxGeometry(180, 2, 12), M.soil);
+    var row = new THREE.Mesh(new THREE.BoxGeometry(180, 2, 12), tileMat('dirt', 6, 1));
     row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); mainWorld.add(row);
-    var crop = new THREE.Mesh(new THREE.BoxGeometry(180, 1, 6), M.crop);
+    var crop = new THREE.Mesh(new THREE.BoxGeometry(180, 1, 6), tileMat('farm', 6, 1));
     crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); mainWorld.add(crop);
   }
 
@@ -1631,7 +1741,7 @@
     getAzimuth: function () { return azimuth; },
     rotateBy: function (delta) { azimuth += delta; updateCamera(); renderWorld(); positionPins(); },
     style: STYLE, billboards: billboards, bugs: bugs,
-    cityZones: CITY_ZONES, cityHouses: HOUSES,
+    cityZones: CITY_ZONES, cityHouses: HOUSES, pixel: PIXEL,
     hero: hero, pitch: PITCH,
     // 供测试/外部驱动角色
     getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget || stick.active }; },

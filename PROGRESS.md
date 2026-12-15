@@ -471,3 +471,22 @@
 - 截图 `.shots/city-foundation.png`：白天主城可见广场环、喷泉、路网与按区聚集的房子，近处房子不再压扁视角。
 - 回归：verify-ui-fixes 29/29、verify-dungeon 8/8、verify-teleport-waves 18/18、verify-codex-sex-sort 18/18 全绿；verify-ghibli 仅「子场景背景图已应用」断言失败（与本次改动无关，openSpot 未改）。
 - 已重跑 `python build-standalone.py` 重建 index.html（6.16MB）。
+
+---
+
+## v2.7 美术方向重置 · 第一批（2026-12-15）
+
+> 用户叫停阶段二门面制作，认为当前水彩+像素混搭风格严重有问题。检索 2026 热门美术风格后，
+> 用户拍板方向：**现代像素 + 轻国风**（HD-2D 光影骨架 + 青绿/暖灰/朱红三区域色板）。
+> 第一批先锁定色板与地面 tile，门面/角色/UI 后续按同一骨架替换。
+
+### 实现清单
+1. **24 色统一色板**：`scene3d.js` 新增 `PIXEL.palette`，24 色封顶，覆盖墨线、纸白、石灰、木赭、朱红、青绿、水蓝、稻黄、夜蓝及高光。
+2. **16px tile 系统**：新增 `makeTile()` / `tileMat()`，生成 grass/stone/plaza/dirt/farm/water/boundary 七种 16×16 像素 tile；纹理统一 `NearestFilter`、关闭 mipmap、RepeatWrapping；画布加 `image-rendering:pixelated`。
+3. **地面与路网像素化**：主地面改像素草地 tile；移除旧水彩草地色块；`road()` 从圆柱石子改为平面 ribbon + 石板 tile；七功能区改用对应 tile 铺装；中心喷泉、池塘、田垄均换为方块几何 + 像素贴图。
+
+### 验证
+- 新增 `tools/verify-pixel-tiles.js`：6/6 通过（24 色、7 种 tile、全部 Nearest 过滤、7 个功能区全贴图、画布像素化、零运行错误）。
+- 截图 `.shots/pixel-tiles.png`：地面/广场/道路已呈现清晰像素格；房子与角色仍是旧水彩素材，等待下一批替换。
+- 回归：verify-city-foundation、verify-ui-fixes 29/29、verify-dungeon 8/8、verify-teleport-waves 18/18、verify-codex-sex-sort 18/18 全绿。
+- 已重跑 `python build-standalone.py` 重建 index.html（6.16MB）。
