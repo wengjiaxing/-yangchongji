@@ -10,7 +10,7 @@ const puppeteer = require('puppeteer-core');
   await page.setViewport({ width: 1280, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'networkidle2' });
+  await page.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.evaluate(() => {
     const KEY = 'yangchongji_save_v4';
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -18,7 +18,7 @@ const puppeteer = require('puppeteer-core');
     s.weather = 'sun'; s.weatherEnd = 0;
     localStorage.setItem(KEY, JSON.stringify(s));
   });
-  await page.reload({ waitUntil: 'networkidle2' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
   await new Promise(r => setTimeout(r, 2200));
 
   const data = await page.evaluate(() => {

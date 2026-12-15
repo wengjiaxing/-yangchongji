@@ -526,3 +526,19 @@
 - 截图 `.shots/pixel-buildings-0.png` / `-90.png`：3D 建筑有真实体积，旋转后立体关系正确不歪；草丛/野花仍贴地跟随。
 - 回归全绿：verify-city-foundation、verify-pixel-tiles、verify-ui-fixes、verify-dungeon、verify-teleport-waves、verify-codex-sex-sort 退出码均 0。
 - 已重建 `index.html`。
+
+---
+
+## v2.10 修复自然面片飞上天（2026-12-15）
+
+> 用户反馈严重 bug：树在天上飞，还有另一个东西也在天上飞。
+
+### 根因
+`faceSprite()` 改为按锚点重算位置后，`updateBillboardScale()` 对没有 `userData.ax/az` 的面片回退使用当前 `position` 当锚点；`natureBillboard()`（竹子 22 / 桂花树 27 / 蕨 46 / 岩石 8 共 103 个）恰好没设锚点，于是每帧都往上累加 `camUp * half`，持续升空直至飘出视野。修复前的截图里树整片消失，就是这个原因。
+
+### 修复
+- `natureBillboard()` 增加 `m.userData.ax = wx; m.userData.az = wz;`，锚点固定。
+- 新增 `tools/verify-nature-anchors.js`：5 项检查（锚点齐全、1.5 秒内零漂移、底边贴地、自然素材加载齐全、零页面错误）全部通过；463 个面片逐帧位置稳定。
+- 顺带把三个场景验证脚本的导航等待从 `networkidle2` 改为 `domcontentloaded`（6MB 单文件偶发导航超时，与游戏逻辑无关）。
+- 截图 `.shots/nature-anchors.png`：树、竹子、蕨、岩石全部落地，仅保留设计上就飞的虫子。
+- 回归全绿：8 个验证脚本退出码均 0。已重建 `index.html`。

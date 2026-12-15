@@ -795,6 +795,8 @@
     m.userData.nature = true;
     m.userData.natureKey = key;
     m.userData.h = h;
+    // 固定世界锚点：faceSprite 每帧按锚点重算位置，若用当前 position 当锚点会逐帧累加 camUp*half，面片会持续上升飞离地面。
+    m.userData.ax = wx; m.userData.az = wz;
     m.userData.baseOffset = 0;    // 自然素材底边贴地
     mainWorld.add(m);
     billboards.push(m);   // 复用建筑 billboard 的绕 Y 转向相机逻辑
