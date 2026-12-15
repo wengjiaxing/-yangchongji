@@ -2829,7 +2829,7 @@
     var social = document.createElement('div');
     social.className = 'rpg-social hidden'; social.id = 'rpgSocial'; host.appendChild(social);
 
-    // 师门弹窗：必须由城中「接引长老」对话打开，不在底部功能栏
+    // 师门弹窗：RPC 对话打开；底部「任务」按钮是快捷入口，打开的仍是同一面板
     var sectMask = document.createElement('div');
     sectMask.className = 'rpg-codex-mask hidden'; sectMask.id = 'rpgSectMask';
     sectMask.onclick = closeSect; host.appendChild(sectMask);
@@ -2942,8 +2942,9 @@
     }
     back.style.display = 'block';
   }
-  // 底部功能栏：角色/幻兽/背包/副本/好友。
-  // 商店与三类装备店全部移出底部，必须由城中对应 NPC 对话打开；图鉴/繁殖收进幻兽二级菜单。
+  // 底部功能栏：商城/角色/幻兽/背包/任务/副本/好友。
+  // 商城=货郎的杂货铺/神秘商店，任务=师门任务；三类装备店仍只由城中对应 NPC 对话打开。
+  // 图鉴/繁殖收进幻兽二级菜单。
   function integrateButtons() {
     var host = $('scene'); if (!host) return;
     // 恢复上一版被收起的区域跳转与缩放
@@ -2958,9 +2959,11 @@
     var bar = document.createElement('div');
     bar.className = 'rpg-fnbar'; bar.id = 'rpgFnBar';
     bar.innerHTML =
+      '<button data-fn="shop"><span class="fn-ic">🛒</span>商城</button>' +
       '<button data-fn="hero"><span class="fn-ic">🧍</span>角色</button>' +
       '<button data-fn="pet"><span class="fn-ic">🐾</span>幻兽</button>' +
       '<button data-fn="bag"><span class="fn-ic">🎒</span>背包</button>' +
+      '<button data-fn="task"><span class="fn-ic">📜</span>任务</button>' +
       '<button data-fn="dungeon"><span class="fn-ic">🗺️</span>副本</button>' +
       '<button data-fn="social"><span class="fn-ic">🤝</span>好友</button>';
     if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(bar, tabs);
@@ -2975,8 +2978,10 @@
           return;
         }
         if (pm) pm.classList.add('hidden');
-        if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
+        if (fn === 'shop') { var e1 = $('rpgShopEntry'); if (e1) e1.click(); }
+        else if (fn === 'hero') { var e2 = $('rpgHeroEntry'); if (e2) e2.click(); }
         else if (fn === 'bag') { var e4 = $('rpgBagEntry'); if (e4) e4.click(); }
+        else if (fn === 'task') { openSect(); }
         else if (fn === 'dungeon') { togglePanel('rpgDungeon', renderDungeon); }
         else if (fn === 'social') { openSocial(); }
       };

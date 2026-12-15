@@ -14,10 +14,10 @@ const puppeteer = require('puppeteer-core');
   const click = async sel => { await p.evaluate(s => { const e = document.querySelector(s); if (e) e.click(); }, sel); await new Promise(r => setTimeout(r, 250)); };
   const shown = async id => p.evaluate(i => { const e = document.getElementById(i); return e && !e.classList.contains('hidden'); }, id);
 
-  console.log('=== 1. 底部功能栏 5 项，商店/店面已移到城中 NPC ===');
+  console.log('=== 1. 底部功能栏 7 项，商城/任务已恢复 ===');
   const bar = await p.evaluate(() => Array.from(document.querySelectorAll('#rpgFnBar [data-fn]')).map(b => b.getAttribute('data-fn')));
   console.log('按钮:', bar.join(','));
-  ok(bar.join(',') === 'hero,pet,bag,dungeon,social', '功能栏 5 项，无 shop/store/codex/breed');
+  ok(bar.join(',') === 'shop,hero,pet,bag,task,dungeon,social', '功能栏 7 项，含 shop/task，无 store/codex/breed');
 
   console.log('=== 2. 幻兽二级菜单 幻兽/图鉴/繁殖 ===');
   await click('[data-fn="pet"]');

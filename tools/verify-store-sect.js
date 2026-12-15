@@ -27,12 +27,20 @@ const puppeteer = require('puppeteer-core');
   }, id);
   const closePanel = async id => { if (await shown(id)) { const sel = '#' + id + ' .rpg-px'; if (await p.$(sel)) await click(sel); } };
 
-  console.log('=== 1. 底部功能栏不再有商店/店面 ===');
+  console.log('=== 1. 底部功能栏恢复商城/任务，店面仍只在 NPC ===');
   const bar = await p.evaluate(() => Array.from(document.querySelectorAll('#rpgFnBar [data-fn]')).map(b => b.getAttribute('data-fn')));
   console.log('按钮:', bar.join(','));
-  ok(bar.join(',') === 'hero,pet,bag,dungeon,social', '底部仅 5 项且无 shop/store');
-  ok(!!(await p.$('#rpgShopEntry')) === true, '旧商店入口元素保留但不显示');
-  ok(await p.evaluate(() => { const e = document.getElementById('rpgShopEntry'); return e && e.style.display === 'none'; }), '旧商店入口隐藏');
+  ok(bar.join(',') === 'shop,hero,pet,bag,task,dungeon,social', '底部 7 项含 shop/task，无 store');
+  ok(await p.evaluate(() => { const e = document.querySelector('[data-fn="shop"]'); return e && e.textContent.includes('商城'); }), '商城按钮文案正确');
+  ok(await p.evaluate(() => { const e = document.querySelector('[data-fn="task"]'); return e && e.textContent.includes('任务'); }), '任务按钮文案正确');
+  ok(await p.evaluate(() => { const e = document.getElementById('rpgShopEntry'); return e && e.style.display === 'none'; }), '旧商店悬浮入口仍隐藏');
+  await click('[data-fn="shop"]');
+  ok(await shown('rpgShop'), '底部「商城」按钮打开杂货铺');
+  ok((await p.evaluate(() => document.getElementById('rpgShop').textContent)).includes('杂货铺'), '商城入口打开的是货郎杂货铺');
+  await click('#rpgShop .rpg-px');
+  await click('[data-fn="task"]');
+  ok(await shown('rpgSect') && await shown('rpgSectMask'), '底部「任务」按钮打开师门任务并带遮罩');
+  await click('#rpgSect .rpg-px');
 
   console.log('=== 2. 城中独立 NPC ===');
   const npcs = await p.evaluate(() => window.__rpg.debugCityNpcs());
