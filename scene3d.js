@@ -42,14 +42,42 @@
   }
   var GHIBLI_TEXTURES = {};
 
-  /* ---------- 世界尺寸：与比例标准 SCALE 统一 ----------
-     T = SCALE.UNIT = 16：1 人高 = 1 格 = 16 世界单位（唯一真源，见 SCALE.md）。
-     所有 billboard 视觉尺寸从 SCALE.billboard 取，禁止再写死。 */
+  /* ---------- 世界尺寸：唯一真源 SCALE.js ----------
+     T = SCALE.UNIT = 16：1 人高 = 1 格 = 16 世界单位。
+     所有实体高度取自 SCALE.world，面片统一经 SCALE.spriteHeight() 换算，
+     素材统一经 cropAlpha() 按可见主体归一化，禁止任何写死尺寸或兜底数字。 */
   var SC = window.SCALE;
-  var T = (SC && SC.UNIT) || 16, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
-  // 玩家移动手感：从 SCALE 单一真源读（原写死 210/3.2），调 SCALE.move 一处即可全局生效。
-  var MOVE = (SC && SC.move) || { stickSpeed: 88, clickStep: 1.8 };
-  var BB = (SC && SC.billboard) || {};
+  if (!SC || !SC.spriteHeight) throw new Error('[scene3d] assets/SCALE.js 未加载');
+  var T = SC.UNIT, MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
+  var W = SC.world, VAR = SC.variance, PLINTH = SC.plinth;
+  var MOVE = SC.move;
+  var PITCH = SC.camera.pitchDeg * Math.PI / 180;
+  var spriteH = SC.spriteHeight;
+  // 裁掉 PNG 透明留白，返回可见主体画布与真实宽高比；脚底/主体直接贴地，杜绝留白导致的比例漂移
+  function cropAlpha(img, thr) {
+    var c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    var d = x.getImageData(0, 0, c.width, c.height).data;
+    var t = thr == null ? 16 : thr;
+    var minX = c.width, minY = c.height, maxX = -1, maxY = -1;
+    for (var y = 0; y < c.height; y++) {
+      for (var xx = 0; xx < c.width; xx++) {
+        if (d[(y * c.width + xx) * 4 + 3] > t) {
+          if (xx < minX) minX = xx;
+          if (xx > maxX) maxX = xx;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX) return { image: c, aspect: c.width / c.height };
+    var cw = maxX - minX + 1, ch = maxY - minY + 1;
+    var out = document.createElement('canvas'); out.width = cw; out.height = ch;
+    out.getContext('2d').drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+    return { image: out, aspect: cw / ch };
+  }
   WORLD.w = WPX; WORLD.h = HPX;
   cam.w = 340; cam.minW = 220; cam.maxW = 900;
 
@@ -127,7 +155,7 @@
   var dungeonMaps = {};      // id -> {group, theme}
   var dungeonActive = null; // 当前副本 id，null=主世界
   var dungeonTheme = null;  // 副本天空/雾配色，供 applySkyTone 覆盖
-  var camera = new THREE.PerspectiveCamera(42, 1, 0.5, 1400);
+  var camera = new THREE.PerspectiveCamera(SC.camera.fov, 1, 0.5, 1400);
 
   /* ---------- 灯光 ---------- */
   var hemi = new THREE.HemisphereLight(STYLE.hemiSky, STYLE.hemiGnd, STYLE.hemi);
@@ -228,10 +256,10 @@
   };
 
   /* ---------- 现代像素 + 轻国风：统一色板与 16px tile ----------
-     24 色封顶，所有像素素材共用；tile 在世界里占 2T，主角 1T，符合像素 RPG 的可读尺度。 */
+     24 色封顶，所有像素素材共用；tile 规格由 SCALE.tile 唯一定义。 */
   var PIXEL = {
-    tilePx: 16,
-    tileWorld: 2 * T,
+    tilePx: SC.tile.px,
+    tileWorld: SC.tile.world,
     palette: {
       ink: '#2F2A28', ink2: '#4A4038', paper: '#F4EFE3', glow: '#FFF6DB',
       stone: '#C8BFAE', stoneDark: '#A79B89',
@@ -703,8 +731,8 @@
     var wallC = [pc('paper'), pc('wood'), pc('paper')][type % 3];
     var roofC = [pc('stoneDark'), pc('red'), pc('redDark')][type % 3];
     var trimC = [pc('woodDark'), pc('woodDark'), pc('red')][type % 3];
-    var w = h * .62, d = h * .52, wallH = h * .6, roofH = h * .4;
-    var baseY = 2.5;
+    var baseY = PLINTH, bodyH = Math.max(1, h - baseY);
+    var w = h * .62, d = h * .52, wallH = bodyH * .6, roofH = bodyH * .4;
     boxPart(g, w * 1.12, 2.5, d * 1.12, pc('stoneDark'), 0, 1.25, 0);
     boxPart(g, w, wallH, d, wallC, 0, baseY + wallH / 2, 0);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) {
@@ -739,20 +767,21 @@
   }
   function make3DLandmark(h) {
     var g = new THREE.Group();
-    var w = h * .42, wallH = h * .68;
-    boxPart(g, w * 1.2, 2.5, w * 1.2, pc('stoneDark'), 0, 1.25, 0);
-    boxPart(g, w, wallH, w, pc('stone'), 0, 2.5 + wallH / 2, 0);
-    var clockY = 2.5 + wallH * .68;
+    var baseY = PLINTH, bodyH = Math.max(1, h - baseY);
+    var w = h * .42, wallH = bodyH * .7, coneH = bodyH * .3;
+    boxPart(g, w * 1.2, baseY, w * 1.2, pc('stoneDark'), 0, baseY / 2, 0);
+    boxPart(g, w, wallH, w, pc('stone'), 0, baseY + wallH / 2, 0);
+    var clockY = baseY + wallH * .68;
     boxPart(g, w * .5, w * .5, h * .05, pc('gold'), 0, clockY, w * .52);
     boxPart(g, w * .34, w * .34, h * .06, pc('paper'), 0, clockY, w * .55);
     boxPart(g, h * .03, w * .18, h * .07, pc('ink'), 0, clockY + w * .03, w * .57);
     boxPart(g, w * .16, h * .03, h * .07, pc('ink'), w * .08, clockY, w * .57);
-    var cone = new THREE.Mesh(new THREE.ConeGeometry(w * .85, h * .3, 4), lam(pc('red')));
-    cone.position.y = 2.5 + wallH + h * .15;
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(w * .85, coneH, 4), lam(pc('red')));
+    cone.position.y = baseY + wallH + coneH / 2;
     cone.rotation.y = Math.PI / 4;
     cone.castShadow = true;
     g.add(cone);
-    boxPart(g, h * .2, h * .26, h * .04, pc('wood'), 0, 2.5 + h * .13, w * .52);
+    boxPart(g, h * .2, h * .26, h * .04, pc('wood'), 0, baseY + h * .13, w * .52);
     g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     return g;
   }
@@ -816,18 +845,18 @@
     });
   });
   HOUSES.forEach(function (h, i) {
-    var bh = (BB.humanBase != null ? BB.humanBase : 30) + (i % 3) * (BB.humanStep != null ? BB.humanStep : 4);
     var isLandmark = h[2] === 3;
-    var height = isLandmark ? (BB.church != null ? BB.church * .8 : 52) : bh;
+    var height = isLandmark ? W.church : W.house * (1 + (i % 3) * VAR.houseStep);
     add3DHouse(h[0], h[1], h[2], height, h[3], i);
   });
   // 镇上钟楼地标
-  add3DHouse(72 * T, 24 * T, 3, BB.church != null ? BB.church : 52, 'landmark', 99);
+  add3DHouse(72 * T, 24 * T, 3, W.church, 'landmark', 99);
 
   /* ---------- 师门院落：石铺庭院 + 矮墙 + 三殿（青云/万兽/百花） ---------- */
   function make3DHall(roofC, h) {
     var g = new THREE.Group();
-    var w = h * .95, d = h * .72, wallH = h * .58, roofH = h * .42, base = 2.5;
+    var base = PLINTH, bodyH = Math.max(1, h - base);
+    var w = h * .95, d = h * .72, wallH = bodyH * .58, roofH = bodyH * .42;
     boxPart(g, w * 1.14, base, d * 1.14, pc('stoneDark'), 0, base / 2, 0);
     boxPart(g, w, wallH, d, pc('stoneLight'), 0, base + wallH / 2, 0);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) {
@@ -852,9 +881,9 @@
   wallSeg(PX(690), PZ(454), PX(900) - 13, PZ(454), 10, 5, pc('stone'));
   wallSeg(PX(900) + 13, PZ(454), PX(1110), PZ(454), 10, 5, pc('stone'));
   [[780, 'waterLight'], [900, 'grassLight'], [1000, 'redLight']].forEach(function (s, i) {
-    var hall = make3DHall(pc(s[1]), 28);
+    var hall = make3DHall(pc(s[1]), W.hall);
     hall.position.set(PX(s[0]), 0, PZ(344));
-    hall.userData.cityZone = 'landmark'; hall.userData.landmark = true; hall.userData.h = 28;
+    hall.userData.cityZone = 'landmark'; hall.userData.landmark = true; hall.userData.h = W.hall;
     mainWorld.add(hall); houses3d.push(hall);
   });
 
@@ -901,21 +930,26 @@
     flower: new THREE.MeshLambertMaterial({ map: PIXEL.sprite.flower, transparent: true, alphaTest: .4, side: THREE.DoubleSide }),
     bush: new THREE.MeshLambertMaterial({ map: PIXEL.sprite.bush, transparent: true, alphaTest: .4, side: THREE.DoubleSide })
   };
+  var decorAspect = {};
+  Object.keys(decorMats).forEach(function (k) {
+    decorAspect[k] = cropAlpha(PIXEL.sprite[k].image, 8).aspect;
+  });
   var DECOR_TARGET = 360, tries = 0;
   while (decor.length < DECOR_TARGET && tries++ < 8000) {
     var dx = 8 + decorRand() * (WPX - 16), dz = 8 + decorRand() * (HPX - 16);
     if (decorBlocked(dx, dz)) continue;
     var roll = decorRand();
     var key = roll < .6 ? 'grassTuft' : (roll < .88 ? 'flower' : 'bush');
-    var dh = key === 'bush' ? .95 * T : (key === 'flower' ? .62 * T : .48 * T);
-    var aspect = PIXEL.sprite[key].image.width / PIXEL.sprite[key].image.height;
+    var worldH = W[key] * (1 + decorRand() * VAR[key + 'Rand']);
+    var planeH = spriteH(worldH), aspect = decorAspect[key];
     var dm = new THREE.Mesh(decorGeom, decorMats[key]);
-    dm.scale.set(dh * aspect, dh, 1);
+    dm.scale.set(planeH * aspect, planeH, 1);
     dm.userData.decor = true;
     dm.userData.decorKey = key;
-    dm.userData.h = dh;
+    dm.userData.worldH = worldH;
+    dm.userData.h = planeH;
     dm.userData.ax = dx; dm.userData.az = dz;
-    dm.userData.baseScale = { x: dh * aspect, y: dh };
+    dm.userData.baseScale = { x: planeH * aspect, y: planeH };
     dm.userData.baseOffset = 0;
     mainWorld.add(dm); decor.push(dm); billboards.push(dm);
   }
@@ -962,18 +996,21 @@
      加载完必须 needsUpdate，否则 Three.js 不会把像素上传到 GPU（之前角色踩过这个坑）。 */
   var NATURE_KEYS = ['bamboo', 'osmanthus', 'ferns', 'rocks'];
   var natureLoaded = {};
+  var natureAspect = {};
   var naturePlaced = false;
-  function natureBillboard(key, wx, wz, h) {
+  function natureBillboard(key, wx, wz, worldH) {
     var tex = natureLoaded[key];
     if (!tex) return;
+    var planeH = spriteH(worldH), aspect = natureAspect[key] || 1;
     var m = new THREE.Mesh(
-      new THREE.PlaneGeometry(h * (tex.image.width / tex.image.height), h),
+      new THREE.PlaneGeometry(planeH * aspect, planeH),
       new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: .08, side: THREE.DoubleSide })
     );
-    m.position.set(wx, h / 2, wz);
+    m.position.set(wx, planeH / 2, wz);
     m.userData.nature = true;
     m.userData.natureKey = key;
-    m.userData.h = h;
+    m.userData.worldH = worldH;
+    m.userData.h = planeH;
     // 固定世界锚点：faceSprite 每帧按锚点重算位置，若用当前 position 当锚点会逐帧累加 camUp*half，面片会持续上升飞离地面。
     m.userData.ax = wx; m.userData.az = wz;
     m.userData.baseOffset = 0;    // 自然素材底边贴地
@@ -1012,35 +1049,34 @@
     // 竹林：城外西侧（规划图 x60~240, y280~690）
     for (var i = 0; i < 22; i++) {
       natureBillboard('bamboo', PX(60 + Math.random() * 180), PZ(280 + Math.random() * 410),
-        (BB.bambooBase != null ? BB.bambooBase : 42) + Math.random() * (BB.bambooRand != null ? BB.bambooRand : 16));
+        W.bamboo * (1 + Math.random() * VAR.bambooRand));
     }
     // 桂花树：按规划图的行道树/园林/野外林地坐标
     TREES.forEach(function (p, i) {
-      natureBillboard('osmanthus', p[0], p[1],
-        (BB.treeBase != null ? BB.treeBase : 34) + (i % 4) * (BB.treeStep != null ? BB.treeStep : 4));
+      natureBillboard('osmanthus', p[0], p[1], W.tree * (1 + (i % 4) * VAR.treeStep));
     });
     // 蕨丛：城外草地，避开石板路
     for (var i = 0, tries = 0; i < 46 && tries < 500; tries++) {
       var fx = Math.random() * WPX, fz = Math.random() * HPX;
       if (fx > WALL_L && fx < WALL_R && fz > WALL_T && fz < WALL_B) continue;
       if (onRoad(fx, fz, 26)) continue;
-      natureBillboard('ferns', fx, fz,
-        (BB.fernBase != null ? BB.fernBase : 9) + Math.random() * (BB.fernRand != null ? BB.fernRand : 7)); i++;
+      natureBillboard('ferns', fx, fz, W.fern * (1 + Math.random() * VAR.fernRand)); i++;
     }
     // 岩石：园林水池边、田埂、竹林口
     [[1360, 420], [1420, 340], [160, 1000], [220, 980], [220, 480],
      [150, 620], [1620, 540], [170, 340]].forEach(function (p, i) {
-      natureBillboard('rocks', PX(p[0]), PZ(p[1]),
-        (BB.rockBase != null ? BB.rockBase : 10) + (i % 3) * (BB.rockStep != null ? BB.rockStep : 3));
+      natureBillboard('rocks', PX(p[0]), PZ(p[1]), W.rock * (1 + (i % 3) * VAR.rockStep));
     });
   }
   NATURE_KEYS.forEach(function (key) {
     var img = new Image();
     img.onload = function () {
-      var tex = new THREE.Texture(img);
+      var cr = cropAlpha(img, 20);
+      var tex = new THREE.Texture(cr.image);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;   // 关键：上传像素到 GPU
       natureLoaded[key] = tex;
+      natureAspect[key] = cr.aspect;
       placeNature();
       renderWorld();
     };
@@ -1172,9 +1208,11 @@
   var bugs = [];
   for (var i = 0; i < 14; i++) {
     var kind = i % 3;
-    var bugH = BB.bug != null ? BB.bug : 11;
-    var m = new THREE.Mesh(new THREE.PlaneGeometry(bugH, bugH),
-      new THREE.MeshLambertMaterial({ map: bugTexture(kind), transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+    var bugTex = bugTexture(kind);
+    var bugH = spriteH(W.bug), bugAspect = cropAlpha(bugTex.image, 16).aspect;
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(bugH * bugAspect, bugH),
+      new THREE.MeshLambertMaterial({ map: bugTex, transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
+    m.userData.worldH = W.bug; m.userData.h = bugH;
     var home = { x: (10 + Math.random() * 68) * T, z: (8 + Math.random() * 46) * T };
     m.position.set(home.x, 16 + Math.random() * 14, home.z);
     mainWorld.add(m);
@@ -1292,23 +1330,26 @@
   // 三张图已统一高度、脚底对齐，切换方向不会忽高忽低。
   var GH_VIEWS = { front: null, back: null, side: null };
   function ghibliHeroBuild() {
-    var H0 = 200;
-    var ref = (GH_VIEWS.front || GH_VIEWS.back || GH_VIEWS.side ||
-      (GHIBLI_TEXTURES.hero ? { image: GHIBLI_TEXTURES.hero.image } : null));
-    if (!ref) return null;
-    // 统一画布宽高比取正面图；各视角按自身比例居中绘制，绝不拉伸变形
-    var aspect = (GH_VIEWS.front ? GH_VIEWS.front.image : ref.image).width /
-                 (GH_VIEWS.front ? GH_VIEWS.front.image : ref.image).height;
-    var W0 = Math.max(1, Math.round(H0 * aspect));
+    var refs = ['front', 'back', 'side'].map(function (v) { return GH_VIEWS[v]; }).filter(Boolean);
+    if (!refs.length && GHIBLI_TEXTURES.hero) refs = [GHIBLI_TEXTURES.hero];
+    if (!refs.length) return null;
+    // 先按可见主体裁透明边，再以三视角中最大可见高度统一基准，保证同高、脚底对齐、不拉伸
+    var crops = refs.map(function (t) { return cropAlpha(t.image, 20); });
+    var maxH = Math.max.apply(null, crops.map(function (c) { return c.image.height; }));
+    var maxW = Math.max.apply(null, crops.map(function (c) { return c.image.width; }));
+    var H0 = 200, k = H0 / maxH;
+    var W0 = Math.max(1, Math.round(maxW * k));
     function makeSrc(img, mirror) {
+      var cr = cropAlpha(img, 20);
+      var w = Math.max(1, Math.round(cr.image.width * k));
+      var h = Math.max(1, Math.round(cr.image.height * k));
       var c = document.createElement('canvas');
       c.width = W0; c.height = H0;
       var x = c.getContext('2d', { willReadFrequently: true });
-      var w = Math.max(1, Math.round(img.width * (H0 / img.height)));
-      var dx = Math.round((W0 - w) / 2);
+      var dx = Math.round((W0 - w) / 2), dy = H0 - h;
       x.save();
-      if (mirror) { x.translate(W0, 0); x.scale(-1, 1); }
-      x.drawImage(img, dx, 0, w, H0);
+      if (mirror) { x.translate(W0, 0); x.scale(-1, 1); dx = W0 - dx - w; }
+      x.drawImage(cr.image, dx, dy, w, h);
       x.restore();
       return c;
     }
@@ -1323,41 +1364,50 @@
       };
     } else {
       // 三视角未齐：单图回退（背面方向做镜像），保证加载过程中也有角色
-      var img = ref.image, fb = {};
-      DIR_KEYS.forEach(function (k) { fb[k] = makeSrc(img, /^back/.test(k)); });
+      var img = refs[0].image, fb = {};
+      DIR_KEYS.forEach(function (key) { fb[key] = makeSrc(img, /^back/.test(key)); });
       SRC = fb;
     }
     var frames = {};
-    DIR_KEYS.forEach(function (k) { frames[k] = makeWalkFrames(SRC[k]); });
-    return { frames: frames, aspect: aspect };
+    DIR_KEYS.forEach(function (key) { frames[key] = makeWalkFrames(SRC[key]); });
+    return { frames: frames, aspect: W0 / H0 };
   }
   function rebuildGhibliHero() {
     if (!GHIBLI) return;
     var built = ghibliHeroBuild();
     if (!built) return;
     DIR_KEYS.forEach(function (k) { heroDirFrames[k] = built.frames[k]; });
-    var ch = BB.hero != null ? BB.hero : 46;
+    var ch = spriteH(W.human);
     hero.geometry.dispose();
     hero.geometry = new THREE.PlaneGeometry(ch * built.aspect, ch);
     hero.material.map = heroDirFrames[DIR_KEYS[heroDir]][0];
     hero.material.alphaTest = .05;
     hero.material.needsUpdate = true;
     hero.userData.ghibli = true;
+    hero.userData.worldH = W.human;
+    hero.userData.h = ch;
     HERO_H = ch; HERO_ANKLE = ch / 2;
   }
+  var ghibliTreeCrop = null;
   function applyGhibliTextures() {
     if (!GHIBLI) return;
     // 建筑已统一走程序化 3D 几何体，不再被水彩贴图覆盖；其余树/角色维持原逻辑。
-    // 桂花树：tree.png 替换
+    // 桂花树：tree.png 替换，按可见主体归一化，高度仍严格取 SCALE.world.tree
     var tTex = GHIBLI_TEXTURES.tree;
     if (tTex) {
+      if (!ghibliTreeCrop) {
+        var cr = cropAlpha(tTex.image, 20);
+        ghibliTreeCrop = { tex: new THREE.Texture(cr.image), aspect: cr.aspect };
+        ghibliTreeCrop.tex.colorSpace = THREE.SRGBColorSpace;
+        ghibliTreeCrop.tex.needsUpdate = true;
+      }
       billboards.forEach(function (m) {
         if (m.userData.natureKey !== 'osmanthus') return;
-        var h = m.userData.h * (BB.treeMul != null ? BB.treeMul : 1.45);
+        var planeH = spriteH(m.userData.worldH);
         m.geometry.dispose();
-        m.geometry = new THREE.PlaneGeometry(h * (tTex.image.width / tTex.image.height), h);
-        m.position.y = h / 2;
-        m.material.map = tTex;
+        m.geometry = new THREE.PlaneGeometry(planeH * ghibliTreeCrop.aspect, planeH);
+        m.userData.h = planeH;
+        m.material.map = ghibliTreeCrop.tex;
         m.material.alphaTest = .12;
         m.material.needsUpdate = true;
       });
@@ -1366,12 +1416,15 @@
     if (GHIBLI_TEXTURES.hero || GH_VIEWS.front) rebuildGhibliHero();
   }
 
-  var HERO_CFG = (window.CHARACTERS && window.CHARACTERS.hero) || { src: '', w: 32, h: 43 };
-  var hero = new THREE.Mesh(new THREE.PlaneGeometry(HERO_CFG.w || 32, HERO_CFG.h || 43),
-    new THREE.MeshBasicMaterial({ map: heroDirFrames.back[0], transparent: true, alphaTest: .02, side: THREE.DoubleSide }));
+  var HERO_H = spriteH(W.human);
+  var hero0 = heroDirFrames.back && heroDirFrames.back[0];
+  var heroAspect0 = hero0 && hero0.image ? hero0.image.width / hero0.image.height : 1;
+  var hero = new THREE.Mesh(new THREE.PlaneGeometry(HERO_H * heroAspect0, HERO_H),
+    new THREE.MeshBasicMaterial({ map: hero0, transparent: true, alphaTest: .02, side: THREE.DoubleSide }));
   hero.renderOrder = 5;
+  hero.userData.worldH = W.human;
+  hero.userData.h = HERO_H;
   scene.add(hero);
-  var HERO_H = HERO_CFG.h || 43;
   var HERO_ANKLE = HERO_H / 2;   // 贴图中心离地高度 = 半身高，保证脚踩地
   var player = { x: WPX / 2, z: HPX / 2 };
   var moveTarget = null;         // 点击地面目标 {x,z}
@@ -1554,15 +1607,14 @@
   }
 
   /* ---------- 摄像机：第三人称跟随（镜头在角色背后） ---------- */
-  var PITCH = 38 * Math.PI / 180;   // 俯角，锁死；面片整体朝向后俯视不再畸变
+  // PITCH / fov 由 SCALE.camera 唯一定义，面片高度由 SCALE.spriteHeight() 换算
   var azimuth = Math.PI / 4;         // 镜头绕角色的水平方位，可旋转
   var camDist = 300;                 // 由 cam.w 换算
   var target = new THREE.Vector3(WPX / 2, 0, HPX / 2);
 
   /* ---------- 面片朝向：整体对齐相机成像平面 ----------
-     旧实现只让面片绕 Y 轴转向相机；俯视透视下它与成像平面有夹角，
-     越靠画面边缘梯形畸变越明显，旋转镜头就「歪歪扭扭」。
-     这里让面片整体复制相机姿态（含俯仰），并按相机 up 向量把底边推回世界锚点。 */
+     传入的 h 是已由 SCALE.spriteHeight(worldH) 换算的平面长度（沿 camera.up），
+     与真 3D 建筑的世界 Y 高度在屏幕投影上完全等价；底边按相机 up 推回世界锚点。 */
   var _camUp = new THREE.Vector3();
   function faceSprite(obj, x, z, h, baseOffset, extraY) {
     _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -1663,7 +1715,7 @@
     // 改按焦点约束：焦点不得越出世界；并按相机实际可见半径留边，避免看到世界外空白。
     var aspect = (sceneEl.clientWidth && sceneEl.clientHeight)
       ? sceneEl.clientWidth / sceneEl.clientHeight : 1;
-    var visHalfH = cam.w * 0.82 * Math.tan((camera.fov || 42) * Math.PI / 360);
+    var visHalfH = cam.w * 0.82 * Math.tan(SC.camera.fov * Math.PI / 360);
     var visHalfW = visHalfH * aspect;
     var mx = Math.min(visHalfW * 0.5, WPX / 2 - 1);
     var mz = Math.min(visHalfH * 0.5, HPX / 2 - 1);
@@ -1772,7 +1824,7 @@
      在第三人称透视相机下完全错位（拖动时像跟着 UI 飘）。
      这里改用与采集点同一套 camera.project，让像素小人真正站在地图位置上。 */
   var _npcV = new THREE.Vector3();
-  var NPC_ANCHOR_Y = (SC && SC.human) || 16;   // NPC 脚底锚点抬升 = 1 人高，从标准取
+  var NPC_ANCHOR_Y = W.human;   // NPC 脚底锚点抬升 = 1 人高，从唯一标准取
   // NPC 透视缩放基准深度：默认镜头(cam.w=340)下相机到焦点约 280，取整数便于换算
   var NPC_BASE_DEPTH = 280;
   window.updateNPCPositions = function () {
@@ -2153,7 +2205,22 @@
     cityPlan: { scale: PLAN_S, px: PX, pz: PZ, plaza: PLAZA_C, plazaR: PLAZA_R,
                 wall: { l: WALL_L, r: WALL_R, t: WALL_T, b: WALL_B }, gateHalf: GATE_HALF },
     hero: hero, get pitch() { return PITCH; },
-    setPitch: function (deg) { PITCH = deg * Math.PI / 180; updateCamera(); renderWorld(); positionPins(); },
+    setPitch: function () { console.warn('[scene3d] 俯角由 SCALE.camera.pitchDeg 唯一锁定'); },
+    // 比例契约实时读数：供 verify-scale-contract.js 校验全场景是否同源
+    scaleContract: function () {
+      return {
+        unit: T, pitchDeg: SC.camera.pitchDeg, fov: SC.camera.fov,
+        spriteCos: SC.spriteCos, tilePx: PIXEL.tilePx, tileWorld: PIXEL.tileWorld,
+        hero: { worldH: hero.userData.worldH, planeH: hero.userData.h },
+        world: W, variance: VAR, plinth: PLINTH, npc: SC.npc,
+        houses: houses3d.map(function (g) { return { h: g.userData.h, zone: g.userData.cityZone }; }),
+        billboards: billboards.map(function (b) {
+          return { key: b.userData.natureKey || b.userData.decorKey || '',
+                   worldH: b.userData.worldH, planeH: b.userData.h };
+        }),
+        bugs: bugs.map(function (b) { return { worldH: b.mesh.userData.worldH, planeH: b.mesh.userData.h }; })
+      };
+    },
     // 供测试/外部驱动角色
     getPlayer: function () { return { x: player.x, z: player.z, dir: heroDir, walking: !!moveTarget || stick.active }; },
     moveTo: function (x, z) { moveTarget = { x: x, z: z }; },

@@ -20,7 +20,8 @@
   var QP = new URLSearchParams(location.search);
   if (QP.get('rpg') === '0') { window.__rpg = { disabled: true }; return; }
   var THREE = window.THREE;
-  var T = 16;
+  // 唯一真源 SCALE.UNIT；仅 ?scene2d=1 旧版回退（不加载 SCALE.js）时保留兼容值
+  var T = (window.SCALE && window.SCALE.UNIT) || 16;
 
   /* ============================ 配置（单一真源） ============================ */
   var KEY = 'yangchongji_rpg_v2';
@@ -1428,22 +1429,27 @@
     x.fillText(sn.icon || '🏪', 48, 50);
     var tex = new THREE.CanvasTexture(c);
     if (tex.colorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
-    // NPC 本体：简单人形（身体+头+斗笠），让城中掌柜看得见、分得清
-    var body = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 6, 14, 8),
+    // NPC 本体：总高严格等于 SCALE.world.human，所有部件与配件均从唯一标准派生
+    var SC = window.SCALE, H = (SC && SC.world.human) || T;
+    var NP = (SC && SC.npc) || { signSize: 1, signY: 2.6, ringRadius: 1.5, ringInner: 1.28, ringY: 0.12 };
+    var bodyH = H * .44, headR = H * .19, hatH = H * .18;
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(H * .28, H * .375, bodyH, 8),
       new THREE.MeshLambertMaterial({ color: sn.color }));
-    body.position.y = 8; g.add(body);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8),
+    body.position.y = bodyH / 2; g.add(body);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(headR, 10, 8),
       new THREE.MeshLambertMaterial({ color: '#ffd9b3' }));
-    head.position.y = 19; g.add(head);
-    var hat = new THREE.Mesh(new THREE.ConeGeometry(8, 5, 10),
+    head.position.y = bodyH + headR * .9; g.add(head);
+    var hat = new THREE.Mesh(new THREE.ConeGeometry(H * .5, hatH, 10),
       new THREE.MeshLambertMaterial({ color: '#3a2a1a' }));
-    hat.position.y = 24; g.add(hat);
-    var sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 26),
+    hat.position.y = H - hatH / 2; g.add(hat);
+    var signSize = NP.signSize * H;
+    var sign = new THREE.Mesh(new THREE.PlaneGeometry(signSize, signSize),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: false }));
-    sign.position.y = 42; sign.frustumCulled = false; g.add(sign);
-    var ring = new THREE.Mesh(new THREE.RingGeometry(3 * T * .8, 3 * T, 36),
+    sign.position.y = NP.signY * H; sign.frustumCulled = false; g.add(sign);
+    var ring = new THREE.Mesh(new THREE.RingGeometry(NP.ringInner * H, NP.ringRadius * H, 36),
       new THREE.MeshBasicMaterial({ color: sn.color, transparent: true, opacity: .55, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 2; g.add(ring);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = NP.ringY * H; g.add(ring);
+    g.userData.humanH = H; g.userData.signSize = signSize; g.userData.ringOuterR = NP.ringRadius * H;
     g.position.set(sn.x, 0, sn.z); scene.add(g);
     return { group: g, sign: sign, ring: ring, sn: sn };
   }
@@ -4545,6 +4551,12 @@
                playerLevel: G.player.level, deployable: G.pets.filter(canDeployPet).length };
     },
     debugCityNpcs: function () { return STORE_NPCS.map(function (s) { return { id: s.id, kind: s.kind, name: s.name, npc: s.npc, x: s.x, z: s.z }; }); },
+    debugNpcScale: function () {
+      return storeNpcMeshes.map(function (m) {
+        return { id: m.sn.id, humanH: m.group.userData.humanH,
+                 signSize: m.group.userData.signSize, ringOuterR: m.group.userData.ringOuterR };
+      });
+    },
     spawnBoss: spawnBoss,
     killAll: function () { bosses.forEach(function (b) { if (!b.dead) killBoss(b); }); },
     addItems: function (n) { G.items.net += n || 5; G.items.book += n || 5; G.items[PERFECT_ITEM] += n || 1; persist(); renderPanel(); renderShop(); renderBag(); },

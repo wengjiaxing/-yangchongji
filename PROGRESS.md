@@ -699,3 +699,24 @@
 - 既有回归全绿：city-foundation、pixel-tiles、pixel-buildings、nature-anchors、ui-fixes 28/28、store-sect 44/44、player-system 35/35、hero-panel 21/21、shop/bag/exit-social。
 - 新增 `tools/shot-city-relayout.js`：全景/旋转 90°/店铺近景/夜景截图 `.shots/city-relayout-*.png` 视觉核对。
 - 已重建 `index.html`（6.56MB）。
+
+---
+
+## v2.19 全场景统一为一份比例标准（2026-12-22）
+
+> 用户需求：「建筑物、人物、等等的比例为什么老是错误的」→「全部统一成 1 份标准」。
+
+### 根因
+旧版 `assets/SCALE.js` 同时存在 `world`（世界 Y 轴高度）与 `billboard`（屏幕视觉校准值）两套量纲：真 3D 建筑经 38° 俯角投影压缩 `cos38°≈0.788`，朝向相机的面片沿 `camera.up` 1:1 投影，同标称高度差约 27%；PNG 透明留白未裁、`treeMul=1.45` 等补偿倍率叠加；各文件写死尺寸与兜底值（`BB.humanBase` 当房高、主角 43/16 跳变、NPC 写死 26.5 高与 48 半径光环、师门殿写死 28）。
+
+### 实现
+- `assets/SCALE.js` 重写为唯一真源：只保留一张「世界 Y 轴高度」表 `ratio/world`（人 16、民居 40、师门殿 44、地标 64、树 44、竹 48、飞虫 6.08、草花灌木蕨石齐备），删除 `S.billboard` 第二套标准；微变统一走 `variance`；新增 `tile{px:16,world:32}`、`camera{pitchDeg:38,fov:42}`、`plinth`、`npc`、`spriteHeight(worldH)=worldH/cos38°`。
+- `scene3d.js`：所有实体高度从 `SCALE.world` 派生；面片统一按 `SCALE.spriteHeight()` 换算，与真 3D 在屏幕投影上等价；新增 `cropAlpha()` 自动裁透明边并按可见主体归一化（建筑/树/主角三视角/飞虫/地面装饰全部适用），删除 `treeMul` 与全部 `BB.*` 兜底；3D 建筑总高含地基严格等于 `userData.h`；`setPitch` 锁死避免口径分叉；新增 `scaleContract()` 实时读数。
+- `rpg.js`：`T` 读 `SCALE.UNIT`；店面 NPC 总高严格 16、招牌 16、光环半径 24 全部从 `SCALE.npc` 派生；新增 `debugNpcScale()`。
+- `SCALE.md` 同步改为唯一标准与投影换算说明。
+
+### 验证
+- 新增 `tools/verify-scale-contract.js`：**20/20 通过**（唯一真源、投影等价、456 个面片零失配、39 栋 3D 建筑标准高度、5 位 NPC 尺寸、零页面错误）。
+- 既有 12 套回归全绿：city-relayout 20/20、ui-fixes 28/28、store-sect 44/44、player-system 35/35、hero-panel 21/21、city-foundation/pixel-tiles/pixel-buildings/nature-anchors/shop/bag/exit-social。
+- 截图 `.shots/scale-contract.png` 视觉核对。
+- 已重建 `index.html`（6.25MB）。
