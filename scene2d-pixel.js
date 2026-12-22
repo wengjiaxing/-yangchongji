@@ -1,0 +1,820 @@
+/* =========================================================================
+   scene2d-pixel.js — 《养虫记》正交顶视 2D 像素引擎（默认渲染层）
+   -------------------------------------------------------------------------
+   范式：与 assets/pixel-style-samples/reference.png 一致——纯正交、横平竖直
+   方格、零近大远小、16-bit 硬边像素、层叠树冠、Y 排序遮挡。
+   布局真源：assets/city-plan-data.js (window.__CITY_PLAN__)，与规划编辑器同源。
+   尺寸真源：assets/SCALE.js (1 人高 = 16 世界单位 = 地图 1 格)。
+   桥接约定：对外提供与 scene3d.js 等价的 __scene3d / __game.scene 能力接口，
+   rpg.js 通过 THREE 2D 垫片注入的幻兽 / BOSS / 掉落 / NPC 均可原样渲染。
+   ========================================================================= */
+(function () {
+  'use strict';
+  var SC = window.SCALE, ART = window.PIXEL2D;
+  if (!SC || !ART) throw new Error('scene2d-pixel requires SCALE.js and pixel2d-art.js');
+  var P = ART.P, T = SC.UNIT, W = SC.world, VAR = SC.variance;
+  var PLAN_S = 0.4;
+  function PX(px) { return 26 * T + (px - 900) * PLAN_S; }
+  function PZ(py) { return 26 * T + (py - 665) * PLAN_S; }
+  var MW = 88, MH = 60, WPX = MW * T, HPX = MH * T;
+  var PLAZA_C = [PX(900), PZ(680)], PLAZA_R = 236 * PLAN_S;
+  var WALL_L = PX(270), WALL_R = PX(1530), WALL_T = PZ(240), WALL_B = PZ(1090);
+  var GATE_HALF = 92 * PLAN_S;
+  var CITY_ZONES = [
+    { id: 'plaza', name: '中心广场', x: PLAZA_C[0], z: PLAZA_C[1], r: PLAZA_R, shape: 'circle', tile: 'plaza' },
+    { id: 'sect', name: '师门院落', x: PX(690), z: PZ(268), w: 420 * PLAN_S, d: 186 * PLAN_S },
+    { id: 'commercial', name: '商业街', x: PX(900), z: PZ(710), w: 1120 * PLAN_S, d: 460 * PLAN_S },
+    { id: 'residential', name: '住宅区', x: PX(460), z: PZ(370), w: 280 * PLAN_S, d: 160 * PLAN_S },
+    { id: 'workshop', name: '工坊区', x: PX(900), z: PZ(977), w: 520 * PLAN_S, d: 130 * PLAN_S },
+    { id: 'park', name: '园林水景', x: PX(1335), z: PZ(380), w: 270 * PLAN_S, d: 160 * PLAN_S },
+    { id: 'gate', name: '南门出生', x: PX(900), z: PZ(1045), w: 280 * PLAN_S, d: 90 * PLAN_S }
+  ];
+  var PIN_POS = {
+    caiyuan: { x: PX(160), z: PZ(1120) }, daotian: { x: PX(120), z: PZ(1200) },
+    laoqiang: { x: PX(300), z: PZ(300) }, chitang: { x: PX(1360), z: PZ(390) },
+    guanmu: { x: PX(1660), z: PZ(380) }
+  };
+  var DG_THEMES = {
+    shui: { name: '荷塘秘境', center: { x: 22 * T, z: 43 * T }, half: { x: 18 * T, z: 16 * T }, tile: 'water', kind: 'water' },
+    shan: { name: '幽篁竹海', center: { x: 44 * T, z: 16 * T }, half: { x: 18 * T, z: 16 * T }, tile: 'grass', kind: 'bamboo' },
+    tian: { name: '金穗麦田', center: { x: 66 * T, z: 43 * T }, half: { x: 18 * T, z: 16 * T }, tile: 'farm', kind: 'field' }
+  };
+
+  var sceneEl = document.getElementById('scene');
+  if (!sceneEl) return;
+  var isoEl = document.getElementById('isoScene'); if (isoEl) isoEl.style.display = 'none';
+
+  /* ---------------- 画布 ---------------- */
+  var cvs = document.createElement('canvas');
+  cvs.id = 'mapCanvas';
+  cvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;touch-action:none;image-rendering:pixelated';
+  var anchor = document.getElementById('nightMask');
+  sceneEl.insertBefore(cvs, anchor || null);
+  var ctx = cvs.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  /* ---------------- 采集点 HTML 层（与 3D 版同 DOM 契约） ---------------- */
+  var pinStyle = document.createElement('style');
+  pinStyle.textContent = [
+    '#hotLayer{position:absolute;inset:0;z-index:7;pointer-events:none}',
+    '.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;',
+    '  display:flex;flex-direction:column;align-items:center;gap:3px;user-select:none;transition:transform .12s}',
+    '.pin:active{transform:translate(-50%,-100%) scale(.92)}',
+    '.pin .dot{width:36px;height:36px;border-radius:50%;background:#fff;position:relative;',
+    '  display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;',
+    '  box-shadow:0 3px 0 rgba(120,100,60,.35),0 6px 14px rgba(20,40,25,.25)}',
+    '.pin .dot::before{content:"";position:absolute;inset:-5px;border-radius:50%;',
+    '  border:2px solid rgba(255,255,255,.75);animation:pinPulse 2.4s ease-out infinite}',
+    '.pin b{font-size:10px;font-weight:800;color:#26361f;background:rgba(255,255,255,.94);',
+    '  padding:1px 8px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 5px rgba(20,40,25,.18)}',
+    '.pin.locked{opacity:.72}',
+    '@keyframes pinPulse{0%{transform:scale(.86);opacity:.9}70%{transform:scale(1.32);opacity:0}100%{opacity:0}}',
+    '.scene.isNight .pin b{background:rgba(38,52,42,.92);color:#e8f2e2}',
+    '.edgePin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;',
+    '  display:flex;align-items:center;gap:5px;user-select:none;z-index:8;',
+    '  padding:3px 9px 3px 7px;border-radius:15px;background:rgba(255,255,255,.92);',
+    '  box-shadow:0 2px 9px rgba(20,40,25,.3);-webkit-tap-highlight-color:transparent}',
+    '.edgePin .arw{font-size:13px;line-height:1;color:#e07b39;display:block}',
+    '.edgePin .ic{font-size:15px;line-height:1}',
+    '.edgePin .nm{font-size:10px;font-weight:800;color:#26361f;white-space:nowrap}',
+    '.scene.in-dungeon #hotLayer{display:none}',
+    '.scene.in-dungeon .areaNav{display:none}'
+  ].join('');
+  document.head.appendChild(pinStyle);
+  var hotLayer = document.createElement('div');
+  hotLayer.id = 'hotLayer';
+  var pinEls = {}, edgeEls = {};
+  (function buildPinLayer() {
+    var cfg = window.CONFIG && window.CONFIG.spots ? window.CONFIG.spots : [];
+    cfg.forEach(function (sp) {
+      var el = document.createElement('div');
+      el.className = 'pin'; el.setAttribute('data-s', sp.id);
+      el.innerHTML = '<div class="dot">' + sp.emoji + '</div><b>' + sp.name + '</b>';
+      el.onclick = function (e) { e.stopPropagation(); if (window.openSpot) window.openSpot(sp.id); };
+      hotLayer.appendChild(el); pinEls[sp.id] = el;
+      var ee = document.createElement('div');
+      ee.className = 'edgePin'; ee.setAttribute('data-s', sp.id);
+      ee.innerHTML = '<span class="arw">➤</span><span class="ic">' + sp.emoji + '</span><span class="nm">' + sp.name + '</span><span class="dst"></span>';
+      ee.onclick = function (e) { e.stopPropagation(); if (window.openSpot) window.openSpot(sp.id); };
+      hotLayer.appendChild(ee); edgeEls[sp.id] = ee;
+    });
+    sceneEl.appendChild(hotLayer);
+  })();
+
+  var cam = { x: WPX / 2 - 170, y: HPX / 2 - 120, w: 340, h: 240, minW: 220, maxW: 760 };
+  var player = { x: WPX / 2, z: HPX / 2, dir: 'down', walking: false };
+  var moveTarget = null, stick = { x: 0, y: 0, active: false }, drag = null;
+  var dungeonActive = null, time = 0, lastTs = 0;
+  var wxNow = { rain: 0, fog: 0, night: 0 };
+
+  /* ---------------- 兼容数据视图（供比例契约与验证脚本） ---------------- */
+  var billboards = [], houses3d = [], decor = [], bugs = [], extraNodes = [];
+  var fakeScene = {
+    children: [],
+    background: { value: 0xE8A81C, getHex: function () { return this.value; } },
+    fog: { color: { getHex: function () { return fakeScene.background.value; } }, near: 0, far: 0 },
+    add: function (g) { if (g && fakeScene.children.indexOf(g) < 0) fakeScene.children.push(g); },
+    remove: function (g) { var i = fakeScene.children.indexOf(g); if (i >= 0) fakeScene.children.splice(i, 1); },
+    traverse: function (fn) {
+      fn(fakeScene);
+      for (var i = 0; i < extraNodes.length; i++) extraNodes[i].traverse(fn);
+    }
+  };
+
+  function mkEntry(canvas, x, z, worldH, meta) {
+    var e = {
+      canvas: canvas, x: x, z: z,
+      position: {
+        x: x, y: 0, z: z,
+        set: function (a, b, c) { this.x = e.x = a; this.y = b || 0; this.z = e.z = c; return this; }
+      },
+      userData: Object.assign({ worldH: worldH, planeH: worldH }, meta || {})
+    };
+    return e;
+  }
+  function anchorOf(o) {
+    var dx = o.dx || 0, dy = o.dy || 0;
+    if (o.type === 'road') return { x: (o.x1 + o.x2) / 2 + dx, y: (o.y1 + o.y2) / 2 + dy };
+    return { x: o.x + (o.w ? o.w / 2 : 0) + dx, y: o.y + (o.h ? o.h / 2 : 0) + dy };
+  }
+
+  /* ---------------- tile 平铺辅助 ---------------- */
+  function fillTileRect(x, name, a, b, w, h) {
+    var pat = x.createPattern(ART.tiles[name], 'repeat');
+    x.fillStyle = pat;
+    x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h));
+  }
+
+  /* ---------------- 主城静态地面（预渲染一次，视口裁剪绘制） ---------------- */
+  function buildMainBg(plan) {
+    var o = ART.canvas(WPX, HPX), x = o.x;
+    fillTileRect(x, 'grass', 0, 0, WPX, HPX);
+    var objs = (plan && plan.objects) || [];
+    // 道路
+    objs.filter(function (q) { return q.type === 'road'; }).forEach(function (q) {
+      var x1 = PX(q.x1 + (q.dx || 0)), y1 = PZ(q.y1 + (q.dy || 0));
+      var x2 = PX(q.x2 + (q.dx || 0)), y2 = PZ(q.y2 + (q.dy || 0));
+      var ww = q.w * PLAN_S;
+      var ax = Math.min(x1, x2), ay = Math.min(y1, y2);
+      var bw = Math.abs(x2 - x1), bh = Math.abs(y2 - y1);
+      if (bw > bh) {
+        ART.px(x, P.stoneDark, ax, ay - ww / 2 - 1, bw, ww + 2);
+        fillTileRect(x, 'stone', ax, ay - ww / 2, bw, ww);
+      } else {
+        ART.px(x, P.stoneDark, ax - ww / 2 - 1, ay, ww + 2, bh);
+        fillTileRect(x, 'stone', ax - ww / 2, ay, ww, bh);
+      }
+    });
+    // 师门庭院
+    objs.filter(function (q) { return q.type === 'sect_yard'; }).forEach(function (q) {
+      var a = anchorOf(q), w = q.w * PLAN_S, h = q.h * PLAN_S;
+      ART.px(x, P.stoneDark, PX(a.x) - w / 2 - 1, PZ(a.y) - h / 2 - 1, w + 2, h + 2);
+      fillTileRect(x, 'plaza', PX(a.x) - w / 2, PZ(a.y) - h / 2, w, h);
+    });
+    // 中央圆形广场
+    x.save();
+    ART.ellipse(x, P.stoneDark, PLAZA_C[0], PLAZA_C[1], PLAZA_R + 1, PLAZA_R + 1);
+    x.clip();
+    fillTileRect(x, 'plaza', PLAZA_C[0] - PLAZA_R, PLAZA_C[1] - PLAZA_R, PLAZA_R * 2, PLAZA_R * 2);
+    x.restore();
+    ART.outline(x, P.stoneDark, PLAZA_C[0] - PLAZA_R, PLAZA_C[1] - PLAZA_R, PLAZA_R * 2, PLAZA_R * 2);
+    // 西南农田
+    fillTileRect(x, 'farm', PX(80), PZ(1070), 120 * PLAN_S, 180 * PLAN_S);
+    // 东北园林池塘：浅蓝岸 + 石边 + 亮蓝水面 + 白高光
+    var pond = { x: PX(1335), z: PZ(380), rx: 42, ry: 26 };
+    ART.ellipse(x, P.stoneDark, pond.x, pond.z, pond.rx + 5, pond.ry + 4);
+    ART.ellipse(x, P.waterLight, pond.x, pond.z, pond.rx + 2, pond.ry + 2);
+    ART.ellipse(x, P.water, pond.x, pond.z, pond.rx, pond.ry);
+    ART.ellipse(x, P.waterDeep, pond.x, pond.z + 2, pond.rx * .72, pond.ry * .62);
+    ART.px(x, P.glow, pond.x - 14, pond.z - 8, 7, 1);
+    ART.px(x, P.glow, pond.x + 10, pond.z - 11, 5, 1);
+    ART.px(x, P.waterLight, pond.x - 6, pond.z + 9, 8, 1);
+    // 南侧河流
+    var ry = PZ(1150);
+    ART.px(x, P.stoneDark, 0, ry - 22, WPX, 46);
+    fillTileRect(x, 'water', 0, ry - 20, WPX, 42);
+    // 石桥
+    ART.px(x, P.stoneDark, PX(900) - 24, ry - 26, 48, 54);
+    fillTileRect(x, 'stone', PX(900) - 22, ry - 24, 44, 50);
+    // 确定性地面点缀：参考图里秋草地上散落的小草簇/石子/落叶
+    var r = ART.rand(20261222);
+    for (var i = 0; i < 900; i++) {
+      var gx = (r() * WPX) | 0, gy = (r() * HPX) | 0;
+      var t = r();
+      if (t < .52) {
+        ART.px(x, P.grassDark, gx, gy, 2, 1); ART.px(x, P.grassLight, gx, gy - 1, 1, 1);
+      } else if (t < .72) {
+        ART.px(x, P.stoneDark, gx, gy, 2, 1); ART.px(x, P.stoneLight, gx, gy - 1, 1, 1);
+      } else if (t < .88) {
+        ART.px(x, P.goldLight, gx, gy, 2, 1);
+      } else {
+        ART.px(x, P.redDark, gx, gy);
+      }
+    }
+    return o.c;
+  }
+
+  /* ---------------- 主城静态 Y 排序实体 ---------------- */
+  function buildMainStatics(plan) {
+    var list = [], objs = (plan && plan.objects) || [];
+    var r = ART.rand(20261223);
+    billboards = []; houses3d = []; decor = [];
+
+    function add(canvas, wx, wz, h, arr, meta) {
+      var e = mkEntry(canvas, wx, wz, h, meta);
+      list.push(e); arr.push(e);
+    }
+    // 城墙与城门（矮石墙段，留出城门缺口）
+    var wallH = W.human * 1.2;
+    for (var gx = WALL_L; gx <= WALL_R; gx += 24) {
+      if (Math.abs(gx - PX(900)) < GATE_HALF) continue;
+      add(ART.sprite('wallSeg', wallH, 11), gx, WALL_T, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
+      add(ART.sprite('wallSeg', wallH, 11), gx, WALL_B, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
+    }
+    for (var gz = WALL_T; gz <= WALL_B; gz += 24) {
+      if (Math.abs(gz - PZ(665)) < GATE_HALF) continue;
+      add(ART.sprite('wallSeg', wallH, 11), WALL_L, gz, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
+      add(ART.sprite('wallSeg', wallH, 11), WALL_R, gz, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
+    }
+    objs.filter(function (q) { return q.type === 'gate'; }).forEach(function (q, i) {
+      var a = anchorOf(q), h = W.house * 1.4;
+      add(ART.sprite('gate', h), PX(a.x), PZ(a.y), h, decor, { decorKey: 'gate', cityZone: 'gate', id: q.id });
+    });
+    // 建筑 / 师门殿 / 住宅 / 摊位（NPC 由 rpg.js 通过桥绘制，此处跳过 npcs 层）
+    objs.forEach(function (q, idx) {
+      if (q.layer === 'npcs') return;
+      var a = anchorOf(q), wx = PX(a.x), wz = PZ(a.y), h, sp;
+      if (q.type === 'building' || q.type === 'home') {
+        h = q.type === 'building' ? W.house * (1 + (idx % 3) * VAR.houseStep) : W.house * (1 + (idx % 3) * VAR.houseStep);
+        sp = ART.sprite('building', h, idx + 1, q.roof || P.redDark);
+        add(sp, wx, wz, h, houses3d, { cityZone: q.layer, id: q.id, label: q.label });
+      } else if (q.type === 'hall') {
+        h = W.hall;
+        sp = ART.sprite('hall', h, idx + 1, q.roof || P.tealDark);
+        add(sp, wx, wz, h, houses3d, { cityZone: 'sect', id: q.id, label: q.label });
+      } else if (q.type === 'stall') {
+        h = W.house * .55;
+        sp = ART.sprite('stall', h, 1, q.col || P.red);
+        add(sp, wx, wz, h, decor, { decorKey: 'stall', cityZone: 'stalls', id: q.id });
+      } else if (q.type === 'portal') {
+        // 传送门地面光环（2D 顶视圆环）
+        var pr = T * 2.4, pc = ART.canvas(pr * 2, pr * 2), px = pc.x;
+        ART.ellipse(px, q.col || P.water, pr, pr, pr - 2, pr * .48);
+        ART.ellipse(px, q.accent || P.waterLight, pr, pr, pr * .64, pr * .3);
+        add(pc.c, wx, wz, 0, decor, { decorKey: 'portal', id: q.id });
+      }
+    });
+    // 钟楼地标
+    add(ART.sprite('church', W.church, 99, P.redDark), 72 * T, 24 * T, W.church, houses3d, { cityZone: 'landmark' });
+
+    // 中央广场四柱亭
+    var pav = ART.canvas(46, 46), pv = pav.x;
+    ART.shadow(pv, 23, 30, 18, 6);
+    for (var k = 0; k < 4; k++) { ART.px(pv, P.ink, 7 + (k % 2) * 28, 12 + ((k / 2) | 0) * 16, 4, 22); ART.px(pv, P.redDark, 8 + (k % 2) * 28, 13 + ((k / 2) | 0) * 16, 2, 20); }
+    ART.px(pv, P.ink, 2, 8, 42, 10); ART.px(pv, P.tealDark, 3, 9, 40, 8); ART.px(pv, P.goldLight, 21, 4, 4, 5);
+    add(pav.c, PLAZA_C[0], PLAZA_C[1], W.hall, houses3d, { cityZone: 'plaza' });
+
+    // 参考图式密林与自然物：避开道路/广场/建筑密集区
+    function blocked(x, z) {
+      if (Math.abs(x - PLAZA_C[0]) < PLAZA_R + 8 && Math.abs(z - PLAZA_C[1]) < PLAZA_R + 8) return true;
+      if (Math.abs(x - PX(900)) < 32 && z > WALL_T && z < WALL_B) return true;
+      if (Math.abs(z - PZ(680)) < 32 && x > WALL_L && x < WALL_R) return true;
+      if (x > PX(1270) && x < PX(1400) && z > PZ(320) && z < PZ(440)) return true; // 池塘
+      if (x > PX(60) && x < PX(210) && z > PZ(1060) && z < PZ(1260)) return true;  // 农田
+      // 已有建筑/城墙附近留白
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (Math.abs(b.x - x) < 26 && Math.abs(b.z - z) < 24) return true;
+      }
+      return false;
+    }
+    function nearNpc(x, z) {
+      return objs.some(function (q) {
+        if (q.type !== 'npc') return false;
+        var a = anchorOf(q);
+        return Math.abs(PX(a.x) - x) < 26 && Math.abs(PZ(a.y) - z) < 26;
+      });
+    }
+    var nature = [
+      ['treeRound', W.tree, 'treeRound'], ['treePine', W.tree * .92, 'treePine'],
+      ['osmanthus', W.tree * 1.04, 'osmanthus'], ['bamboo', W.bamboo, 'bamboo']
+    ];
+    for (var i = 0; i < 980; i++) {
+      var nx = 20 + r() * (WPX - 40), nz = 20 + r() * (HPX - 40);
+      if (blocked(nx, nz) || nearNpc(nx, nz)) continue;
+      var pick = r();
+      if (pick < .40) {
+        var ni = (r() * nature.length) | 0, nh = nature[ni][1] * (1 + ((r() * 3) | 0) * VAR.treeStep);
+        add(ART.sprite(nature[ni][0], nh, i + 7), nx, nz, nh, billboards, { natureKey: nature[ni][2] });
+      } else if (pick < .60) {
+        var bh = W.bush * (1 + r() * VAR.bushRand);
+        add(ART.sprite('bush', bh, i + 3), nx, nz, bh, billboards, { natureKey: 'bush' });
+      } else if (pick < .76) {
+        var gh = W.grassTuft * (1 + r() * VAR.grassTuftRand);
+        add(ART.sprite('grassTuft', gh, i + 5), nx, nz, gh, decor, { decorKey: 'grassTuft' });
+      } else if (pick < .88) {
+        var rh = W.rock * (1 + ((r() * 3) | 0) * VAR.rockStep);
+        add(ART.sprite('rock', rh, i + 11), nx, nz, rh, decor, { decorKey: 'rock' });
+      } else if (pick < .94) {
+        var sh = W.rock * 1.2;
+        add(ART.sprite('stump', sh), nx, nz, sh, decor, { decorKey: 'stump' });
+      }
+    }
+    // 飞虫（比例契约同源：SCALE.world.bug）
+    bugs = [];
+    for (i = 0; i < 14; i++) {
+      var bx = 40 + r() * (WPX - 80), bz = 40 + r() * (HPX - 80);
+      var bc = ART.canvas(10, 10), bx2 = bc.x;
+      ART.px(bx2, P.ink, 1, 4, 8, 2); ART.px(bx2, P.goldLight, 3, 3, 4, 4);
+      var be = mkEntry(bc.c, bx, bz, W.bug, { natureKey: 'bug', wx: bx, wz: bz, phase: r() * 6.28 });
+      bugs.push(be); decor.push(be);
+    }
+    return list;
+  }
+
+  /* ---------------- 副本地图（三张独立顶视像素场景） ---------------- */
+  var dungeonCache = {};
+  function buildDungeon(id) {
+    if (dungeonCache[id]) return dungeonCache[id];
+    var th = DG_THEMES[id], Wd = th.half.x * 2, Hd = th.half.z * 2;
+    var o = ART.canvas(Wd, Hd), x = o.x, r = ART.rand(id.charCodeAt(0) * 131 + 7);
+    fillTileRect(x, th.tile, 0, 0, Wd, Hd);
+    var list = [];
+    // 边界矮墙
+    ART.px(x, P.stoneDark, 0, 0, Wd, 4); ART.px(x, P.stoneDark, 0, Hd - 4, Wd, 4);
+    ART.px(x, P.stoneDark, 0, 0, 4, Hd); ART.px(x, P.stoneDark, Wd - 4, 0, 4, Hd);
+    for (var i = 0; i < 160; i++) {
+      var nx = 8 + r() * (Wd - 16), nz = 8 + r() * (Hd - 16);
+      if (Math.abs(nx - th.half.x) < 60 && Math.abs(nz - th.half.z) < 60) continue;
+      var t = r(), sp = null, h = W.tree;
+      if (th.kind === 'water' && t < .35) {
+        ART.ellipse(x, P.waterLight, nx, nz, 12, 7); ART.ellipse(x, P.water, nx, nz, 10, 5);
+        continue;
+      }
+      if (th.kind === 'bamboo') { sp = ART.sprite('bamboo', W.bamboo, i + 1); h = W.bamboo; }
+      else if (th.kind === 'field') { sp = ART.sprite(t < .4 ? 'stump' : 'grassTuft', W.grassTuft * 1.4, i + 1); h = W.grassTuft * 1.4; }
+      else { sp = ART.sprite(t < .5 ? 'treeRound' : 'bush', W.tree * .9, i + 1); h = W.tree * .9; }
+      list.push(mkEntry(sp, (th.center.x - th.half.x) + nx, (th.center.z - th.half.z) + nz, h, { natureKey: 'dungeon' }));
+    }
+    list.sort(function (a, b) { return a.z - b.z; });
+    return (dungeonCache[id] = { bg: o.c, list: list, x0: th.center.x - th.half.x, z0: th.center.z - th.half.z, w: Wd, h: Hd, theme: th });
+  }
+
+  /* ---------------- 构建主城 ---------------- */
+  var mainBg = null, mainStatics = [];
+  function rebuildMain() {
+    var plan = window.__CITY_PLAN__;
+    mainBg = buildMainBg(plan);
+    mainStatics = buildMainStatics(plan);
+    mainStatics.sort(function (a, b) { return a.z - b.z; });
+  }
+  rebuildMain();
+
+  /* ---------------- 主角精灵（按方向与走路帧） ---------------- */
+  var heroCache = {};
+  function heroSprite(dir, frame) {
+    var k = dir + ':' + frame;
+    if (heroCache[k]) return heroCache[k];
+    var c = ART.human(W.human, '#D9533F', null, dir);
+    if (frame) {
+      // 走路帧：脚部错开 1px
+      var o = ART.canvas(c.width, c.height + 1), x = o.x;
+      x.drawImage(c, 0, 1);
+      ART.px(x, P.ink2, (c.width >> 1) - 3, c.height, 2, 1);
+      c = o.c;
+    }
+    return (heroCache[k] = c);
+  }
+
+  /* ---------------- 尺寸与相机 ---------------- */
+  function sizeCanvas() {
+    var r = sceneEl.getBoundingClientRect();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cvs.width = Math.max(1, Math.round(r.width * dpr));
+    cvs.height = Math.max(1, Math.round(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    cam.h = cam.w * (r.height / Math.max(1, r.width));
+    if (cam.h > HPX) cam.h = HPX;
+  }
+  function clampCam() {
+    var dg = dungeonActive ? DG_THEMES[dungeonActive] : null;
+    var Wv = dg ? dg.half.x * 2 : WPX;
+    var Hv = dg ? dg.half.z * 2 : HPX;
+    cam.x = Math.max(0, Math.min(Math.max(0, Wv - cam.w), cam.x));
+    cam.y = Math.max(0, Math.min(Math.max(0, Hv - cam.h), cam.y));
+  }
+  var compatCamera = {
+    near: 0.5, far: 1400, fov: 0, isOrthographicCamera: true,
+    position: { x: 0, y: 0, z: 0, set: function (a, b, c) { this.x = a; this.y = b; this.z = c; return this; } },
+    updateMatrixWorld: function () {}, lookAt: function () {}
+  };
+  function applyCam() {
+    clampCam();
+    compatCamera.position.set(cam.x + cam.w / 2, 500, cam.y + cam.h / 2);
+    renderWorld(); positionPins();
+  }
+  function fitCam() { sizeCanvas(); clampCam(); applyCam(); }
+  function zoomBy(mul) {
+    cam.w = Math.max(cam.minW, Math.min(cam.maxW, cam.w * mul));
+    sizeCanvas(); applyCam();
+  }
+  function screenScale() {
+    var r = sceneEl.getBoundingClientRect();
+    return (r.width || 1) / cam.w;
+  }
+  function toScreen(wx, wz, height) {
+    var s = screenScale();
+    return { x: (wx - cam.x) * s, y: (wz - cam.y - (height || 0)) * s };
+  }
+  function projectNDC(wx, height, wz) {
+    var s = screenScale(), p = toScreen(wx, wz, height);
+    var r = sceneEl.getBoundingClientRect();
+    return { x: (p.x / (r.width || 1)) * 2 - 1, y: 1 - (p.y / (r.height || 1)) * 2, z: 0 };
+  }
+
+  /* ---------------- 绘制 shim 节点（rpg.js 的幻兽 / BOSS / NPC / 光圈） ---------------- */
+  function hexColor(c) {
+    if (!c && c !== 0) return null;
+    if (typeof c === 'string') return c;
+    return '#' + ('000000' + (c >>> 0).toString(16)).slice(-6);
+  }
+  function collectShim(node, out, ox, oy, oz) {
+    if (!node || node.visible === false) return;
+    var wx = ox + (node.position ? node.position.x : 0);
+    var wy = oy + (node.position ? node.position.y : 0);
+    var wz = oz + (node.position ? node.position.z : 0);
+    // 店面 NPC：识别 rpg.js 的 humanH 标记，整体改用像素小人绘制
+    if (node.userData && node.userData.humanH) {
+      var col = null, signImg = null, ringR = 0;
+      (node.children || []).forEach(function (c) {
+        if (!c.geometry || !c.material) return;
+        if (c.geometry.type === 'CylinderGeometry') col = hexColor(c.material.color);
+        if (c.geometry.type === 'PlaneGeometry' && c.material.map) signImg = c.material.map.image;
+        if (c.geometry.type === 'RingGeometry') ringR = c.geometry.args[1] || 0;
+      });
+      out.push({ kind: 'npc', x: wx, y: wy, z: wz, color: col || P.red,
+                 sign: signImg, ringR: ringR, h: node.userData.humanH });
+      return;
+    }
+    if (node.geometry && node.material) out.push({ node: node, x: wx, y: wy, z: wz });
+    var ch = node.children || [];
+    for (var i = 0; i < ch.length; i++) collectShim(ch[i], out, wx, wy, wz);
+  }
+  function drawNpc(it, ctx, s) {
+    var sx = (it.x - cam.x) * s, sy = (it.z - cam.y) * s;
+    if (it.ringR) {
+      ctx.save(); ctx.globalAlpha = .3; ctx.strokeStyle = it.color; ctx.lineWidth = Math.max(1, 1.5 * s);
+      ctx.beginPath(); ctx.ellipse(sx, sy, it.ringR * .78 * s, it.ringR * .34 * s, 0, 0, 6.2832); ctx.stroke();
+      ctx.restore();
+    }
+    var body = ART.human(it.h || W.human, it.color || P.red, P.ink2, 'down');
+    var bw = Math.round(body.width * s), bh = Math.round(body.height * s);
+    ctx.drawImage(body, Math.round(sx - bw / 2), Math.round(sy - bh), bw, bh);
+    if (it.sign) {
+      var ss = Math.round((SC.npc.signSize * (it.h || W.human)) * s);
+      var syy = Math.round(sy - (SC.npc.signY * (it.h || W.human)) * s - ss / 2);
+      ctx.drawImage(it.sign, Math.round(sx - ss / 2), syy, ss, ss);
+    }
+  }
+  function drawShim(item, x, s) {
+    var n = item.node, g = n.geometry, m = n.material;
+    var col = hexColor(m.color) || P.ink, alpha = m.transparent ? (m.opacity !== undefined ? m.opacity : 1) : 1;
+    x.save(); x.globalAlpha = alpha;
+    if (g.type === 'RingGeometry') {
+      var ro = (g.args[1] || 8) * s, ri = (g.args[0] || 6) * s;
+      x.strokeStyle = col; x.lineWidth = Math.max(1, (ro - ri));
+      x.beginPath(); x.ellipse(item.x * s - cam.x * s, item.z * s - cam.y * s, ro, ro * .46, 0, 0, 6.2832); x.stroke();
+    } else if (g.type === 'PlaneGeometry' && m.map && m.map.image) {
+      var w = (g.args[0] || 16) * s, h = (g.args[1] || 16) * s;
+      x.drawImage(m.map.image, Math.round(item.x * s - cam.x * s - w / 2), Math.round(item.z * s - cam.y * s - item.y * s - h / 2), Math.round(w), Math.round(h));
+    } else if (g.type === 'CylinderGeometry') {
+      var cw = (g.args[1] || 5) * 2 * s, chh = (g.args[2] || 8) * s;
+      var sx = item.x * s - cam.x * s, sy = item.z * s - cam.y * s - item.y * s;
+      ART.px(x, P.ink, sx - cw / 2 - 1, sy - chh, cw + 2, chh);
+      ART.px(x, col, sx - cw / 2, sy - chh, cw, chh);
+    } else if (g.type === 'SphereGeometry') {
+      var sr = (g.args[0] || 3) * s;
+      var sx = item.x * s - cam.x * s, sy = item.z * s - cam.y * s - item.y * s;
+      ART.ellipse(x, P.ink, sx, sy, sr + 1, sr + 1); ART.ellipse(x, col, sx, sy, sr, sr);
+    } else if (g.type === 'ConeGeometry') {
+      var cr = (g.args[0] || 6) * s, ch = (g.args[1] || 5) * s;
+      var sx = item.x * s - cam.x * s, sy = item.z * s - cam.y * s - item.y * s;
+      x.fillStyle = P.ink; x.beginPath(); x.moveTo(sx - cr - 1, sy); x.lineTo(sx, sy - ch - 1); x.lineTo(sx + cr + 1, sy); x.fill();
+      x.fillStyle = col; x.beginPath(); x.moveTo(sx - cr, sy); x.lineTo(sx, sy - ch); x.lineTo(sx + cr, sy); x.fill();
+    }
+    x.restore();
+  }
+
+  /* ---------------- 主绘制 ---------------- */
+  function renderWorld() {
+    var r = sceneEl.getBoundingClientRect();
+    var vw = r.width || 1, vh = r.height || 1, s = screenScale();
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.imageSmoothingEnabled = false;
+    var dg = dungeonActive ? buildDungeon(dungeonActive) : null;
+    var list = [], items = [];
+
+    if (dg) {
+      ctx.drawImage(dg.bg, Math.round(-cam.x * s), Math.round(-cam.y * s), Math.round(dg.w * s), Math.round(dg.h * s));
+      list = dg.list;
+    } else if (mainBg) {
+      ctx.drawImage(mainBg, Math.round(-cam.x * s), Math.round(-cam.y * s), Math.round(WPX * s), Math.round(HPX * s));
+      list = mainStatics;
+    }
+    // 采集点光环
+    if (!dg) {
+      Object.keys(PIN_POS).forEach(function (id) {
+        var p = PIN_POS[id];
+        ctx.save(); ctx.globalAlpha = .55;
+        ctx.strokeStyle = P.glow; ctx.lineWidth = Math.max(1, 2 * s);
+        ctx.beginPath(); ctx.ellipse((p.x - cam.x) * s, (p.z - cam.y) * s, 22 * s, 10 * s, 0, 0, 6.2832); ctx.stroke();
+        ctx.restore();
+      });
+    }
+    // 玩家与 shim 动态节点
+    var pSprite = heroSprite(player.dir, player.walking && ((time * 6) | 0) % 2);
+    items.push({ kind: 'hero', z: player.z, canvas: pSprite, x: player.x, h: W.human });
+    collectShim(fakeScene, items, 0, 0, 0);
+    for (var i = 0; i < extraNodes.length; i++) collectShim(extraNodes[i], items, 0, 0, 0);
+    // 飞虫（漂浮）
+    bugs.forEach(function (b) {
+      var bx = b.userData.wx + Math.sin(time * 1.4 + b.userData.phase) * 14;
+      var bz = b.userData.wz + Math.cos(time * 1.1 + b.userData.phase) * 10;
+      items.push({ kind: 'bug', z: bz, canvas: b.canvas, x: bx, h: W.bug });
+    });
+    // Y 排序：静态自然物、建筑、玩家、动态实体同队列，保证正确遮挡
+    var all = [], n;
+    for (i = 0; i < list.length; i++) {
+      n = list[i];
+      if (n.x < cam.x - 80 || n.x > cam.x + cam.w + 80 || n.z < cam.y - 90 || n.z > cam.y + cam.h + 90) continue;
+      all.push({ z: n.z, kind: 'entry', ref: n });
+    }
+    for (i = 0; i < items.length; i++) all.push(items[i]);
+    all.sort(function (a, b) { return a.z - b.z; });
+
+    for (i = 0; i < all.length; i++) {
+      var it = all[i];
+      if (it.kind === 'entry') {
+        var e = it.ref, c = e.canvas;
+        var dx = Math.round((e.x - cam.x) * s - c.width * s / 2);
+        var dy = Math.round((e.z - cam.y) * s - c.height * s);
+        ctx.drawImage(c, dx, dy, Math.round(c.width * s), Math.round(c.height * s));
+      } else if (it.kind === 'npc') {
+        drawNpc(it, ctx, s);
+      } else if (it.canvas) {
+        var hw = Math.round(it.canvas.width * s), hh = Math.round(it.canvas.height * s);
+        ctx.drawImage(it.canvas, Math.round((it.x - cam.x) * s - hw / 2), Math.round((it.z - cam.y) * s - hh), hw, hh);
+      } else if (it.node) {
+        drawShim(it, ctx, s);
+      }
+    }
+    // 夜色与雨
+    if (wxNow.night > 0) {
+      ctx.fillStyle = 'rgba(24,34,60,' + (0.42 * wxNow.night) + ')';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+    if (wxNow.rain > 0) {
+      ctx.strokeStyle = 'rgba(180,220,255,' + (0.45 * wxNow.rain) + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (i = 0; i < 60; i++) {
+        var rx = (i * 73 + time * 260) % vw, ry = (i * 131 + time * 380) % vh;
+        ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 11);
+      }
+      ctx.stroke();
+    }
+  }
+
+  /* ---------------- 采集点屏幕定位（与 index.multifile.html 的 #spotHotspots 对齐） ---------------- */
+  function positionPins() {
+    var r = sceneEl.getBoundingClientRect();
+    Object.keys(PIN_POS).forEach(function (id) {
+      var p = PIN_POS[id], sc = toScreen(p.x, p.z, 14);
+      var inside = sc.x > 30 && sc.x < r.width - 30 && sc.y > 26 && sc.y < r.height - 16;
+      var pe = pinEls[id], ee = edgeEls[id];
+      if (pe) { pe.style.display = (inside && !dungeonActive) ? 'flex' : 'none'; pe.style.left = sc.x + 'px'; pe.style.top = sc.y + 'px'; }
+      if (ee) {
+        ee.style.display = (!inside && !dungeonActive) ? 'flex' : 'none';
+        var ex = Math.max(34, Math.min(r.width - 34, sc.x));
+        var ey = Math.max(34, Math.min(r.height - 34, sc.y));
+        ee.style.left = ex + 'px'; ee.style.top = ey + 'px';
+        var arw = ee.querySelector('.arw'), dst = ee.querySelector('.dst');
+        if (arw) arw.style.transform = 'rotate(' + Math.round(Math.atan2(sc.y - ey, sc.x - ex) * 180 / Math.PI) + 'deg)';
+        if (dst) dst.textContent = Math.round(Math.hypot(player.x - p.x, player.z - p.z)) + '米';
+      }
+    });
+    var layer = document.getElementById('spotHotspots');
+    if (!layer) return;
+    var kids = layer.children, i;
+    for (i = 0; i < kids.length; i++) {
+      (function (el) {
+        var id = el.getAttribute('data-s'), p = PIN_POS[id];
+        if (!p || dungeonActive) { el.style.display = 'none'; return; }
+        var sc = toScreen(p.x, p.z, 14);
+        var inside = sc.x > 30 && sc.x < r.width - 30 && sc.y > 26 && sc.y < r.height - 16;
+        if (el.classList.contains('edgePin')) {
+          el.style.display = inside ? 'none' : 'flex';
+          if (!inside) {
+            var cx = Math.max(34, Math.min(r.width - 34, sc.x));
+            var cy = Math.max(34, Math.min(r.height - 34, sc.y));
+            el.setAttribute('transform', 'translate(' + Math.round(cx) + ',' + Math.round(cy) + ')');
+          }
+        } else {
+          el.style.display = inside ? 'flex' : 'none';
+          el.setAttribute('transform', 'translate(' + Math.round(sc.x) + ',' + Math.round(sc.y) + ')');
+        }
+      })(kids[i]);
+    }
+  }
+
+  /* ---------------- 输入：点击移动 / 拖拽 / 缩放 ---------------- */
+  function worldAt(clientX, clientY) {
+    var r = sceneEl.getBoundingClientRect(), s = screenScale();
+    return { x: cam.x + (clientX - r.left) / s, z: cam.y + (clientY - r.top) / s };
+  }
+  function suppressClick() { return !!(window.__game && window.__game.input && window.__game.input.isClickSuppressed()); }
+  sceneEl.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    var p = worldAt(e.clientX, e.clientY);
+    drag = { sx: e.clientX, sy: e.clientY, camX: cam.x, camY: cam.y, moved: 0, id: e.pointerId };
+  });
+  sceneEl.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    if (drag.moved > 8) {
+      var s = screenScale();
+      cam.x = drag.camX - dx / s; cam.y = drag.camY - dy / s;
+      clampCam(); renderWorld(); positionPins();
+    }
+  });
+  sceneEl.addEventListener('pointerup', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var wasDrag = drag.moved > 8;
+    drag = null;
+    if (wasDrag) {
+      if (window.__game && window.__game.input) window.__game.input.suppressClick(220);
+      return;
+    }
+    if (suppressClick()) return;
+    var p = worldAt(e.clientX, e.clientY);
+    moveTarget = { x: p.x, z: p.z };
+    stick.active = false; stick.x = stick.y = 0;
+  });
+  sceneEl.addEventListener('pointercancel', function () { drag = null; });
+  sceneEl.addEventListener('wheel', function (e) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.12 : .89); }, { passive: false });
+
+  /* ---------------- 主循环 ---------------- */
+  function loop(ts) {
+    var dt = Math.min(.05, ((ts || 0) - lastTs) / 1000 || .016);
+    lastTs = ts || 0; time += dt;
+    // 天气读数
+    if (window.__game && window.__game.weather) {
+      var w = window.__game.weather();
+      wxNow.rain = w.rain || 0; wxNow.fog = w.fog || 0; wxNow.night = w.night || 0;
+    }
+    var speed = SC.move.stickSpeed * dt;
+    if (stick.active) {
+      var vx = stick.x, vy = stick.y;   // 保留摇杆幅度：轻推慢、满推快
+      player.x += vx * speed; player.z -= vy * speed;
+      player.walking = true;
+      player.dir = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'up' : 'down');
+      moveTarget = null;
+    } else if (moveTarget) {
+      var dx = moveTarget.x - player.x, dz = moveTarget.z - player.z;
+      var dist = Math.hypot(dx, dz);
+      if (dist < 2) { player.x = moveTarget.x; player.z = moveTarget.z; moveTarget = null; player.walking = false; }
+      else {
+        var step = Math.min(dist, speed * 1.15);
+        player.x += dx / dist * step; player.z += dz / dist * step;
+        player.walking = true;
+        player.dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : (dz > 0 ? 'down' : 'up');
+      }
+    } else player.walking = false;
+    player.x = Math.max(2, Math.min(WPX - 2, player.x));
+    player.z = Math.max(2, Math.min(HPX - 2, player.z));
+    // 镜头仅在玩家实际移动时跟随；拖拽平移后保持视角，不再被拉回玩家
+    if (moveTarget || stick.active) {
+      var f = 1 - Math.pow(.001, dt);
+      var tx = player.x - cam.w / 2, ty = player.z - cam.h / 2;
+      cam.x += (tx - cam.x) * f * .5; cam.y += (ty - cam.y) * f * .5;
+    }
+    clampCam();
+    renderWorld(); positionPins();
+    if (typeof updateNPCPositions === 'function') updateNPCPositions();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------------- 副本切换 ---------------- */
+  function enterDungeonScene(id) {
+    if (!DG_THEMES[id]) return;
+    dungeonActive = id;
+    var th = DG_THEMES[id];
+    fakeScene.background.value = id === 'shui' ? 0x8FD6E8 : id === 'shan' ? 0xB0CDA2 : 0xE8DCAA;
+    buildDungeon(id);
+    sceneEl.classList.add('in-dungeon');
+    cam.w = 300; sizeCanvas();
+    cam.x = th.center.x - cam.w / 2; cam.y = th.center.z - cam.h / 2;
+    clampCam(); applyCam();
+    return th.center;
+  }
+  function exitDungeonScene() {
+    dungeonActive = null;
+    sceneEl.classList.remove('in-dungeon');
+    fakeScene.background.value = 0xE8A81C;
+    cam.w = 340; sizeCanvas();
+    cam.x = player.x - cam.w / 2; cam.y = player.z - cam.h / 2;
+    clampCam(); applyCam();
+  }
+
+  /* ---------------- 对外桥（与 scene3d.js 等价） ---------------- */
+  var api = {
+    engine: 'scene2d-pixel',
+    addEntity: function (g) { if (!g) return; fakeScene.add(g); if (extraNodes.indexOf(g) < 0) extraNodes.push(g); },
+    removeEntity: function (g) { if (!g) return; fakeScene.remove(g); var i = extraNodes.indexOf(g); if (i >= 0) extraNodes.splice(i, 1); },
+    projectToScreen: projectNDC,
+    faceCamera: function () { /* 正交顶视无需朝向相机 */ },
+    scene: fakeScene,
+    camera: compatCamera,
+    renderer: { domElement: cvs },
+    hero: { get position() { return { x: player.x, y: 0, z: player.z }; } },
+    style: { sky: '#E8A81C' },
+    billboards: billboards, bugs: bugs, decor: decor, houses3d: houses3d,
+    cityZones: CITY_ZONES,
+    cityPlan: { scale: PLAN_S, px: PX, pz: PZ, plaza: PLAZA_C, plazaR: PLAZA_R,
+                wall: { l: WALL_L, r: WALL_R, t: WALL_T, b: WALL_B }, gateHalf: GATE_HALF },
+    get pitch() { return 90; },
+    scaleContract: function () {
+      return {
+        unit: T, pitchDeg: 90, fov: 0, spriteCos: 1, tilePx: SC.tile.px, tileWorld: SC.tile.world,
+        hero: { worldH: W.human, planeH: W.human },
+        world: W, variance: VAR, plinth: 0, npc: SC.npc, engine: 'scene2d-pixel',
+        houses: houses3d.map(function (g) { return { h: g.userData.worldH, zone: g.userData.cityZone }; }),
+        billboards: billboards.map(function (b) { return { key: b.userData.natureKey || '', worldH: b.userData.worldH, planeH: b.userData.planeH }; }),
+        bugs: bugs.map(function (b) { return { worldH: b.userData.worldH, planeH: b.userData.planeH }; })
+      };
+    },
+    getPlayer: function () { return { x: player.x, z: player.z, dir: player.dir, walking: !!moveTarget || stick.active }; },
+    moveTo: function (x, z) { moveTarget = { x: x, z: z }; },
+    setPlayerPos: function (x, z) { player.x = x; player.z = z; moveTarget = null; stick.active = false; stick.x = stick.y = 0; },
+    setStick: function (x, y) {
+      stick.x = Math.max(-1, Math.min(1, x || 0)); stick.y = Math.max(-1, Math.min(1, y || 0));
+      stick.active = Math.hypot(stick.x, stick.y) > .12;
+      if (!stick.active) stick.x = stick.y = 0; else moveTarget = null;
+    },
+    stopStick: function () { stick.x = stick.y = 0; stick.active = false; },
+    dirKeys: ['up', 'right', 'down', 'left'],
+    dirFrames: {
+      back: { image: heroSprite('up', 0) }, front: { image: heroSprite('down', 0) },
+      left: { image: heroSprite('left', 0) }, right: { image: heroSprite('right', 0) },
+      up: { image: heroSprite('up', 0) }, down: { image: heroSprite('down', 0) }
+    },
+    // 顶视正交固定横平竖直：旋转能力保留空实现，避免调用方报错
+    rotateBy: function () {}, setAzimuth: function () {}, getAzimuth: function () { return 0; },
+    beginDrag: function () {}, dragTo: function () { return false; }, endDrag: function () {},
+    enterDungeonScene: enterDungeonScene, exitDungeonScene: exitDungeonScene,
+    getDungeonScene: function () { return dungeonActive; },
+    getDungeonCenter: function (id) { var th = DG_THEMES[id]; return th ? { x: th.center.x, z: th.center.z } : null; },
+    snapCamTo: function (x, z) { cam.x = x - cam.w / 2; cam.y = z - cam.h / 2; clampCam(); applyCam(); },
+    zoomBy: zoomBy, fitCam: fitCam, applyCam: applyCam, clampCam: clampCam,
+    screenToWorld: function (cx, cy) { var r = sceneEl.getBoundingClientRect(), s = screenScale(); return { x: cam.x + (cx - r.left) / s, z: cam.y + (cy - r.top) / s }; },
+    worldToScreen: function (wx, wz) { var p = toScreen(wx, wz, 0), r = sceneEl.getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; },
+    rebuild: function () { rebuildMain(); applyCam(); }
+  };
+  // 覆盖宿主内嵌的旧 SVG 镜头函数，保证全局入口统一走 2D 像素引擎
+  window.applyCam = applyCam;
+  window.fitCam = fitCam;
+  window.clampCam = clampCam;
+  window.zoomBy = zoomBy;
+  window.panTo = function (wx, wy) { cam.x = wx - cam.w / 2; cam.y = wy - cam.h / 2; applyCam(); };
+  window.__scene3d = api;
+  window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: false, render: renderWorld, iso: null };
+  if (window.__game) {
+    var gs = {
+      engine: 'scene2d-pixel',
+      actor: { getPlayer: api.getPlayer, moveTo: api.moveTo, setPlayerPos: api.setPlayerPos, setStick: api.setStick, stopStick: api.stopStick },
+      view: { rotateBy: api.rotateBy, setAzimuth: api.setAzimuth, getAzimuth: api.getAzimuth,
+              snapCamTo: api.snapCamTo, beginDrag: api.beginDrag, dragTo: api.dragTo, endDrag: api.endDrag,
+              worldSize: { w: WPX, h: HPX }, zoomBy: zoomBy },
+      dungeon: { enter: enterDungeonScene, exit: exitDungeonScene, get: api.getDungeonScene, center: api.getDungeonCenter },
+      entity: { add: api.addEntity, remove: api.removeEntity, project: api.projectToScreen, face: api.faceCamera }
+    };
+    ['getPlayer', 'moveTo', 'setPlayerPos', 'setStick', 'stopStick',
+     'enterDungeonScene', 'exitDungeonScene', 'getDungeonScene', 'getDungeonCenter',
+     'snapCamTo', 'beginDrag', 'dragTo', 'endDrag',
+     'addEntity', 'removeEntity', 'projectToScreen', 'faceCamera'].forEach(function (k) { gs[k] = api[k]; });
+    window.__game.scene = gs;
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    sizeCanvas();
+    cam.x = player.x - cam.w / 2; cam.y = player.z - cam.h / 2;
+    fitCam();
+    window.addEventListener('resize', fitCam);
+    requestAnimationFrame(loop);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

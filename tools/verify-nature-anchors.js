@@ -1,74 +1,47 @@
-// 验证所有面片（自然素材/装饰）锚点稳定，不再逐帧上飘；并截图保留现场。
 const puppeteer = require('puppeteer-core');
-
+let pass = 0, fail = 0;
+function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++; console.log('  FAIL ' + m); } }
 (async () => {
-  const browser = await puppeteer.launch({
-    executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage']
+  const b = await puppeteer.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const p = await b.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.setViewport({ width: 1280, height: 900 });
+  await p.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded' });
+  await new Promise(r => setTimeout(r, 2600));
+  const sample = () => p.evaluate(() => {
+    const S = window.__scene3d;
+    return { billboards: S.billboards.map(b => ({
+      key: b.userData.natureKey || '?', x: b.x, z: b.z, h: b.userData.worldH,
+      w: b.canvas.width, ch: b.canvas.height
+    })) };
   });
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 900 });
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await new Promise(r => setTimeout(r, 3500)); // 等 nature 图片异步加载 + placeNature
-
-  const sample = () => page.evaluate(() => {
-    const S = window.__scene3d, cam = S.camera;
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-    return {
-      camUpY: up.y,
-      billboards: S.billboards.map(b => ({
-        key: b.userData.natureKey || b.userData.decorKey || '?',
-        isDecor: !!b.userData.decor,
-        hasAx: b.userData.ax != null && b.userData.az != null,
-        ax: b.userData.ax, az: b.userData.az,
-        x: b.position.x, y: b.position.y, z: b.position.z,
-        h: b.userData.h, sy: b.scale.y, baseOffset: b.userData.baseOffset || 0
-      }))
-    };
-  });
-
   const first = await sample();
-  await new Promise(r => setTimeout(r, 1500));
+  await new Promise(r => setTimeout(r, 1200));
   const second = await sample();
-
-  // 相机静止时锚点与缩放都应固定；逐帧累加会让 y 单调增长。
-  let drifting = 0, missingAnchor = 0, badHeight = 0;
-  const driftExamples = [], badExamples = [];
-  const byKey = {};
+  let drift = 0;
   first.billboards.forEach((a, i) => {
-    const b = second.billboards[i];
-    byKey[a.key] = (byKey[a.key] || 0) + 1;
-    if (!a.hasAx) missingAnchor++;
-    const dy = Math.abs(b.y - a.y);
-    const dx = Math.hypot(b.x - a.x, b.z - a.z);
-    if (dy > 0.6 || dx > 0.6) {
-      drifting++;
-      if (driftExamples.length < 8) driftExamples.push({ key: a.key, dx: +dx.toFixed(1), dy: +dy.toFixed(1) });
-    }
-    // 面片中心高度应等于 camUpY * 视觉半高（贴地）。
-    // decor 几何体是 1×1 单位面片，scale.y 已是实际高度；nature 用 h×aspect 几何体，实际高度 = h*scale.y。
-    const visualH = a.isDecor ? b.sy : a.h * b.sy;
-    const expected = a.baseOffset + second.camUpY * visualH / 2;
-    if (Math.abs(a.y - expected) > 1.2) {
-      badHeight++;
-      if (badExamples.length < 8) badExamples.push({ key: a.key, actual: +a.y.toFixed(1), expected: +expected.toFixed(1) });
-    }
+    const c = second.billboards[i];
+    if (Math.abs(a.x - c.x) > .01 || Math.abs(a.z - c.z) > .01) drift++;
   });
-
-  await page.screenshot({ path: 'C:/Users/Administrator/WorkBuddy/2026-12-07-18-30-02/.shots/nature-anchors.png' });
-
-  const checks = [];
-  const check = (name, ok, detail) => checks.push({ name, ok, detail });
-  check('所有面片具备固定世界锚点', missingAnchor === 0, '缺失锚点 ' + missingAnchor + ' 个');
-  check('面片位置不再逐帧漂移', drifting === 0, '漂移 ' + drifting + ' 个 ' + JSON.stringify(driftExamples));
-  check('面片底边贴地', badHeight === 0, '高度异常 ' + badHeight + ' 个 ' + JSON.stringify(badExamples));
-  check('自然素材已加载', (byKey.osmanthus || 0) > 10 && (byKey.bamboo || 0) > 10, JSON.stringify(byKey));
-  check('零页面错误', errors.length === 0, errors.join(' | '));
-
-  console.log(JSON.stringify({ checks, byKey, total: first.billboards.length, camUpY: first.camUpY }, null, 2));
-  await browser.close();
-  process.exit(checks.every(c => c.ok) ? 0 : 1);
-})().catch(e => { console.error(e); process.exit(2); });
+  const byKey = first.billboards.reduce((m, x) => (m[x.key] = (m[x.key] || 0) + 1, m), {});
+  const W = await p.evaluate(() => window.SCALE.world);
+  const badH = first.billboards.filter(x => {
+    if (x.key === 'treeRound' || x.key === 'osmanthus') return x.h < W.tree - .1 || x.h > W.tree * 1.25;
+    if (x.key === 'treePine') return x.h < W.tree * .8 || x.h > W.tree * 1.25;
+    if (x.key === 'bamboo') return x.h < W.bamboo - .1 || x.h > W.bamboo * 1.6;
+    if (x.key === 'bush') return x.h < W.bush - .1 || x.h > W.bush * 1.2;
+    return false;
+  });
+  console.log('=== 2D 顶视自然物锚点契约 ===');
+  ok(first.billboards.length >= 100 && first.billboards.length === second.billboards.length,
+     '自然精灵 ' + first.billboards.length + ' 个，数量稳定');
+  ok(drift === 0, '全部精灵世界锚点逐帧固定（漂移 ' + drift + '）');
+  ok(first.billboards.every(x => x.canvas !== null && x.ch > 0 && x.h > 0), '每个精灵都有有效像素画布与高度');
+  ok(badH.length === 0, '全部高度来自 SCALE.world 标准区间（异常 ' + badH.length + '）');
+  ok(byKey.treeRound > 10 && byKey.bamboo > 5 && byKey.osmanthus > 5, '圆冠树/竹子/桂花树密林已生成: ' + JSON.stringify(byKey));
+  ok(errs.length === 0, '零页面错误');
+  console.log('结果: ' + pass + ' PASS / ' + fail + ' FAIL');
+  await p.screenshot({ path: '.shots/nature-anchors.png' });
+  await b.close();
+  process.exit(fail ? 1 : 0);
+})();

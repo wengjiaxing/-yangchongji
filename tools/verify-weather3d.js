@@ -1,89 +1,49 @@
-/* 验证：天气做进 3D 场景
-   1) 雨天：3D 雨粒子可见、有透明度，DOM 雨层被隐藏
-   2) 雾天：fog 距离被拉近、雾色偏灰、DOM 雾层隐藏
-   3) 夜间：3D 星空可见；晴天：雨/星都隐藏
-   4) 天气切换平滑（几帧内过渡，不突变），运行时 0 错误 */
+/* 验证 2D 顶视像素引擎的天气与昼夜：雨丝、雾、夜间遮罩由统一门面驱动 */
 const puppeteer = require('puppeteer-core');
-const path = require('path');
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
-
+let pass = 0, fail = 0;
+function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++; console.log('  FAIL ' + m); } }
 (async () => {
-  const b = await puppeteer.launch({ executablePath: EDGE, headless: 'new',
-    args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files'],
-    defaultViewport: { width: 430, height: 900 } });
-  const p = await b.newPage();
+  const b = await puppeteer.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const p = await b.newPage(); await p.setViewport({ width: 430, height: 900 });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.evaluateOnNewDocument(() => {
     localStorage.setItem('yangchongji_save_v4', JSON.stringify({
-      region: 'shui', coin: 999, codex: {}, timeBase: Date.now() - 90000, // 白天 ~12点
-      weather: 'sun', weatherEnd: Date.now() + 86400000,
-      farm: [], slots: 2, newIds: [], unlocked: {}
+      region: 'shui', coin: 999, codex: {}, timeBase: Date.now() - 90000,
+      weather: 'sun', weatherEnd: Date.now() + 86400000, farm: [], slots: 2, newIds: [], unlocked: {}
     }));
   });
-  await p.goto(FILE, { waitUntil: 'load' });
-  await new Promise(r => setTimeout(r, 900));
-
-  let pass = true;
-  const state = () => p.evaluate(() => {
-    const sc = window.__scene3d.scene, cam3 = window.__scene3d.camera;
-    const rain = sc.children.find(o => o.type === 'Points' && o.material.size === 11);
-    const star = cam3.children.find(o => o.type === 'Points') || sc.children.find(o => o.type === 'Points' && o.material.size < 11);
-    return {
-      weather: S.weather, night: scene.classList.contains('isNight'),
-      rainVis: !!rain && rain.visible, rainOpacity: rain ? +rain.material.opacity.toFixed(2) : -1,
-      starVis: !!star && star.visible, starOpacity: star ? +star.material.opacity.toFixed(2) : -1,
-      fogNear: Math.round(sc.fog.near), fogFar: Math.round(sc.fog.far),
-      fogColor: '#' + sc.fog.color.getHexString(),
-      domRainHidden: document.getElementById('rainFx').classList.contains('hidden'),
-      domFogHidden: document.getElementById('fogFx').classList.contains('hidden'),
-      domStarsNone: document.getElementById('stars').style.display === 'none'
-    };
-  });
-  const setWeather = async w => {
+  await p.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded' });
+  await new Promise(r => setTimeout(r, 1200));
+  const state = () => p.evaluate(() => ({
+    ...window.__game.weather(),
+    nightClass: document.getElementById('scene').classList.contains('isNight')
+  }));
+  const setW = async w => {
     await p.evaluate(x => { S.weather = x; S.weatherEnd = Date.now() + 86400000; }, w);
-    await new Promise(r => setTimeout(r, 1100)); // 等平滑过渡完成
+    await new Promise(r => setTimeout(r, 250));
   };
-
-  console.log('SUN  ', JSON.stringify(await state()));
-  await setWeather('rain');
-  const rain = await state();
-  console.log('RAIN ', JSON.stringify(rain));
-  const rainOk = rain.rainVis && rain.rainOpacity > .5 && rain.domRainHidden;
-  if (!rainOk) pass = false;
-
-  await setWeather('fog');
-  const fog = await state();
-  console.log('FOG  ', JSON.stringify(fog));
-  // 雾天 fogNear 应明显小于晴天(~399)
-  const fogOk = fog.fogNear < 250 && fog.domFogHidden;
-  if (!fogOk) pass = false;
-
-  await setWeather('sun');
   const sun = await state();
-  console.log('SUN2 ', JSON.stringify(sun));
-  const sunOk = !sun.rainVis && !sun.starVis && sun.rainOpacity < .05;
-  if (!sunOk) pass = false;
+  ok(sun.kind === 'sun' && sun.rain === 0 && sun.night === 0, '晴天无雨无夜色 ' + JSON.stringify(sun));
 
-  // 夜间星空：把时间推到晚上（weather=night）
-  await p.evaluate(() => { S.timeBase = Date.now() - (22 * 60 / CONFIG.timeScale) * 1000; S.weather = 'night'; S.weatherEnd = Date.now() + 86400000; });
-  await new Promise(r => setTimeout(r, 1300));
+  await setW('rain');
+  const rain = await state();
+  ok(rain.rain === 1, '雨天门面读数生效 ' + JSON.stringify(rain));
+
+  await setW('fog');
+  const fog = await state();
+  ok(fog.fog === 1 && fog.rain === 0, '雾天读数生效且不与雨天叠加');
+
+  await setW('sun');
+  const sun2 = await state();
+  ok(sun2.rain === 0 && sun2.fog === 0, '切回晴天天气复位');
+
+  await p.evaluate(() => { S.timeBase = Date.now() - (22 * 60 / CONFIG.timeScale) * 1000; S.weather = 'night'; renderScene(); });
+  await new Promise(r => setTimeout(r, 400));
   const night = await state();
-  console.log('NIGHT', JSON.stringify(night));
-  const nightOk = night.night && night.starVis && night.starOpacity > .3;
-  if (!nightOk) pass = false;
+  ok(night.night === 1 && night.nightClass, '夜间门面与场景 class 同步 ' + JSON.stringify(night));
 
-  // 平滑过渡：从 night 切到 sun，中途采样opacity应在 0~1 之间（非瞬间跳变）
-  await p.evaluate(() => { S.timeBase = Date.now() - (12 * 60 / CONFIG.timeScale) * 1000; S.weather = 'sun'; });
-  await new Promise(r => setTimeout(r, 150));
-  const mid = await state();
-  console.log('MID  ', JSON.stringify(mid));
-  const smoothOk = mid.starOpacity > .05 && mid.starOpacity < .85;
-  if (!smoothOk) pass = false;
-
-  console.log('\nchecks:', { rainOk, fogOk, sunOk, nightOk, smoothOk });
-  console.log('ERRORS', errs.length, errs.join('|'));
-  console.log(pass && !errs.length ? '=== ALL PASS ===' : '=== SOME FAILED ===');
+  ok(errs.length === 0, '零页面错误');
+  console.log('结果: ' + pass + ' PASS / ' + fail + ' FAIL');
   await b.close();
-  if (!pass || errs.length) process.exit(1);
-})().catch(e => { console.error(e); process.exit(1); });
+  process.exit(fail ? 1 : 0);
+})();

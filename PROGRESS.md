@@ -769,3 +769,24 @@
 - 游戏内经 Lambert 光照补偿：草地 `#dc9312` / 中调 `#ba7510`；绿草簇 `#156B34`+`#4EC83B`、暖石板 `#D8C9A6`、亮蓝池水 `#0D8ED6`+`#6FE0EA`，与参考图秋日像素调一致。
 - 采用程序化 16px tile 而非直接贴 2048² 大图：无接缝、无缩放糊边、零额外加载，并与既有像素精灵共用同一色板。
 - 重建 `index.html`（6.22MB）；`.shots/city-relayout-overview.png` 截图核对；`verify-pixel-tiles` 6/6 与 31 套现行回归全绿。
+
+## v2.23 彻底转 2D 顶视像素引擎（默认渲染范式切换）
+
+### 决策依据
+- 用户反馈「是不是因为我们是3D的，所以看着很奇怪」；经实机截图与 A/B 正交对照确认：违和感来自 PerspectiveCamera 透视 + 真 3D 建筑 + 面片自然物 + 像素地面混搭，而非 tile 颜色本身。
+- 用户问卷明确选择：**彻底转 2D 顶视像素引擎**。
+
+### 新增模块与默认链路
+- `assets/three2d-shim.js`：最小 `THREE` 2D 垫片（Vector3/Group/Mesh/Geometry/Material/CanvasTexture/Color），`rpg.js` 的 ~30 处 `THREE.*` 调用零改动兼容，由渲染层 collect 后按 Y 排序绘制；带 `userData.humanH` 的店面 NPC 自动改绘像素小人。
+- `assets/pixel2d-art.js`：零 Three.js 依赖的纯 Canvas 2D 像素美术库，21 色秋日色板、6 种 16px 无缝 tile（草地/石板路/广场/泥土/农田/水面）、14 类精灵（圆冠树/桂花树/松树/竹子/灌木/草簇/石头/树桩/像素小人/摊位/城门/城墙段/民居/大殿/钟楼），核心为点状分层树冠 `leafyCrown()` 与 1px 暗描边。
+- `assets/city-plan-data.js`：由 `tools/build-city-plan-editor.py` 从 `city-plan-data.json` 生成，主城 14 层 / 60 对象与编辑器同源；`PX/PZ` 线性映射到世界坐标（`26*T+(px-900)*0.4`）。
+- `scene2d-pixel.js`：正交 90° 顶视默认引擎，固定横平竖直方格、零透视、零旋转；预渲染主城地面/道路/广场/师门庭院/农田/池塘/河流/石桥，Y 排序绘制城墙、城门、建筑、摊位、传送门、钟楼、四柱亭与密林飞虫；独立副本地图 `shui/shan/tian`；保留 `#hotLayer` / `.pin` / `.edgePin` DOM 契约、摇杆幅度速度、点击移动、镜头跟随、天气/昼夜遮罩与边缘标距离。
+- `assets/manifest.js` 默认清单改为 `SCALE → three2d-shim → pixel2d-art → city-plan-data → characters/* → scene2d-pixel → rpg`，移除 `three.min.js` 与 `scene3d.js`；`?scene2d=1` 保留旧瓦片 2D 回退。
+- `index.multifile.html` 的 `__game` 新增 `weather()`（`{kind,rain,fog,night,hour}`），供 2D 层读取天气与游戏小时。
+- `scene2d-pixel.js` 的 `scaleContract()` 声明 90° 正交 / `spriteCos=1` / 高度 1:1，所有建筑、树、竹、草、NPC 高度继续从 `SCALE.world` 派生。
+
+### 回归与视觉核对
+- 改写 2D 契约脚本：`verify-scale-contract`、`verify-pixel-tiles`、`verify-pixel-buildings`、`verify-nature-anchors`、`verify-city-foundation`、`verify-camera-npc`、`verify-weather3d`；适配 `verify-drag-codex`、`verify-edge-pins`、`verify-hotspot`、`verify-joystick`、`verify-city-relayout`；旧 3D 透视脚本 `verify-g3d` / `verify-ghibli` / `verify-three-fixes` 标记 `[RETIRED]`。
+- 收尾修复：拖拽后镜头不再被主循环拉回玩家；边缘标距离单位对齐脚本约定（米）；主城分区断言对齐规划真源；夜间测试同步 `renderScene()`。
+- `python build-standalone.py` 重建 `index.html`（5.60 MB）；33 套 `tools/verify-*.js` 全绿（33 OK / 0 ISSUE），`audit-deps.py --check` 9 条硬边界 PASS，零页面错误；`.shots/pixel2d-overview.png` / `pixel2d-plaza.png` / `pixel2d-shops.png` 截图核对通过。
+- `ARCHITECTURE.md` 与 `dependency-map.svg` 同步更新；已提交并推送远端。

@@ -1,6 +1,6 @@
 <svg viewBox="0 0 680 568" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
-<title>养虫记分层依赖关系图（S1–S4 已解耦）</title>
-<desc>展示 L3 表现宿主、L2 玩法业务、L1 场景渲染、L0 契约真源四层，统一门面 window.__game 贯穿全部跨层通信，旧桥保留兼容别名。</desc>
+<title>养虫记分层依赖关系图（S1–S4 已解耦 · v2.23 默认 2D 顶视像素）</title>
+<desc>展示 L3 表现宿主、L2 玩法业务、L1 场景渲染、L0 契约真源四层，统一门面 window.__game 贯穿全部跨层通信，默认引擎为 scene2d-pixel.js，旧桥保留兼容别名。</desc>
 <style>
   :root{--bg:#fbfaf7;--node-bg:#eef5fc;--node-border:#a9c9e8;--node-text:#20364d;--node-text-sub:#4d6580;--node-green-bg:#eef8ee;--node-green-border:#9fd1a3;--node-green-text:#245c2c;--node-green-sub:#3e7347;--line:#2f7fd1;--fg:#2b3440}
   text{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
@@ -24,24 +24,24 @@
 </g>
 <g>
   <rect x="40" y="272" width="600" height="64" rx="12" fill="var(--node-bg)" stroke="var(--node-border)" stroke-width="0.5"/>
-  <text class="th" x="60" y="296" fill="var(--node-text)" dominant-baseline="central">L1 场景渲染 · scene3d.js / scene2.js</text>
-  <text class="ts" x="60" y="318" fill="var(--node-text-sub)" dominant-baseline="central">3D 主城 · 2D 唯一回退（?scene2d=1）· 能力分组注册到 __game.scene</text>
+  <text class="th" x="60" y="296" fill="var(--node-text)" dominant-baseline="central">L1 场景渲染 · scene2d-pixel.js（默认）</text>
+  <text class="ts" x="60" y="318" fill="var(--node-text-sub)" dominant-baseline="central">正交90°顶视像素 · three2d-shim/pixel2d-art · 能力分组注册到 __game.scene</text>
 </g>
 <g>
   <rect x="40" y="388" width="600" height="64" rx="12" fill="var(--node-bg)" stroke="var(--node-border)" stroke-width="0.5"/>
   <text class="th" x="60" y="412" fill="var(--node-text)" dominant-baseline="central">L0 契约真源 · assets/*</text>
-  <text class="ts" x="60" y="434" fill="var(--node-text-sub)" dominant-baseline="central">SCALE.js 尺寸真源 · manifest.js 加载清单 · CONFIG 虫种 · HERO_* 角色像素</text>
+  <text class="ts" x="60" y="434" fill="var(--node-text-sub)" dominant-baseline="central">SCALE.js 尺寸真源 · manifest.js 加载清单 · city-plan-data.js 主城规划 · HERO_* 角色像素</text>
 </g>
 <line x1="95" y1="104" x2="95" y2="152" stroke="var(--line)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
 <text class="ts" x="112" y="130" fill="var(--fg)" dominant-baseline="central">__game.ui / state.{wallet,codex,social,region,species}</text>
 <line x1="95" y1="220" x2="95" y2="268" stroke="var(--line)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
 <text class="ts" x="112" y="246" fill="var(--fg)" dominant-baseline="central">__game.scene.{actor,view,dungeon,entity} · 不碰 scene/camera</text>
 <line x1="95" y1="336" x2="95" y2="384" stroke="var(--line)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
-<text class="ts" x="112" y="362" fill="var(--fg)" dominant-baseline="central">SCALE / HERO_PIXELS / HERO_VIEWS / THREE</text>
+<text class="ts" x="112" y="362" fill="var(--fg)" dominant-baseline="central">SCALE / PIXEL2D / __CITY_PLAN__ / HERO_*（引擎零 THREE 依赖）</text>
 <g>
   <rect x="40" y="472" width="600" height="76" rx="12" fill="var(--node-green-bg)" stroke="var(--node-green-border)" stroke-width="0.5"/>
-  <text class="th" x="60" y="492" fill="var(--node-green-text)" dominant-baseline="central">S1–S4 已收敛 · 9 条硬边界全部通过 · 32 套回归全绿</text>
+  <text class="th" x="60" y="492" fill="var(--node-green-text)" dominant-baseline="central">S1–S4 已收敛 · 9 条硬边界全部通过 · 33 套回归全绿</text>
   <text class="ts" x="60" y="514" fill="var(--node-green-sub)" dominant-baseline="central">旧桥 __wallet/__codex/__social/__skipClick 等代理到门面 · 双存档 key 不变 · 无反向越层边</text>
-  <text class="ts" x="60" y="534" fill="var(--node-green-sub)" dominant-baseline="central">内嵌 744 行等距 SVG 已并入 scene2.js · 显隐改事件驱动 · 构建清单唯一</text>
+  <text class="ts" x="60" y="534" fill="var(--node-green-sub)" dominant-baseline="central">?scene2d=1 旧瓦片回退 · 显隐事件驱动 · 规划与构建清单唯一</text>
 </g>
 </svg>

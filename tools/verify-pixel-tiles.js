@@ -1,61 +1,40 @@
 const puppeteer = require('puppeteer-core');
-
+const fs = require('fs');
+const artSrc = fs.readFileSync('assets/pixel2d-art.js', 'utf8');
+let pass = 0, fail = 0;
+function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++; console.log('  FAIL ' + m); } }
 (async () => {
-  const browser = await puppeteer.launch({
-    executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage']
-  });
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 900 });
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.evaluate(() => {
-    const KEY = 'yangchongji_save_v4';
-    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    s.timeBase = Date.now() - (600 / 8) * 1000;
-    s.weather = 'sun'; s.weatherEnd = 0;
-    localStorage.setItem(KEY, JSON.stringify(s));
-  });
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+  const b = await puppeteer.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const p = await b.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.setViewport({ width: 1280, height: 900 });
+  await p.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded' });
   await new Promise(r => setTimeout(r, 2200));
-
-  const data = await page.evaluate(() => {
-    const S = window.__scene3d;
-    const P = S.pixel;
-    const zoneMeshes = [];
-    S.scene.traverse(o => { if (o.userData && o.userData.cityZone && !o.userData.ghHouse && S.houses3d.indexOf(o) < 0) zoneMeshes.push(o); });
-    return {
-      paletteCount: Object.keys(P.palette).length,
-      paletteKeys: Object.keys(P.palette),
-      tileKeys: Object.keys(P.tex),
-      filters: Object.keys(P.tex).map(k => ({
-        k,
-        mag: P.tex[k].magFilter === THREE.NearestFilter,
-        min: P.tex[k].minFilter === THREE.NearestFilter,
-        mip: P.tex[k].generateMipmaps === false
-      })),
-      zoneMeshCount: zoneMeshes.length,
-      zoneMapped: zoneMeshes.filter(m => m.material && m.material.map).length,
-      zoneTint: zoneMeshes.filter(m => m.material && m.material.transparent && m.material.depthWrite === false).length,
-      cssPixelated: document.getElementById('mapCanvas3d').style.imageRendering === 'pixelated',
-      zones: S.cityZones.map(z => z.id + ':' + (z.tile || ('tint#' + z.color.toString(16))))
+  const d = await p.evaluate(() => {
+    const A = window.PIXEL2D, P = A.P, T = A.tiles;
+    const main = k => {
+      const c = T[k]; if (!c) return null;
+      const q = c.getContext('2d').getImageData(0, 0, 1, 1).data;
+      return '#' + [q[0], q[1], q[2]].map(v => v.toString(16).padStart(2, '0')).join('');
     };
+    return { names: Object.keys(T), sizes: Object.keys(T).map(k => [T[k].width, T[k].height]),
+             colorCount: Object.keys(P).length, grass: main('grass'), stone: main('stone'), water: main('water'),
+             tilePx: window.SCALE.tile.px,
+             pixelated: document.getElementById('mapCanvas').style.imageRendering === 'pixelated' };
   });
-
-  const checks = [];
-  const check = (name, ok, detail) => checks.push({ name, ok, detail });
-  check('统一色板 24 色', data.paletteCount === 24, data.paletteCount + ' 色');
-  check('7 种像素 tile 齐全', ['grass','stone','plaza','dirt','farm','water','boundary'].every(k => data.tileKeys.includes(k)), data.tileKeys.join(','));
-  check('全部 tile 使用 Nearest 过滤', data.filters.every(f => f.mag && f.min && f.mip), JSON.stringify(data.filters.filter(f => !(f.mag && f.min && f.mip))));
-  check('广场石板 + 淡色功能区', data.zoneMeshCount === 7 && data.zoneMapped === 1 && data.zoneTint === 6,
-    '贴图区=' + data.zoneMapped + '，淡色区=' + data.zoneTint + '，总=' + data.zoneMeshCount);
-  check('画布启用像素化缩放', data.cssPixelated, String(data.cssPixelated));
-  check('零页面错误', errors.length === 0, errors.join(' | '));
-
-  console.log(JSON.stringify({ checks, zones: data.zones, paletteKeys: data.paletteKeys }, null, 2));
-  await page.screenshot({ path: 'C:/Users/Administrator/WorkBuddy/2026-12-07-18-30-02/.shots/pixel-tiles.png' });
-  await browser.close();
-  if (checks.some(c => !c.ok)) process.exit(1);
-})().catch(e => { console.error(e); process.exit(1); });
+  console.log('=== 2D 顶视像素 tile 契约 ===');
+  ok(d.names.length >= 6 && ['grass', 'stone', 'plaza', 'dirt', 'farm', 'water'].every(k => d.names.includes(k)),
+     '6 种基础 tile 齐备: ' + d.names.join(','));
+  ok(d.sizes.every(s => s[0] === d.tilePx && s[1] === d.tilePx), '全部 tile 为 ' + d.tilePx + '×' + d.tilePx + ' 硬边像素');
+  ok(d.colorCount <= 32, '统一色板 24 基础 + 少量 2D 扩展，封顶 32（当前 ' + d.colorCount + '）');
+  ok(d.grass.toLowerCase() === '#e8a81c', '草地主色为秋日金黄 ' + d.grass);
+  ok(d.stone.toLowerCase() === '#d8c9a6', '道路为暖石板 ' + d.stone);
+  ok(d.water.toLowerCase() === '#0d8ed6', '水面为亮蓝 ' + d.water);
+  ok(d.pixelated, '画布启用像素化缩放（image-rendering: pixelated）');
+  ok(!artSrc.includes('THREE.'), '美术库零 Three.js 依赖');
+  ok(errs.length === 0, '零页面错误');
+  console.log('结果: ' + pass + ' PASS / ' + fail + ' FAIL');
+  await p.screenshot({ path: '.shots/pixel-tiles.png' });
+  await b.close();
+  process.exit(fail ? 1 : 0);
+})();

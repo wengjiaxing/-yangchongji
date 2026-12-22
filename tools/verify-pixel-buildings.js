@@ -1,78 +1,36 @@
 const puppeteer = require('puppeteer-core');
-
+let pass = 0, fail = 0;
+function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++; console.log('  FAIL ' + m); } }
 (async () => {
-  const browser = await puppeteer.launch({
-    executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage']
-  });
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 900 });
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.evaluate(() => {
-    const KEY = 'yangchongji_save_v4';
-    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    s.timeBase = Date.now() - (600 / 8) * 1000;
-    s.weather = 'sun'; s.weatherEnd = 0;
-    localStorage.setItem(KEY, JSON.stringify(s));
-  });
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+  const b = await puppeteer.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const p = await b.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.setViewport({ width: 1280, height: 900 });
+  await p.goto('http://127.0.0.1:8770/index.html?quick=1', { waitUntil: 'domcontentloaded' });
   await new Promise(r => setTimeout(r, 2200));
-
-  const base = await page.evaluate(() => {
-    const S = window.__scene3d;
-    const decorKeys = {};
-    S.decor.forEach(m => { decorKeys[m.userData.decorKey] = (decorKeys[m.userData.decorKey] || 0) + 1; });
-    return {
-      houseCount: S.houses3d.length,
-      houseMeshes: S.houses3d.map(g => g.children.filter(o => o.isMesh).length),
-      ghHouseBillboards: S.billboards.filter(m => m.userData.ghHouse).length,
-      decorCount: S.decor.length, decorKeys,
-      pitch: +(S.pitch * 180 / Math.PI).toFixed(1)
-    };
+  const d = await p.evaluate(() => {
+    const S = window.__scene3d, W = window.SCALE.world, V = window.SCALE.variance;
+    const allowed = [0, 1, 2].map(i => W.house * (1 + i * V.houseStep)).concat([W.hall, W.church]);
+    const bad = S.houses3d.filter(h => !allowed.some(v => Math.abs(h.userData.worldH - v) < .05));
+    const sizes = S.houses3d.map(h => [h.canvas.width, h.canvas.height]);
+    return { count: S.houses3d.length, bad: bad.length,
+             minW: Math.min(...sizes.map(s => s[0])), maxW: Math.max(...sizes.map(s => s[0])),
+             noCanvas: S.houses3d.filter(h => !h.canvas || !h.canvas.width).length,
+             pitch: S.pitch,
+             planLayers: window.__CITY_PLAN__ ? window.__CITY_PLAN__.layers.length : 0,
+             planObjects: window.__CITY_PLAN__ ? window.__CITY_PLAN__.objects.length : 0,
+             decorKeys: Object.keys(S.decor.reduce((a, x) => (a[x.userData.decorKey || '?'] = 1, a), {})) };
   });
-
-  const rotations = [];
-  for (const deg of [0, 45, 90, 180, 270]) {
-    await page.evaluate(d => window.__scene3d.setAzimuth(d * Math.PI / 180), deg);
-    await new Promise(r => setTimeout(r, 180));
-    const m = await page.evaluate(() => {
-      const S = window.__scene3d, cam = S.camera;
-      const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-      const decorAligned = S.decor.every(o => {
-        const u = new THREE.Vector3(0, 1, 0).applyQuaternion(o.quaternion);
-        return u.dot(camUp) > .999;
-      });
-      const houseQuat = S.houses3d[0].quaternion;
-      return {
-        deg: Math.round(S.getAzimuth() * 180 / Math.PI),
-        decorAligned,
-        houseQuat: [houseQuat.x, houseQuat.y, houseQuat.z, houseQuat.w].map(v => +v.toFixed(4))
-      };
-    });
-    rotations.push(m);
-    if (deg === 0 || deg === 90) {
-      await page.screenshot({ path: 'C:/Users/Administrator/WorkBuddy/2026-12-07-18-30-02/.shots/pixel-buildings-' + deg + '.png' });
-    }
-  }
-
-  const checks = [];
-  const check = (name, ok, detail) => checks.push({ name, ok, detail });
-  check('建筑已改为真 3D', base.houseCount >= 25 && base.houseMeshes.every(n => n >= 8),
-    base.houseCount + ' 栋，每栋 ' + Math.min(...base.houseMeshes) + '~' + Math.max(...base.houseMeshes) + ' 个网格');
-  check('建筑不再走面片跟随镜头', base.ghHouseBillboards === 0, '面片中的建筑数=' + base.ghHouseBillboards);
-  check('草丛/野花/灌木面片保留', base.decorCount >= 150 && base.decorKeys.grassTuft > 0 && base.decorKeys.flower > 0 && base.decorKeys.bush > 0,
-    '共 ' + base.decorCount + '：' + JSON.stringify(base.decorKeys));
-  check('装饰面片跟随镜头', rotations.every(r => r.decorAligned), rotations.map(r => r.decorAligned).join(' / '));
-  const q0 = JSON.stringify(rotations[0].houseQuat);
-  check('3D 建筑不随镜头翻转', rotations.every(r => JSON.stringify(r.houseQuat) === q0),
-    rotations.map(r => r.houseQuat.join(',')).join(' | '));
-  check('俯角保持 38 度', Math.abs(base.pitch - 38) < .5, base.pitch + '°');
-  check('零页面错误', errors.length === 0, errors.join(' | '));
-
-  console.log(JSON.stringify({ checks, base, rotations }, null, 2));
-  await browser.close();
-  if (checks.some(c => !c.ok)) process.exit(1);
-})().catch(e => { console.error(e); process.exit(1); });
+  console.log('=== 2D 顶视像素建筑契约 ===');
+  ok(d.count >= 25, '建筑精灵 ' + d.count + ' 栋（≥25）');
+  ok(d.bad === 0, '全部建筑高度来自 SCALE.world 标准表（异常 ' + d.bad + '）');
+  ok(d.noCanvas === 0 && d.minW > 10, '每栋建筑都有有效像素画布（宽 ' + d.minW + '~' + d.maxW + '）');
+  ok(d.pitch === 90, '正交顶视锁定 90°（无透视、无镜头翻转）');
+  ok(d.planLayers === 14 && d.planObjects === 60, '主城规划真源 14 层 / 60 对象');
+  ok(d.decorKeys.includes('stall') && d.decorKeys.includes('wall'), '摊位与城墙归入装饰层，不混入建筑契约');
+  ok(errs.length === 0, '零页面错误');
+  console.log('结果: ' + pass + ' PASS / ' + fail + ' FAIL');
+  await p.screenshot({ path: '.shots/pixel-buildings.png' });
+  await b.close();
+  process.exit(fail ? 1 : 0);
+})();

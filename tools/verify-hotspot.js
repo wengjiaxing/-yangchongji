@@ -58,7 +58,9 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
 
   // 4) 角色走路帧是否切换
   await p.evaluate(() => document.getElementById('spotView').classList.remove('show'));
-  await p.evaluate(() => { const s = window.__scene3d; const frames = (s.dirFrames && s.dirFrames.back) || s.heroFrames || [];
+  await p.evaluate(() => { const s = window.__scene3d;
+    const frames = Array.isArray(s.dirFrames) ? s.dirFrames :
+      ((s.dirFrames && s.dirFrames.back) ? [s.dirFrames.back] : (s.heroFrames || []));
     window.__frameHashes = frames.map(t => {
     const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height;
     c.getContext('2d').drawImage(t.image, 0, 0);

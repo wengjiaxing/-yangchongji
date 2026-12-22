@@ -27,5 +27,11 @@ assert '__PLAN_JSON__' not in html and '__PLAN_SVG__' not in html
 out = os.path.join(BASE, 'city-plan-editor.html')
 with open(out, 'w', encoding='utf-8') as f:
     f.write(html)
-print('city-plan-editor.html %d bytes | %d layers | %d objects' % (
-    len(html.encode('utf-8')), len(plan['layers']), len(plan['objects'])))
+# 运行时 JS 数据真源：2D 顶视像素引擎与规划编辑器共用同一份坐标
+js = ('/* 由 city-plan-data.json 自动生成，请勿手改；运行 python tools/build-city-plan-editor.py 重建 */\n'
+      'window.__CITY_PLAN__ = ' + json.dumps(plan, ensure_ascii=False, separators=(',', ':')) + ';\n')
+jsp = os.path.join(BASE, 'assets', 'city-plan-data.js')
+with open(jsp, 'w', encoding='utf-8') as f:
+    f.write(js)
+print('city-plan-editor.html %d bytes | assets/city-plan-data.js %d bytes | %d layers | %d objects' % (
+    len(html.encode('utf-8')), len(js.encode('utf-8')), len(plan['layers']), len(plan['objects'])))

@@ -50,7 +50,7 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
   // azimuth=0：镜头在 +Z 侧。推上(dy<0)=往 -Z（画面深处），推下=+Z，推右=+X，推左=-X
   const up = await push(0, -R, 350, 0);
   log('推上 → 往画面深处(-Z)', up.ddz < -20 && Math.abs(up.ddx) < 5, JSON.stringify(up));
-  log('推上朝向=背对镜头(4)', up.dir === 4, 'dir=' + up.dir);
+  log('推上朝向=背对镜头(4/up)', up.dir === 4 || up.dir === 'up', 'dir=' + up.dir);
   log('推动时 walking=true', up.walking, '');
 
   const down = await push(0, R, 350, 0);
@@ -68,9 +68,9 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
   log('轻推比满推慢', Math.abs(soft.ddz) < Math.abs(hard.ddz) * 0.7,
     `soft=${soft.ddz.toFixed(1)} hard=${hard.ddz.toFixed(1)}`);
 
-  // 旋转镜头后推上：方向应改变（相对镜头，非写死世界方向）
+  // 2D 顶视正交锁定视角：旋转调用不改变世界方向，推上仍为 -Z
   const rot = await push(0, -R, 350, Math.PI / 2);
-  log('旋转镜头后推上方向改变', rot.ddx < -20 && Math.abs(rot.ddz) < 5, JSON.stringify(rot));
+  log('顶视锁定视角：旋转后推上方向不变', Math.abs(rot.ddx) < 5 && rot.ddz < -20, JSON.stringify(rot));
 
   // 松手即停
   await wait(200);

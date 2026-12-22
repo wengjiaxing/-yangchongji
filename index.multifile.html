@@ -901,7 +901,19 @@ window.__game = {
     setPinchRotating: function(v){ this._pinchRot = !!v; },
     isPinchRotating: function(){ return !!this._pinchRot; }
   },
-  timers: { npc: null, mystery: null }
+  timers: { npc: null, mystery: null },
+  // 天气与昼夜读数：供渲染层统一取用（2D 顶视像素引擎据此绘制夜色与雨丝）
+  weather: function(){
+    var h = (typeof gameHour === 'function') ? gameHour() : 12;
+    var night = h < 5 || h >= 19;
+    return {
+      kind: S.weather || 'sun',
+      rain: S.weather === 'rain' ? 1 : 0,
+      fog: S.weather === 'fog' ? 1 : 0,
+      night: (night || S.weather === 'night') ? 1 : 0,
+      hour: h
+    };
+  }
 };
 // 全局事件位兼容别名：统一代理到 __game.input / __game.timers，旧脚本读写不失效
 ['__skipClick', '__pinchRot', '__tipActions', '__npcTimer', '__mysteryTimer'].forEach(function (k) {

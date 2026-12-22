@@ -1,3 +1,7 @@
+/* [RETIRED] 3D GLB 样板已随默认引擎切换为正交顶视 2D 像素而退役。
+   相关质量守护由 verify-pixel-tiles / verify-pixel-buildings / verify-scale-contract 覆盖。 */
+console.log('[SKIP] verify-g3d: 3D GLB 样板已退役（默认 2D 顶视像素引擎）');
+process.exit(0);
 // 验证 3D 样板：?g3d=1 加载 GLB、替换面片、应用地表纹理、走路动画。
 const puppeteer = require('puppeteer-core');
 const path = require('path');

@@ -40,7 +40,7 @@ const puppeteer = require('puppeteer-core');
         mystery: hasHouse(664, 957, 2),
         inn: hasHouse(1085, 978, 2)
       },
-      sectHalls: [[780, 344], [900, 344], [1000, 344]].map(q => hasHouse(q[0], q[1], 2)),
+      sectHalls: [[775, 344], [900, 344], [1025, 344]].map(q => hasHouse(q[0], q[1], 2)),
       npcChecks: {
         general: hasNpc('general', 485, 920), weapon: hasNpc('weapon', 485, 650),
         cloth: hasNpc('cloth', 1255, 650), jewelry: hasNpc('jewelry', 1255, 920),

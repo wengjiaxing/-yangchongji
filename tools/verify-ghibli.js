@@ -1,3 +1,7 @@
+/* [RETIRED] 吉卜力水彩版已随默认引擎切换为正交顶视 2D 像素而退役。
+   视觉风格守护由 verify-pixel-tiles / verify-pixel-buildings / verify-nature-anchors 覆盖。 */
+console.log('[SKIP] verify-ghibli: 吉卜力水彩样板已退役（默认 2D 顶视像素引擎）');
+process.exit(0);
 // 验证吉卜力版：默认即为吉卜力、?ghibli=0 回退像素版、天气切换不破坏云层逻辑。
 const puppeteer = require('puppeteer-core');
 const path = require('path');

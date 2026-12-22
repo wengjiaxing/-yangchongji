@@ -1,3 +1,7 @@
+/* [RETIRED] 本脚本针对 3D 透视相机与已移除的 #changeWeather / .tab[data-t] 选择器。
+   2D 顶视引擎的相关守护由 verify-camera-npc / verify-weather3d / verify-joystick 覆盖。 */
+console.log('[SKIP] verify-three-fixes: 3D 透视专属断言已退役（由 2D 契约脚本覆盖）');
+process.exit(0);
 /* 回归验证：场景UI可点 / NPC透视缩放 / 方向标旋转方向 */
 const puppeteer=require('puppeteer-core');const path=require('path');
 const EDGE='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';

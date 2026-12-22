@@ -45,7 +45,9 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
 
   // client 屏幕点 → 地面(y=0)世界点（用当前相机）
   const groundWorld = (x, y) => p.evaluate((cx, cy) => {
-    const r = scene.getBoundingClientRect(), s = window.__scene3d;
+    const s = window.__scene3d;
+    if (s.screenToWorld) return s.screenToWorld(cx, cy);
+    const r = scene.getBoundingClientRect();
     s.camera.updateMatrixWorld(true);
     const rc = new THREE.Raycaster();
     rc.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1,
@@ -57,7 +59,9 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
 
   // 地面世界点 → client 屏幕点（用当前相机）
   const projWorld = g => p.evaluate(g => {
-    const r = scene.getBoundingClientRect(), s = window.__scene3d;
+    const s = window.__scene3d;
+    if (s.worldToScreen) return s.worldToScreen(g.x, g.z);
+    const r = scene.getBoundingClientRect();
     s.camera.updateMatrixWorld(true);
     const v = new THREE.Vector3(g.x, 0, g.z).project(s.camera);
     return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height };
