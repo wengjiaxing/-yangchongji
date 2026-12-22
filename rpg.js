@@ -102,28 +102,33 @@
   var currentWave = 0;               // 副本当前波次（0 起）
   var waveClearDelay = -1;           // 清波后推进下一波的倒计时（秒），-1=未在倒计时
 
-  // 城市矩形安全区（scene3d 世界坐标：村中心 26T,26T；镇中心 63T,29T）
+  // 与 scene3d.js 共用的主城规划坐标映射（city-plan-v1：1800×1300 → 世界坐标，统一 0.4）
+  var PLAN_S = 0.4;
+  function PX(px) { return 26 * T + (px - 900) * PLAN_S; }
+  function PZ(py) { return 26 * T + (py - 665) * PLAN_S; }
+
+  // 城市矩形安全区：主城与现代像素规划图城墙一致；镇/田野保持各自区域
   var CITIES = [
-    { id: 'village', name: '水乡主城·村', x1: 17 * T, z1: 17 * T, x2: 35 * T, z2: 35 * T },
+    { id: 'village', name: '水乡主城·村', x1: PX(270), z1: PZ(240), x2: PX(1530), z2: PZ(1090) },
     { id: 'town',    name: '山林主城·镇', x1: 55 * T, z1: 21 * T, x2: 71 * T, z2: 37 * T },
     { id: 'field',   name: '田野主城',   x1: 37 * T, z1: 42 * T, x2: 51 * T, z2: 56 * T }
   ];
-  var HOME_CITY = { x: 26 * T, z: 26 * T };   // 战败回城落点（村中心）
+  var HOME_CITY = { x: 26 * T, z: 26 * T };   // 战败回城落点（中心广场）
 
   /* ---- 副本系统（用户拍板：三大区域各一个独立主城+副本地图，固定地图+随机刷怪） ----
      区域化副本：每个区域有主城（安全区）与副本刷怪区，场景传送点/副本UI双通道进入。
      进副本后 BOSS 只从该区域虫种池刷新，小地图显示区域名。地图仍是一张，靠分区+传送实现"独立副本"。 */
   var DUNGEONS = [
     { id: 'shui', name: '水乡·荷塘秘境', cityName: '水乡主城', region: 'shui',
-      city: { x: 26 * T, z: 26 * T }, arena: { x: 16 * T, z: 46 * T },
+      city: { x: PX(1610), z: PZ(470) }, arena: { x: 16 * T, z: 46 * T },
       lv: 1, diff: '普通', daily: 5, rewards: '水系虫种 · 金币 · 装备材料', color: '#4a90e2',
       waves: [{ minion: 4, elite: 1, boss: 0 }, { minion: 3, elite: 1, boss: 0 }, { minion: 2, elite: 1, boss: 1 }] },
     { id: 'shan', name: '山林·幽篁竹海', cityName: '山林主城', region: 'shan',
-      city: { x: 63 * T, z: 29 * T }, arena: { x: 68 * T, z: 12 * T },
+      city: { x: PX(170), z: PZ(470) }, arena: { x: 68 * T, z: 12 * T },
       lv: 5, diff: '精英', daily: 3, rewards: '山林虫种 · 高阶装备书', color: '#7cb342',
       waves: [{ minion: 4, elite: 2, boss: 0 }, { minion: 3, elite: 2, boss: 0 }, { minion: 2, elite: 2, boss: 1 }] },
     { id: 'tian', name: '田野·金穗麦田', cityName: '田野主城', region: 'tian',
-      city: { x: 44 * T, z: 48 * T }, arena: { x: 30 * T, z: 52 * T },
+      city: { x: PX(170), z: PZ(940) }, arena: { x: 30 * T, z: 52 * T },
       lv: 10, diff: '困难', daily: 3, rewards: '田野虫种 · 稀有材料', color: '#ffa726',
       waves: [{ minion: 5, elite: 2, boss: 0 }, { minion: 4, elite: 2, boss: 1 }, { minion: 3, elite: 3, boss: 1 }] }
   ];
@@ -1400,15 +1405,15 @@
 
   // 城中独立 NPC：每家店面一个掌柜 + 一位师门接引使，必须与 NPC 对话才能打开对应界面
   var STORE_NPCS = [
-    { id: 'general', kind: 'shop', name: '🛒 杂货铺', npc: '货郎阿福', icon: '🛒', x: 20 * T, z: 22 * T,
+    { id: 'general', kind: 'shop', name: '🛒 杂货铺', npc: '货郎阿福', icon: '🛒', x: PX(485), z: PZ(920),
       color: '#ffb300', desc: '捕捉道具 · 神秘商店' },
-    { id: 'weapon',  kind: 'gear', name: '⚔️ 武器店', npc: '铁匠老周', icon: '⚔️', x: 29 * T, z: 20 * T,
+    { id: 'weapon',  kind: 'gear', name: '⚔️ 武器店', npc: '铁匠老周', icon: '⚔️', x: PX(485), z: PZ(650),
       color: '#ef5350', tab: 'weapon', desc: '铁匠铺 · 买武器 / 打造武器' },
-    { id: 'cloth',   kind: 'gear', name: '🧵 服装店', npc: '裁缝阿芸', icon: '🧵', x: 63 * T, z: 25 * T,
+    { id: 'cloth',   kind: 'gear', name: '🧵 服装店', npc: '裁缝阿芸', icon: '🧵', x: PX(1255), z: PZ(650),
       color: '#42a5f5', tab: 'cloth', desc: '裁缝铺 · 头盔/衣服/裤子/鞋子' },
-    { id: 'jewelry', kind: 'gear', name: '💍 饰品店', npc: '首饰匠小满', icon: '💍', x: 44 * T, z: 45 * T,
+    { id: 'jewelry', kind: 'gear', name: '💍 饰品店', npc: '首饰匠小满', icon: '💍', x: PX(1255), z: PZ(920),
       color: '#ab47bc', tab: 'jewelry', desc: '首饰铺 · 手镯/项链/耳环' },
-    { id: 'sect',    kind: 'sect', name: '🏯 师门接引', npc: '接引长老', icon: '🏯', x: 23 * T, z: 31 * T,
+    { id: 'sect',    kind: 'sect', name: '🏯 师门接引', npc: '接引长老', icon: '🏯', x: PX(900), z: PZ(472),
       color: '#26a69a', desc: '拜师 · 每日 20 个师门任务' }
   ];
   var storeNpcMeshes = [];

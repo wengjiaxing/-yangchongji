@@ -480,17 +480,33 @@
 
   // 旧水彩草地色块已移除：地面统一由 16px 像素 tile 的色板噪声承担。
 
-  /* ---------- 主城功能分区（水乡主城，按确认规划图） ----------
-     中心广场为核心，四周按住/商/工/采集/副本入口分块。
-     色块只做地面视觉，不参与碰撞；建筑坐标在下方按同一分区重排。 */
+  /* ---------- 主城规划：city-plan-v1 无文字示意图 → 3D 世界坐标 ----------
+     规划图 1800×1300，城中心 (900,665) 映射到 3D 水乡主城中心 (26T,26T)，
+     统一比例 0.4 世界单位/像素；城墙、四门、路网、广场、师门、四家店铺、
+     工坊、住宅、河流与桥、NPC 点位全部按同一坐标系落位，不再散点乱摆。 */
+  function pc(k) { return parseInt(PIXEL.palette[k].slice(1), 16); }
+  function boxPart(g, w, h, d, color, x, y, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color));
+    m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    return m;
+  }
+  var PLAN_S = 0.4;
+  function PX(px) { return 26 * T + (px - 900) * PLAN_S; }
+  function PZ(py) { return 26 * T + (py - 665) * PLAN_S; }
+  var PLAZA_C = [PX(900), PZ(680)], PLAZA_R = 236 * PLAN_S;
+  var WALL_L = PX(270), WALL_R = PX(1530), WALL_T = PZ(240), WALL_B = PZ(1090);
+  var GATE_HALF = 92 * PLAN_S;
+
   var CITY_ZONES = [
-    { id: 'plaza',       name: '中心广场', x: 26*T, z: 26*T, r: 6.5*T, shape: 'circle', tile: 'plaza' },
-    { id: 'residential', name: '住宅区',   x: 21*T, z: 22*T, w: 7*T, d: 6*T, color: 0xA8C08A },
-    { id: 'commercial',  name: '商业区',   x: 31*T, z: 23*T, w: 6*T, d: 6*T, color: 0xE3DCCB },
-    { id: 'workshop',    name: '工坊区',   x: 21*T, z: 30*T, w: 7*T, d: 5*T, color: 0xC69A4E },
-    { id: 'dock',        name: '码头区',   x: 27*T, z: 32*T, w: 6*T, d: 4*T, color: 0x7EA8A8 },
-    { id: 'farmGate',    name: '农田入口', x: 18*T, z: 34*T, w: 5*T, d: 4*T, color: 0xE0BE72 },
-    { id: 'training',    name: '训练场',   x: 33*T, z: 30*T, w: 6*T, d: 5*T, color: 0xA79B89 }
+    { id: 'plaza',       name: '中心广场', x: PLAZA_C[0], z: PLAZA_C[1], r: PLAZA_R, shape: 'circle', tile: 'plaza' },
+    { id: 'sect',        name: '师门院落', x: PX(900),  z: PZ(361),  w: 420 * PLAN_S, d: 186 * PLAN_S, color: 0xD8C9A8 },
+    { id: 'commercial',  name: '商业街',   x: PX(900),  z: PZ(710),  w: 1120 * PLAN_S, d: 460 * PLAN_S, color: 0xE3DCCB },
+    { id: 'residential', name: '住宅区',   x: PX(460),  z: PZ(370),  w: 280 * PLAN_S, d: 160 * PLAN_S, color: 0xA8C08A },
+    { id: 'workshop',    name: '工坊区',   x: PX(900),  z: PZ(977),  w: 520 * PLAN_S, d: 130 * PLAN_S, color: 0xC69A4E },
+    { id: 'park',        name: '园林水景', x: PX(1335), z: PZ(380),  w: 270 * PLAN_S, d: 160 * PLAN_S, color: 0x9FC49A },
+    { id: 'gate',        name: '南门出生', x: PX(900),  z: PZ(1045), w: 280 * PLAN_S, d: 90 * PLAN_S,  color: 0xD8C49A }
   ];
   CITY_ZONES.forEach(function (z) {
     var geo, mat, y;
@@ -501,7 +517,6 @@
       y = 1.06;
     } else {
       // 其余功能区只用低透明色块淡淡标识，草地纹理仍透出；不写深度避免与相邻区 z-fighting。
-      // 原来用 water/boundary/farm 强图案整块铺，结果是大片蓝方块和密集横条，观感很乱。
       geo = new THREE.PlaneGeometry(z.w, z.d);
       mat = new THREE.MeshBasicMaterial({
         color: z.color, transparent: true, opacity: .16,
@@ -518,22 +533,77 @@
   });
   // 广场外圈压边，让中心在俯视下读得出来
   var plazaRing = new THREE.Mesh(
-    new THREE.RingGeometry(6.5*T, 6.9*T, 48),
+    new THREE.RingGeometry(PLAZA_R, PLAZA_R + 10, 48),
     new THREE.MeshBasicMaterial({ color: 0xA79B89, side: THREE.DoubleSide })
   );
   plazaRing.rotation.x = -Math.PI / 2;
-  plazaRing.position.set(26*T, 1.08, 26*T);
+  plazaRing.position.set(PLAZA_C[0], 1.08, PLAZA_C[1]);
   mainWorld.add(plazaRing);
-  // 中心喷泉：方块几何 + 像素贴图，纯视觉无碰撞
+  // 中央亭：石台 + 四柱 + 重檐，取代旧喷泉，与规划图中心地标一致
   var fountain = new THREE.Group();
-  var basin = new THREE.Mesh(new THREE.BoxGeometry(4*T, 1.4, 4*T), tileMat('stone', 2, 2));
-  basin.position.y = 1.7; basin.receiveShadow = true; fountain.add(basin);
-  var fwater = new THREE.Mesh(new THREE.PlaneGeometry(3.2*T, 3.2*T), tileMat('water', 2, 2));
-  fwater.rotation.x = -Math.PI / 2; fwater.position.y = 2.45; fountain.add(fwater);
-  var fpillar = new THREE.Mesh(new THREE.BoxGeometry(.8*T, 4.5*T, .8*T), tileMat('stone', 1, 3));
-  fpillar.position.y = 4.2; fpillar.castShadow = true; fountain.add(fpillar);
-  fountain.position.set(26*T, 0, 26*T);
+  boxPart(fountain, 30, 2.6, 30, pc('stoneDark'), 0, 1.3, 0);
+  boxPart(fountain, 25, 1.2, 25, pc('stone'), 0, 3.2, 0);
+  [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(function (q) {
+    boxPart(fountain, 2.6, 20, 2.6, pc('red'), q[0], 13.5, q[1]);
+  });
+  var roof1 = boxPart(fountain, 38, 3, 38, pc('redDark'), 0, 24.5, 0); roof1.rotation.y = Math.PI / 4;
+  boxPart(fountain, 26, 2.4, 26, pc('woodDark'), 0, 27.5, 0);
+  var roof2 = boxPart(fountain, 28, 2.8, 28, pc('red'), 0, 30.5, 0); roof2.rotation.y = Math.PI / 4;
+  boxPart(fountain, 3, 4, 3, pc('gold'), 0, 33.5, 0);
+  fountain.position.set(PLAZA_C[0], 0, PLAZA_C[1]);
   mainWorld.add(fountain);
+
+  /* ---------- 城墙与四门：按规划图矩形城廓 ---------- */
+  function wallSeg(x1, z1, x2, z2, h, thick, col) {
+    var len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.BoxGeometry(len, h, thick), lam(col));
+    body.position.set((x1 + x2) / 2, h / 2, (z2 + z1) / 2);
+    body.rotation.y = -ang; body.castShadow = true; body.receiveShadow = true; g.add(body);
+    var cap = new THREE.Mesh(new THREE.BoxGeometry(len, 2, thick + 2), lam(pc('stone')));
+    cap.position.set((x1 + x2) / 2, h + 1, (z2 + z1) / 2);
+    cap.rotation.y = -ang; g.add(cap);
+    var n = Math.max(1, Math.floor(len / 22));
+    for (var i = 0; i < n; i++) {
+      var t = (i + .5) / n;
+      var cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t;
+      var merlon = new THREE.Mesh(new THREE.BoxGeometry(9, 4, thick), lam(pc('stone')));
+      merlon.position.set(cx, h + 4, cz); merlon.rotation.y = -ang; g.add(merlon);
+    }
+    mainWorld.add(g);
+    return g;
+  }
+  function tower(x, z) {
+    var g = new THREE.Group(); g.position.set(x, 0, z);
+    boxPart(g, 24, 22, 24, pc('stone'), 0, 11, 0);
+    boxPart(g, 28, 3, 28, pc('redDark'), 0, 23, 0);
+    var roof = new THREE.Mesh(new THREE.ConeGeometry(21, 12, 4), lam(pc('red')));
+    roof.position.y = 30; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+    mainWorld.add(g);
+  }
+  function gatehouse(x, z, vertical) {
+    var g = new THREE.Group(); g.position.set(x, 0, z);
+    var w = vertical ? 22 : GATE_HALF * 2 + 20, d = vertical ? GATE_HALF * 2 + 20 : 22;
+    boxPart(g, w, 18, d, pc('stone'), 0, 9, 0);
+    boxPart(g, w * .5, 10, d * .5, pc('woodDark'), 0, 13, 0);
+    var rw = vertical ? 30 : GATE_HALF * 2 + 28, rd = vertical ? GATE_HALF * 2 + 28 : 30;
+    boxPart(g, rw, 3.5, rd, pc('redDark'), 0, 20, 0);
+    var roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(rw, rd) * .48, 10, 4), lam(pc('red')));
+    roof.position.y = 26; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+    mainWorld.add(g);
+  }
+  var WH = 16, WT = 8;
+  wallSeg(WALL_L, WALL_T, PX(900) - GATE_HALF, WALL_T, WH, WT, pc('stone'));
+  wallSeg(PX(900) + GATE_HALF, WALL_T, WALL_R, WALL_T, WH, WT, pc('stone'));
+  wallSeg(WALL_L, WALL_B, PX(900) - GATE_HALF, WALL_B, WH, WT, pc('stone'));
+  wallSeg(PX(900) + GATE_HALF, WALL_B, WALL_R, WALL_B, WH, WT, pc('stone'));
+  wallSeg(WALL_L, WALL_T, WALL_L, PZ(665) - GATE_HALF, WH, WT, pc('stone'));
+  wallSeg(WALL_L, PZ(665) + GATE_HALF, WALL_L, WALL_B, WH, WT, pc('stone'));
+  wallSeg(WALL_R, WALL_T, WALL_R, PZ(665) - GATE_HALF, WH, WT, pc('stone'));
+  wallSeg(WALL_R, PZ(665) + GATE_HALF, WALL_R, WALL_B, WH, WT, pc('stone'));
+  [[WALL_L, WALL_T], [WALL_R, WALL_T], [WALL_L, WALL_B], [WALL_R, WALL_B]].forEach(function (p) { tower(p[0], p[1]); });
+  gatehouse(PX(900), WALL_T, false); gatehouse(PX(900), WALL_B, false);
+  gatehouse(WALL_L, PZ(665), true);  gatehouse(WALL_R, PZ(665), true);
 
   /* ---------- 石板路：平面 ribbon + 16px 像素石板 tile ---------- */
   var ROAD_LINES = [];   // 供地面装饰避让：{points, half}
@@ -565,33 +635,69 @@
     msh.receiveShadow = true;
     mainWorld.add(msh);
   }
-  // 村子→镇上主轴；村子→野外；村子→农田；→竹林
-  road([[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]], 16);
-  road([[26*T,26*T],[21*T,18*T],[16*T,10*T]], 14);
-  road([[26*T,26*T],[19*T,36*T],[12*T,48*T]], 14);
-  road([[38*T,27*T],[50*T,20*T],[66*T,14*T]], 13);
-  // 主城内部路网：十字主轴 + 广场环路（路压在分区色块之上）
-  road([[18*T,26*T],[26*T,26*T],[34*T,26*T]], 12);
-  road([[26*T,18*T],[26*T,26*T],[26*T,34*T]], 12);
+  // 城内十字主街 + 四条次级街 + 商铺门前联络小径
+  road([[PX(270), PZ(680)], [PX(1530), PZ(680)]], 128 * PLAN_S);
+  road([[PX(900), PZ(240)], [PX(900), PZ(1090)]], 128 * PLAN_S);
+  road([[PX(350), PZ(470)], [PX(1450), PZ(470)]], 58 * PLAN_S);
+  road([[PX(350), PZ(885)], [PX(1450), PZ(885)]], 58 * PLAN_S);
+  road([[PX(560), PZ(300)], [PX(560), PZ(1030)]], 58 * PLAN_S);
+  road([[PX(1240), PZ(300)], [PX(1240), PZ(1030)]], 58 * PLAN_S);
+  [[[485, 630], [560, 680]], [[1255, 630], [1240, 680]],
+   [[485, 885], [560, 885]], [[1255, 885], [1240, 885]]].forEach(function (seg) {
+    road([[PX(seg[0][0]), PZ(seg[0][1])], [PX(seg[1][0]), PZ(seg[1][1])]], 26 * PLAN_S);
+  });
+  // 城外道路：东门→镇上、南门→田野、西门→竹林/农田传送门、东门→野外传送门
+  road([[WALL_R, PZ(665)], [63 * T, 29 * T]], 16);
+  road([[PX(900), PZ(1150)], [44 * T, 48 * T]], 16);
+  road([[WALL_L, PZ(470)], [PX(170), PZ(470)]], 14);
+  road([[WALL_L, PZ(940)], [PX(170), PZ(940)]], 14);
+  road([[WALL_R, PZ(470)], [PX(1610), PZ(470)]], 14);
   var ringRoad = [];
-  for (var ri = 0; ri <= 20; ri++) {
-    var ra = ri / 20 * Math.PI * 2;
-    ringRoad.push([26*T + 6.5*T*Math.cos(ra), 26*T + 6.5*T*Math.sin(ra)]);
+  for (var ri = 0; ri <= 24; ri++) {
+    var ra = ri / 24 * Math.PI * 2;
+    ringRoad.push([PLAZA_C[0] + (PLAZA_R + 6) * Math.cos(ra), PLAZA_C[1] + (PLAZA_R + 6) * Math.sin(ra)]);
   }
-  road(ringRoad, 10);
+  road(ringRoad, 8);
+
+  /* ---------- 街灯 / 摊位 / 花坛：按规划图点位精修 ---------- */
+  function streetLamp(x, z) {
+    var g = new THREE.Group(); g.position.set(x, 0, z);
+    boxPart(g, 2, 14, 2, pc('woodDark'), 0, 7, 0);
+    boxPart(g, 4.5, 4.5, 4.5, pc('gold'), 0, 16, 0);
+    boxPart(g, 6, 1.6, 6, pc('redDark'), 0, 19, 0);
+    mainWorld.add(g);
+  }
+  for (var lx = 340; lx <= 1460; lx += 104) {
+    if (Math.abs(lx - 900) < 230) continue;
+    streetLamp(PX(lx), PZ(610));
+    streetLamp(PX(lx), PZ(750));
+  }
+  function marketStall(x, z, col) {
+    var g = new THREE.Group(); g.position.set(x, 0, z);
+    boxPart(g, 22, 8, 12, pc('wood'), 0, 4, 0);
+    boxPart(g, 26, 2, 16, col, 0, 10, 0);
+    [-8, 0, 8].forEach(function (k) { boxPart(g, 5, 2.2, 14, pc('paper'), k, 11.2, 0); });
+    [-1, 1].forEach(function (s) { boxPart(g, 1.6, 10, 1.6, pc('woodDark'), s * 10, 5, 6); });
+    mainWorld.add(g);
+  }
+  [[560, 745, 'red'], [590, 745, 'gold'], [670, 745, 'grassLight'],
+   [1070, 745, 'night'], [1080, 745, 'water']].forEach(function (s) {
+    marketStall(PX(s[0]), PZ(s[1]), pc(s[2]));
+  });
+  [[700, 480], [1100, 480], [700, 880], [1100, 880]].forEach(function (p) {
+    var g = new THREE.Group(); g.position.set(PX(p[0]), 0, PZ(p[1]));
+    boxPart(g, 30, 2, 18, pc('stone'), 0, 1.2, 0);
+    boxPart(g, 26, 1, 14, pc('grassLight'), 0, 2.4, 0);
+    [-9, -3, 3, 9].forEach(function (dx, i) {
+      boxPart(g, 3, 2, 3, pc(['red', 'gold', 'paper', 'waterLight'][i]), dx, 3.6, (i % 2 ? 3 : -3));
+    });
+    mainWorld.add(g);
+  });
 
   /* ---------- 固定建筑：统一色板的程序化 3D 几何体 ----------
      固定物（建筑）走真 3D，旋转镜头自然正确，不再需要面片朝向补偿；
      草丛/野花/灌木与树等大批量复用素材继续走面片，统一跟随镜头。 */
   var houses3d = [];
-  function pc(k) { return parseInt(PIXEL.palette[k].slice(1), 16); }
-  function boxPart(g, w, h, d, color, x, y, z) {
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color));
-    m.position.set(x, y, z);
-    m.castShadow = true; m.receiveShadow = true;
-    g.add(m);
-    return m;
-  }
   function make3DHouse(type, h, seed) {
     var g = new THREE.Group();
     var wallC = [pc('paper'), pc('wood'), pc('paper')][type % 3];
@@ -664,14 +770,30 @@
 
   var billboards = [];   // 只放大批量复用、需要跟随镜头的面片（草丛/野花/灌木/树/自然素材）
 
-  // 村镇建筑布局：按确认的主城规划图分区配置，不再随机散点。
-  // 每项 [x, z, 贴图变体, 功能区]；type 3 用钟楼/教堂贴图作地标。
+  // 村镇建筑布局：完全按 city-plan-v1 规划图点位落位，不再随机散点。
+  // H(规划图px, 规划图py, 建筑类型, 功能区) → 世界坐标
+  function H(px, py, type, zone) { return [PX(px), PZ(py), type, zone]; }
   var CITY_HOUSES = {
     village: {
-      residential: [[21*T,21*T,0],[23*T,21*T,1],[20*T,24*T,1],[22*T,25*T,0],[24*T,23*T,0]],
-      commercial:  [[30*T,22*T,2],[32*T,24*T,2],[30*T,26*T,1]],
-      workshop:    [[20*T,30*T,1],[22*T,31*T,2],[24*T,30*T,1]],
-      landmark:    [[26*T,19*T,3]]
+      commercial: [
+        H(485, 576, 1, 'commercial'),   // 武器店
+        H(1255, 576, 2, 'commercial'),  // 服装店
+        H(1255, 846, 2, 'commercial'),  // 饰品店
+        H(485, 846, 0, 'commercial'),   // 杂货铺
+        H(664, 957, 1, 'commercial'),   // 神秘小店
+        H(1085, 978, 0, 'commercial')   // 客栈 / 出生点
+      ],
+      residential: [
+        H(340, 300, 0, 'residential'), H(430, 300, 1, 'residential'), H(520, 300, 2, 'residential'),
+        H(340, 370, 1, 'residential'), H(430, 370, 2, 'residential'), H(520, 370, 0, 'residential'),
+        H(1300, 760, 1, 'residential'), H(1390, 760, 0, 'residential'),
+        H(1300, 835, 2, 'residential'), H(1390, 835, 1, 'residential'),
+        H(1300, 910, 0, 'residential'), H(1390, 910, 2, 'residential'),
+        H(330, 960, 1, 'residential'), H(425, 960, 0, 'residential')
+      ],
+      workshop: [
+        H(706, 973, 1, 'workshop'), H(826, 973, 2, 'workshop'), H(946, 973, 1, 'workshop')
+      ]
     },
     town: {
       residential: [[58*T,25*T,1],[62*T,25*T,2],[67*T,26*T,0]],
@@ -702,6 +824,40 @@
   // 镇上钟楼地标
   add3DHouse(72 * T, 24 * T, 3, BB.church != null ? BB.church : 52, 'landmark', 99);
 
+  /* ---------- 师门院落：石铺庭院 + 矮墙 + 三殿（青云/万兽/百花） ---------- */
+  function make3DHall(roofC, h) {
+    var g = new THREE.Group();
+    var w = h * .95, d = h * .72, wallH = h * .58, roofH = h * .42, base = 2.5;
+    boxPart(g, w * 1.14, base, d * 1.14, pc('stoneDark'), 0, base / 2, 0);
+    boxPart(g, w, wallH, d, pc('stoneLight'), 0, base + wallH / 2, 0);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) {
+      boxPart(g, h * .07, wallH, h * .07, pc('red'), q[0] * w * .46, base + wallH / 2, q[1] * d * .46);
+    });
+    var ry = base + wallH + roofH * .42, sw = w * .68;
+    var s1 = boxPart(g, sw, h * .06, d * 1.18, roofC, -w * .24, ry, 0); s1.rotation.z = .46;
+    var s2 = boxPart(g, sw, h * .06, d * 1.18, roofC, w * .24, ry, 0); s2.rotation.z = -.46;
+    boxPart(g, h * .06, h * .06, d * 1.22, pc('ink2'), 0, base + wallH + roofH * .84, 0);
+    boxPart(g, w * .22, h * .26, h * .04, pc('wood'), 0, base + h * .13, d * .51);
+    boxPart(g, w * .3, h * .05, d * .16, pc('gold'), 0, base + wallH * .88, d * .56);
+    [-1, 1].forEach(function (s) {
+      boxPart(g, w * .15, w * .15, h * .04, pc('water'), s * w * .3, base + wallH * .6, d * .51);
+    });
+    return g;
+  }
+  var sectYard = new THREE.Mesh(new THREE.PlaneGeometry(420 * PLAN_S, 186 * PLAN_S), tileMat('stone', 8, 4));
+  sectYard.rotation.x = -Math.PI / 2; sectYard.position.set(PX(900), 1.04, PZ(361)); mainWorld.add(sectYard);
+  wallSeg(PX(690), PZ(268), PX(1110), PZ(268), 10, 5, pc('stone'));
+  wallSeg(PX(690), PZ(268), PX(690), PZ(454), 10, 5, pc('stone'));
+  wallSeg(PX(1110), PZ(268), PX(1110), PZ(454), 10, 5, pc('stone'));
+  wallSeg(PX(690), PZ(454), PX(900) - 13, PZ(454), 10, 5, pc('stone'));
+  wallSeg(PX(900) + 13, PZ(454), PX(1110), PZ(454), 10, 5, pc('stone'));
+  [[780, 'waterLight'], [900, 'grassLight'], [1000, 'redLight']].forEach(function (s, i) {
+    var hall = make3DHall(pc(s[1]), 28);
+    hall.position.set(PX(s[0]), 0, PZ(344));
+    hall.userData.cityZone = 'landmark'; hall.userData.landmark = true; hall.userData.h = 28;
+    mainWorld.add(hall); houses3d.push(hall);
+  });
+
   /* ---------- 地面装饰面片：草丛 / 野花 / 灌木 ----------
      地面 tile 只负责底色纹理，真正的草丛/野花/灌木用像素精灵面片表达，
      按确定性随机散布，避开道路、广场、非草地功能区、建筑与池塘。 */
@@ -729,7 +885,12 @@
     for (i = 0; i < HOUSES.length; i++) {
       if (Math.abs(x - HOUSES[i][0]) < 1.5 * T && Math.abs(z - HOUSES[i][1]) < 1.5 * T) return true;
     }
-    if (Math.sqrt((x - 32 * T) * (x - 32 * T) + (z - 44 * T) * (z - 44 * T)) < 86) return true;
+    // 师门石院、园林水池、南侧河流与城墙带不长草丛
+    if (x > PX(690) && x < PX(1110) && z > PZ(268) && z < PZ(454)) return true;
+    if (Math.pow((x - PX(1360)) / 40, 2) + Math.pow((z - PZ(390)) / 24, 2) < 1) return true;
+    if (x > PX(280) && x < PX(1520) && Math.abs(z - PZ(1150)) < 24) return true;
+    if (Math.abs(x - WALL_L) < 8 || Math.abs(x - WALL_R) < 8 ||
+        Math.abs(z - WALL_T) < 8 || Math.abs(z - WALL_B) < 8) return true;
     return false;
   }
   var decor = [];
@@ -771,10 +932,13 @@
     });
     mainWorld.add(g);
   }
+  // 桂花树点位：按规划图行道树、园林与野外林地分布，城内不再乱长树
   var TREES = [
-    [6*T,10*T],[10*T,6*T],[26*T,10*T],[34*T,12*T],[40*T,6*T],[48*T,10*T],
-    [76*T,8*T],[80*T,20*T],[76*T,36*T],[64*T,42*T],[52*T,48*T],[40*T,52*T],
-    [26*T,52*T],[16*T,56*T],[6*T,48*T],[4*T,30*T],[8*T,20*T],[44*T,34*T],[50*T,38*T]
+    [PX(350),PZ(470)],[PX(1450),PZ(470)],[PX(350),PZ(885)],[PX(1450),PZ(885)],
+    [PX(1270),PZ(340)],[PX(1450),PZ(340)],[PX(1265),PZ(440)],[PX(1455),PZ(445)],
+    [PX(1360),PZ(320)],[PX(300),PZ(300)],[PX(560),PZ(400)],[PX(1240),PZ(600)],
+    [PX(560),PZ(800)],[PX(170),PZ(1150)],[PX(1480),PZ(1180)],[PX(1200),PZ(1180)],
+    [PX(1610),PZ(300)],[PX(1720),PZ(340)],[PX(1630),PZ(430)],[PX(1710),PZ(540)]
   ];
   // 低模树/灌木已由下方 AI 绘本风 billboard 取代，不再创建 3D 硬几何，避免风格割裂。
   // TREES 数组保留为桂花树的摆放坐标。
@@ -824,10 +988,13 @@
     return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
   }
   var ROADS = [
-    [[26*T,26*T],[38*T,27*T],[50*T,28*T],[63*T,29*T]],
-    [[26*T,26*T],[21*T,18*T],[16*T,10*T]],
-    [[26*T,26*T],[19*T,36*T],[12*T,48*T]],
-    [[38*T,27*T],[50*T,20*T],[66*T,14*T]]
+    [[PX(270), PZ(680)], [PX(1530), PZ(680)]],
+    [[PX(900), PZ(240)], [PX(900), PZ(1090)]],
+    [[PX(350), PZ(470)], [PX(1450), PZ(470)]],
+    [[PX(350), PZ(885)], [PX(1450), PZ(885)]],
+    [[PX(560), PZ(300)], [PX(560), PZ(1030)]],
+    [[PX(1240), PZ(300)], [PX(1240), PZ(1030)]],
+    [[WALL_R, PZ(665)], [63 * T, 29 * T]]
   ];
   function onRoad(x, z, pad) {
     for (var r = 0; r < ROADS.length; r++) {
@@ -842,27 +1009,28 @@
     if (naturePlaced) return;
     for (var i = 0; i < NATURE_KEYS.length; i++) if (!natureLoaded[NATURE_KEYS[i]]) return;
     naturePlaced = true;
-    // 竹林：替代低模竹竿，密集丛生
+    // 竹林：城外西侧（规划图 x60~240, y280~690）
     for (var i = 0; i < 22; i++) {
-      natureBillboard('bamboo', (60 + Math.random() * 14) * T, (8 + Math.random() * 14) * T,
+      natureBillboard('bamboo', PX(60 + Math.random() * 180), PZ(280 + Math.random() * 410),
         (BB.bambooBase != null ? BB.bambooBase : 42) + Math.random() * (BB.bambooRand != null ? BB.bambooRand : 16));
     }
-    // 桂花树：原低模树位置 + 村口/镇上点缀，替换掉硬边树
-    var treeSpots = TREES.concat([[17*T,26*T],[33*T,20*T],[45*T,27*T],[56*T,21*T],[71*T,31*T],[24*T,38*T],[38*T,15*T],[52*T,38*T]]);
-    treeSpots.forEach(function (p, i) {
+    // 桂花树：按规划图的行道树/园林/野外林地坐标
+    TREES.forEach(function (p, i) {
       natureBillboard('osmanthus', p[0], p[1],
         (BB.treeBase != null ? BB.treeBase : 34) + (i % 4) * (BB.treeStep != null ? BB.treeStep : 4));
     });
-    // 蕨丛：散布在草地，避开石板路
-    for (var i = 0, tries = 0; i < 46 && tries < 300; tries++) {
+    // 蕨丛：城外草地，避开石板路
+    for (var i = 0, tries = 0; i < 46 && tries < 500; tries++) {
       var fx = Math.random() * WPX, fz = Math.random() * HPX;
+      if (fx > WALL_L && fx < WALL_R && fz > WALL_T && fz < WALL_B) continue;
       if (onRoad(fx, fz, 26)) continue;
       natureBillboard('ferns', fx, fz,
         (BB.fernBase != null ? BB.fernBase : 9) + Math.random() * (BB.fernRand != null ? BB.fernRand : 7)); i++;
     }
-    // 岩石：塘边、田埂、竹林口
-    [[30*T,41*T],[34*T,47*T],[9*T,42*T],[18*T,46*T],[58*T,12*T],[73*T,19*T],[48*T,8*T],[6*T,26*T]].forEach(function (p, i) {
-      natureBillboard('rocks', p[0], p[1],
+    // 岩石：园林水池边、田埂、竹林口
+    [[1360, 420], [1420, 340], [160, 1000], [220, 980], [220, 480],
+     [150, 620], [1620, 540], [170, 340]].forEach(function (p, i) {
+      natureBillboard('rocks', PX(p[0]), PZ(p[1]),
         (BB.rockBase != null ? BB.rockBase : 10) + (i % 3) * (BB.rockStep != null ? BB.rockStep : 3));
     });
   }
@@ -940,20 +1108,47 @@
     });
   }
 
-  /* ---------- 池塘 / 农田 ---------- */
-  var pond = new THREE.Mesh(new THREE.CircleGeometry(70, 16), tileMat('water', 5, 5));
-  pond.rotation.x = -Math.PI / 2; pond.position.set(32 * T, 1.5, 44 * T);
+  /* ---------- 园林水池 / 南侧河流与桥 / 城外农田 ---------- */
+  var pond = new THREE.Mesh(new THREE.CircleGeometry(84 * PLAN_S, 32), tileMat('water', 4, 4));
+  pond.rotation.x = -Math.PI / 2; pond.scale.y = .52;
+  pond.position.set(PX(1360), 1.5, PZ(390));
   mainWorld.add(pond);
-  var pondRing = new THREE.Mesh(new THREE.RingGeometry(68, 80, 16), tileMat('stone', 4, 1));
-  pondRing.rotation.x = -Math.PI / 2; pondRing.position.set(32 * T, 1.6, 44 * T);
+  var pondRing = new THREE.Mesh(new THREE.RingGeometry(84 * PLAN_S, 96 * PLAN_S, 32), tileMat('stone', 5, 1));
+  pondRing.rotation.x = -Math.PI / 2; pondRing.scale.y = .52;
+  pondRing.position.set(PX(1360), 1.6, PZ(390));
   mainWorld.add(pondRing);
-  // 农田田垄
-  for (var i = 0; i < 8; i++) {
-    var row = new THREE.Mesh(new THREE.BoxGeometry(180, 2, 12), tileMat('dirt', 6, 1));
-    row.position.set(12 * T, 1.5, (44 + i * 1.1) * T); mainWorld.add(row);
-    var crop = new THREE.Mesh(new THREE.BoxGeometry(180, 1, 6), tileMat('farm', 6, 1));
-    crop.position.set(12 * T, 2.6, (44 + i * 1.1) * T); mainWorld.add(crop);
+  // 南侧河流（规划图 y≈1150, x280~1520）
+  var riverW = (1520 - 280) * PLAN_S, riverD = 84 * PLAN_S;
+  var riverBed = new THREE.Mesh(new THREE.PlaneGeometry(riverW + 8, riverD + 8), tileMat('stone', 20, 2));
+  riverBed.rotation.x = -Math.PI / 2; riverBed.position.set(PX(900), 1.35, PZ(1150)); mainWorld.add(riverBed);
+  var river = new THREE.Mesh(new THREE.PlaneGeometry(riverW, riverD), tileMat('water', 20, 2));
+  river.rotation.x = -Math.PI / 2; river.position.set(PX(900), 1.45, PZ(1150)); mainWorld.add(river);
+  // 南门木桥
+  var bridge = new THREE.Group(); bridge.position.set(PX(900), 0, PZ(1150));
+  boxPart(bridge, 108 * PLAN_S, 3, 82 * PLAN_S, pc('wood'), 0, 2.2, 0);
+  for (var bi = -3; bi <= 3; bi++) {
+    boxPart(bridge, 108 * PLAN_S + 1, .6, 1.2, pc('woodDark'), 0, 3.9, bi * 4.2);
   }
+  [-1, 1].forEach(function (s) {
+    boxPart(bridge, 108 * PLAN_S, 4, 2, pc('woodDark'), 0, 5, s * 16);
+  });
+  mainWorld.add(bridge);
+  // 城外西南农田（规划图 x60~260, y1010~1240）
+  for (var fr = 0; fr < 5; fr++) {
+    for (var fc = 0; fc < 4; fc++) {
+      var fx = PX(72 + fc * 46), fz = PZ(1022 + fr * 43);
+      var bed = new THREE.Mesh(new THREE.BoxGeometry(40 * PLAN_S, 1.6, 36 * PLAN_S), tileMat('dirt', 2, 2));
+      bed.position.set(fx, 1.4, fz); mainWorld.add(bed);
+      var crop = new THREE.Mesh(new THREE.BoxGeometry(34 * PLAN_S, 1.2, 26 * PLAN_S), tileMat('farm', 2, 2));
+      crop.position.set(fx, 2.6, fz); mainWorld.add(crop);
+    }
+  }
+  // 出生点旗标（南门内侧）
+  var spawnFlag = new THREE.Group(); spawnFlag.position.set(PX(900), 0, PZ(1024));
+  boxPart(spawnFlag, 1.8, 18, 1.8, pc('woodDark'), 0, 9, 0);
+  boxPart(spawnFlag, 10, 6, 1.2, pc('waterLight'), 5, 15, 0);
+  boxPart(spawnFlag, 14, 1.2, 14, pc('gold'), 0, 1.2, 0);
+  mainWorld.add(spawnFlag);
 
   /* ---------- 2D 虫子精灵（billboard，场景里飞） ---------- */
   function bugTexture(kind) {
@@ -1220,11 +1415,11 @@
 
   /* ---------- 采集点 PIN 位置（与旧版一致） ---------- */
   var PIN_POS = {
-    caiyuan: { x: 35 * T, y: 22 * T },
-    daotian: { x: 10 * T, y: 43 * T },
-    laoqiang: { x: 15 * T, y: 17.5 * T },
-    chitang: { x: 32 * T, y: 44 * T },
-    guanmu: { x: 55 * T, y: 10 * T }
+    caiyuan: { x: PX(160), y: PZ(1120) },   // 城外西南农田
+    daotian: { x: PX(120), y: PZ(1200) },   // 农田南侧
+    laoqiang: { x: PX(300), y: PZ(300) },   // 西北城墙根
+    chitang: { x: PX(1360), y: PZ(390) },   // 东北园林水池
+    guanmu: { x: PX(1660), y: PZ(380) }     // 城外东侧野外林地
   };
   // 采集点地面光环
   var pinRings = [];
@@ -1928,9 +2123,9 @@
     });
     AREAS.village = { x: 26 * T, y: 26 * T, name: '村子' };
     AREAS.town = { x: 63 * T, y: 29 * T, name: '镇上' };
-    AREAS.wild = { x: 16 * T, y: 10 * T, name: '野外' };
-    AREAS.bamboo = { x: 66 * T, y: 14 * T, name: '竹林' };
-    AREAS.farm = { x: 12 * T, y: 48 * T, name: '农田' };
+    AREAS.wild = { x: PX(1660), y: PZ(470), name: '野外' };
+    AREAS.bamboo = { x: PX(150), y: PZ(470), name: '竹林' };
+    AREAS.farm = { x: PX(160), y: PZ(1120), name: '农田' };
     buildPins();
     // 预建三张独立副本地图（隐藏状态，进副本才显示）
     Object.keys(DG_THEMES).forEach(function (id) { buildDungeonMap(id, DG_THEMES[id]); });
@@ -1955,6 +2150,8 @@
     rotateBy: function (delta) { azimuth += delta; updateCamera(); renderWorld(); positionPins(); },
     style: STYLE, billboards: billboards, bugs: bugs, decor: decor, houses3d: houses3d,
     cityZones: CITY_ZONES, cityHouses: HOUSES, pixel: PIXEL,
+    cityPlan: { scale: PLAN_S, px: PX, pz: PZ, plaza: PLAZA_C, plazaR: PLAZA_R,
+                wall: { l: WALL_L, r: WALL_R, t: WALL_T, b: WALL_B }, gateHalf: GATE_HALF },
     hero: hero, get pitch() { return PITCH; },
     setPitch: function (deg) { PITCH = deg * Math.PI / 180; updateCamera(); renderWorld(); positionPins(); },
     // 供测试/外部驱动角色
