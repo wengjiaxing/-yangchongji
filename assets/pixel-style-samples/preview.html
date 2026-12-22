@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>《养虫记》像素风试样对照板</title>
+<style>
+  :root{--bg:#f4f1e9;--paper:#fffdf8;--ink:#2f2a24;--sub:#7a7164;--line:#e6dfd2;--green:#5d7e5b;--gold:#c99a3c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6;padding:24px 18px 50px}
+  .page{max-width:1180px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:20px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px;box-shadow:0 4px 18px rgba(80,70,50,.06)}
+  h2{font-size:17px;margin:0 0 12px;color:var(--green)}
+  .row{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+  @media(max-width:860px){.row{grid-template-columns:1fr}}
+  .shot{background:#e9e5dc;border-radius:10px;padding:10px;overflow:hidden}
+  .crop{position:relative;width:100%;height:300px;overflow:hidden;border-radius:6px;background:#000}
+  .crop img{position:absolute;left:0;width:100%;height:auto;image-rendering:pixelated}
+  .cap{font-size:12px;color:var(--sub);margin-top:8px}
+  .samples{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:620px){.samples{grid-template-columns:1fr}}
+  .tile{background:#f7f4ec;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+  .tile .box{height:190px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;background:#fff}
+  .tile img{max-width:100%;max-height:100%;image-rendering:pixelated}
+  .tile .box.grass{background-image:url('秋草地砖.png');background-size:128px 128px;image-rendering:pixelated}
+  .tile b{display:block;font-size:13px;margin-top:8px}
+  .tile small{color:var(--sub);font-size:11px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:600;width:150px}
+  .ok{color:var(--green);font-weight:700}
+  ul{margin:6px 0 0;padding-left:20px;font-size:13px}
+  li{margin:5px 0}
+  code{background:#efe9dc;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>《养虫记》像素风试样对照板</h1>
+  <div class="sub">版权口径：以截图为风格参考，全部 AI 原创生成 · 渲染路线：A 保留 3D 引擎换皮 · 试样 3 张</div>
+
+  <div class="card">
+    <h2>风格对照：参考图 vs 原创试样</h2>
+    <div class="row">
+      <div>
+        <div class="shot"><div class="crop"><img src="reference.png" style="top:-312px"></div></div>
+        <div class="cap">你的风格参考（仅截取中间地图区域；手机界面与文字不参与）</div>
+      </div>
+      <div>
+        <div class="samples">
+          <div class="tile">
+            <div class="box grass"></div>
+            <b>秋日草地 tile</b>
+            <small>2048² 可平铺</small>
+          </div>
+          <div class="tile">
+            <div class="box"><img src="圆冠树_cut.png"></div>
+            <b>圆冠阔叶树</b>
+            <small>去底后 327×512</small>
+          </div>
+          <div class="tile">
+            <div class="box"><img src="蓝池塘_cut.png"></div>
+            <b>蓝色池塘</b>
+            <small>去底后 457×512</small>
+          </div>
+        </div>
+        <div class="cap">原创试样：金黄秋草 + 点状分层深绿树冠 + 暗描边 + 浅蓝岸线池塘</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>风格要素与项目接入参数</h2>
+    <table>
+      <tr><th>视角</th><td>正交俯视 3/4（非等距、非真 3D 透视）→ 项目维持 38° 俯角 / 42° fov，靠像素贴图与面片对齐</td></tr>
+      <tr><th>像素颗粒</th><td>16-bit 硬边，边缘深色轮廓描边，禁止平滑抗锯齿；导入后 <code>image-rendering:pixelated</code> / <code>NearestFilter</code></td></tr>
+      <tr><th>色板</th><td>金黄草地 <code>#e5a723</code> · 深绿树冠 <code>#0d5c2e</code> · 亮绿高光 <code>#4ec83b</code> · 树干棕 <code>#8a4b18</code> · 池水 <code>#0d8ed6</code> · 浅滩 <code>#6fe0ea</code></td></tr>
+      <tr><th>比例真源</th><td>继续以 <code>assets/SCALE.js</code> 为准：1 人高 = 16 单位 = 1 格；树高 44、竹高 48、民居 40，面片按 <code>spriteHeight()</code> 换算</td></tr>
+      <tr><th>接入链路</th><td><span class="ok">已验证</span> AI 生成 → 去近白底 → 裁透明边 → 缩放到面片尺寸 → <code>cropAlpha()</code> 脚底贴地 → <code>scene3d.js</code> 面片/地面贴图</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>下一步批量清单（A 路线，按优先级）</h2>
+    <ul>
+      <li><b>第 1 批 · 主城自然与地面（约 10 张）</b>：圆冠树 2 变体、针叶松 2 变体、桂花树、竹子、灌木/草丛、石头/树桩、石板路、泥土路 —— 换完主城立刻变样</li>
+      <li><b>第 2 批 · 建筑立面（约 8 张）</b>：民居、师门三殿、武器/服装/饰品/杂货/神秘小店、客栈工坊；真 3D 建筑贴像素立面</li>
+      <li><b>第 3 批 · 角色与虫（约 10 张）</b>：主角 8 方向重绘、5 位店面 NPC、师门长老、36 种虫分组图鉴</li>
+      <li><b>第 4 批 · UI 像素化（约 5 张）</b>：边框、按钮、8 格装备栏、图标</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
