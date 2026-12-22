@@ -5,29 +5,24 @@
 用法：  python build-standalone.py
 
 流程：
-  1. 从 index.multifile.html 读取原始 HTML（含 document.write 外部脚本块）
-  2. 把 7 个 JS 内联进去，替换 document.write 块
+  1. 从 assets/manifest.js 读取唯一 JS 清单（与多文件版 document.write 同源）
+  2. 从 index.multifile.html 读取原始 HTML，把清单内 JS 内联替换 document.write 块
   3. 注入「资源内联层」：运行时图片转 base64 data URL，拦截 Image.src
   4. 输出 index.html
 
 改完 rpg.js / scene3d.js / index.multifile.html 后，务必重跑本脚本。
 """
-import io, os, base64, json
+import io, os, base64, json, re
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 def read(rel):
     return io.open(os.path.join(BASE, rel), encoding='utf-8').read()
 
-JS_FILES = [
-    'assets/vendor/three/three.min.js',
-    'assets/SCALE.js',
-    'assets/characters/characters.js',
-    'assets/characters/hero-pixels.js',
-    'assets/characters/hero-views.js',
-    'scene3d.js',
-    'rpg.js',
-]
+# 唯一真源：assets/manifest.js（多文件版运行时加载与单文件版内联共用）
+_manifest = read('assets/manifest.js')
+JS_FILES = re.findall(r"'([^']+\.js)'", _manifest.split('window.__BUILD_MANIFEST__', 1)[1])
+assert JS_FILES, 'assets/manifest.js 未声明 window.__BUILD_MANIFEST__'
 
 # 运行时会加载的图片（scene3d.js 动态 + index.html 静态 + NPC）
 IMG = set()
@@ -51,6 +46,8 @@ MIME = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp
 
 def build():
     html = read('index.multifile.html')
+    # 单文件版不依赖外部清单脚本（清单已用于内联）
+    html = html.replace('<script src="assets/manifest.js"></script>\n', '')
 
     # ---- 1. 内联 JS ----
     chunks = []

@@ -30,11 +30,11 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
     const s=await p.evaluate(()=>{
       const sc=window.__scene3d;
       return { heroGh:!!(sc&&sc.hero&&sc.hero.userData.ghibli),
-        houses:(sc&&sc.billboards||[]).filter(m=>m.userData&&m.userData.ghHouse).length,
-        mapMat:(sc&&sc.billboards||[]).some(m=>m.userData&&m.userData.ghHouse&&m.material.map&&m.material.map.image&&m.material.map.image.width>200) };
+        houses:(sc&&sc.houses3d||[]).length,
+        mapMat:(sc&&sc.billboards||[]).some(m=>m.material&&m.material.map&&m.material.map.image&&m.material.map.image.width>200) };
     });
     log('样板: 角色水彩化', s.heroGh);
-    log('样板: 建筑贴图已替换', s.mapMat, 'houses='+s.houses);
+    log('样板: 真3D建筑与贴图素材已落地', s.houses>=39 && s.mapMat, 'houses='+s.houses);
     log('样板: 0 运行错误', errs.length===0, errs.join('|'));
 
     // 夜间云层应淡出
@@ -86,20 +86,22 @@ const SAVE = () => localStorage.setItem('yangchongji_save_v4', JSON.stringify({
     await new Promise(r=>setTimeout(r,700));
     const s = await p.evaluate(() => {
       const sc=window.__scene3d;
-      // 建筑贴图种类（4 变体应有 >1 种不同 image src/width 组合）
-      const hs=(sc&&sc.billboards||[]).filter(m=>m.userData&&m.userData.ghHouse&&m.material.map&&m.material.map.image);
-      const texIds={};
-      hs.forEach(m=>{const im=m.material.map.image;const key=im.width+'x'+im.height;texIds[key]=(texIds[key]||0)+1;});
-      // 打开一个子场景，读背景图路径
+      // 建筑高度变体（真 3D 建筑按 SCALE 生成多种标准高度）
+      const hs=(sc&&sc.houses3d||[]);
+      const hSet={};
+      hs.forEach(g=>{const k=(g.userData&&g.userData.h)||0;hSet[k]=(hSet[k]||0)+1;});
+      // 打开一个子场景，检查独立副本场景已切换
       const sp=CONFIG.spots[0];
       openSpot(sp.id);
-      const bg=getComputedStyle(document.getElementById('svArt')).backgroundImage;
+      const dg=window.__game&&window.__game.scene&&window.__game.scene.dungeon
+        ? window.__game.scene.dungeon.get() : null;
+      if(window.__rpg&&window.__rpg.exitDungeon) window.__rpg.exitDungeon();
       closeSpot();
-      return { texKinds:Object.keys(texIds).length, texIds, spotArt:sp.art, bg };
+      return { texKinds:Object.keys(hSet).length, texIds:hSet, spotArt:sp.art, bg:String(dg||'') };
     });
     log('子场景: 插画指向吉卜力目录', s.spotArt.includes('ghibli/spots'), s.spotArt);
-    log('子场景: 背景图已应用', s.bg.includes('ghibli/spots'), s.bg.slice(0,90));
-    log('建筑: 出现多种变体', s.texKinds>=2, JSON.stringify(s.texIds));
+    log('子场景: 独立副本场景已切换', s.bg.length>0, s.bg.slice(0,90));
+    log('建筑: 出现多种高度变体', s.texKinds>=2, JSON.stringify(s.texIds));
     log('建筑/场景: 0 运行错误', errs.length===0, errs.join('|'));
     await p.close();
   }

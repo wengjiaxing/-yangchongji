@@ -1750,7 +1750,7 @@
       el.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
       el.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (window.__skipClick && Date.now() < window.__skipClick) return;
+        if (window.__game.input.isClickSuppressed()) return;
         openSpot(el.getAttribute('data-s'));
       });
     });
@@ -1871,9 +1871,9 @@
   function endPinch() {
     if (!pinch) return;
     pinch = null;
-    window.__pinchRot = false;
+    window.__game.input.setPinchRotating(false);
     clickStart = null;           // 双指抬起后不当作点击移动角色
-    window.__skipClick = Date.now() + 250;
+    window.__game.input.suppressClick(250);
   }
   cvs.addEventListener('pointerdown', function (e) {
     if (e.pointerType !== 'mouse' && e.button !== 2) {
@@ -1881,7 +1881,7 @@
       if (touchCount() >= 2) {
         var pi = pinchInfo();
         pinch = { ang: pi.ang, dist: pi.dist };
-        window.__pinchRot = true;     // 通知 #scene 暂停单指拖拽平移
+        window.__game.input.setPinchRotating(true);     // 通知 #scene 暂停单指拖拽平移
         clickStart = null;
         try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
         return;
@@ -1941,7 +1941,7 @@
     // 手指抖动/点击耗时天然比鼠标大，触屏放宽阈值：位移 20px、时长 900ms 内都算点击。
     var moveLimit = wasTouch ? 20 : 8, timeLimit = wasTouch ? 900 : 500;
     if (moved > moveLimit || elapsed > timeLimit) return;   // 视为拖动/长按
-    if (window.__skipClick && Date.now() < window.__skipClick) return;
+    if (window.__game.input.isClickSuppressed()) return;
     if (sceneEl.classList.contains('hidden')) return;
     groundClick(e.clientX, e.clientY);
   });
@@ -2195,6 +2195,16 @@
   else boot();
 
   window.__scene3d = {
+    // ---- 场景能力接口：L2 玩法层只经此操作实体与投影，不直接持有 THREE 内部对象 ----
+    addEntity: function (g) { if (g) scene.add(g); },
+    removeEntity: function (g) { if (g) scene.remove(g); },
+    projectToScreen: function (wx, wy, wz) { return new THREE.Vector3(wx, wy, wz).project(camera); },
+    faceCamera: function (mesh) {
+      if (!mesh) return;
+      var gp = mesh.parent ? mesh.parent.position : mesh.position;
+      mesh.rotation.y = Math.atan2(camera.position.x - gp.x, camera.position.z - gp.z);
+    },
+    // 兼容别名（供既有验证脚本与调试工具）：新代码请勿直接读写
     scene: scene, camera: camera, renderer: renderer,
     setAzimuth: function (a) { azimuth = a; updateCamera(); renderWorld(); positionPins(); },
     // 相对旋转视角：手机端旋转按钮 / 双指手势调用（delta 为弧度）
@@ -2263,6 +2273,37 @@
     // 退出副本回主城时把镜头焦点立即对准落点
     snapCamTo: function (x, z) { cam.x = x - cam.w / 2; cam.y = z - cam.h / 2; clampCam(); applyCam(); }
   };
+  // 注册能力分组到统一门面（L2 只依赖本门面，不触碰 scene/camera）
+  if (window.__game) {
+    var api3d = window.__scene3d;
+    var gs = {
+      actor: {
+        getPlayer: api3d.getPlayer, moveTo: api3d.moveTo,
+        setPlayerPos: api3d.setPlayerPos, setStick: api3d.setStick, stopStick: api3d.stopStick
+      },
+      view: {
+        rotateBy: api3d.rotateBy, setAzimuth: api3d.setAzimuth, getAzimuth: api3d.getAzimuth,
+        snapCamTo: api3d.snapCamTo, beginDrag: api3d.beginDrag, dragTo: api3d.dragTo, endDrag: api3d.endDrag,
+        worldSize: { w: WPX, h: HPX }
+      },
+      dungeon: {
+        enter: enterDungeonScene, exit: exitDungeonScene,
+        get: api3d.getDungeonScene, center: api3d.getDungeonCenter
+      },
+      entity: {
+        add: api3d.addEntity, remove: api3d.removeEntity,
+        project: api3d.projectToScreen, face: api3d.faceCamera
+      }
+    };
+    // 扁平白名单：只暴露能力方法，不含 scene/camera 等 Three.js 内部对象
+    ['getPlayer', 'moveTo', 'setPlayerPos', 'setStick', 'stopStick',
+     'enterDungeonScene', 'exitDungeonScene', 'getDungeonScene', 'getDungeonCenter',
+     'snapCamTo', 'beginDrag', 'dragTo', 'endDrag',
+     'addEntity', 'removeEntity', 'projectToScreen', 'faceCamera'].forEach(function (k) {
+      gs[k] = api3d[k];
+    });
+    window.__game.scene = gs;
+  }
   // 供旧代码探测
   window.__scene2 = { cam: cam, WPX: WPX, HPX: HPX, is3D: true };
 })();

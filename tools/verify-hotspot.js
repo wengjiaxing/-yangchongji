@@ -27,8 +27,12 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
   });
   console.log('=== STYLES ===', JSON.stringify(styles));
 
-  // 2) 对准菜园采集点
-  await p.evaluate(() => panTo(35 * 16, 22 * 16, false));
+  // 2) 对准菜园采集点（走门面移动 3D 镜头，旧 panTo 只作用于隐藏 SVG）
+  await p.evaluate(() => {
+    var v = window.__game && window.__game.scene && window.__game.scene.view;
+    if (v && v.snapCamTo) v.snapCamTo(120, 598);
+    else panTo(35 * 16, 22 * 16, false);
+  });
   await new Promise(r => setTimeout(r, 400));
 
   const pinCheck = await p.evaluate(() => {
@@ -54,7 +58,8 @@ const FILE = 'file:///' + path.resolve('index.html').replace(/\\/g, '/');
 
   // 4) 角色走路帧是否切换
   await p.evaluate(() => document.getElementById('spotView').classList.remove('show'));
-  await p.evaluate(() => { const s = window.__scene3d; window.__frameHashes = s.heroFrames.map(t => {
+  await p.evaluate(() => { const s = window.__scene3d; const frames = (s.dirFrames && s.dirFrames.back) || s.heroFrames || [];
+    window.__frameHashes = frames.map(t => {
     const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height;
     c.getContext('2d').drawImage(t.image, 0, 0);
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;

@@ -103,8 +103,12 @@ def main():
     imgs = re.findall(r"IMG\.add\('([^']+)'\)|for k in \[([^\]]+)\]", bs)
     print('  图片资源组: %d 处声明' % len(imgs))
 
-    # ---- 分层契约硬边界检查 ----
+    # ---- 分层契约硬边界检查（S1–S4 落地后 9 条） ----
     violations = []
+    s3 = read('scene3d.js')
+    rp = read('rpg.js')
+    ht = read('index.multifile.html')
+    bs = read('build-standalone.py')
     # 1) 契约层不得反向依赖场景/玩法层
     for f in ['assets/SCALE.js', 'assets/characters/characters.js',
               'assets/characters/hero-pixels.js', 'assets/characters/hero-views.js']:
@@ -113,33 +117,50 @@ def main():
         if bad:
             violations.append('L0 反向依赖: %s -> %s' % (f, ', '.join(bad)))
     # 2) scene3d.js 不得引用 rpg.js 的私有状态或存档 key
-    s = read('scene3d.js')
-    if 'yangchongji_rpg_v2' in s or re.search(r'window\.__rpg\b', s):
+    if 'yangchongji_rpg_v2' in s3 or re.search(r'window\.__rpg\b', s3):
         violations.append('L1 反向依赖: scene3d.js 引用了 L2 玩法层')
-    # 3) 场景层不得直接读写主存档 S（除只读全局桥）
-    if re.search(r'localStorage\.(getItem|setItem)', s):
+    # 3) 场景层不得直接读写 localStorage
+    if re.search(r'localStorage\.(getItem|setItem)', s3):
         violations.append('L1 越层持久化: scene3d.js 直接读写 localStorage')
     # 4) rpg.js 不得直接调用 index.html 的顶层函数（只经 window 桥）
-    if re.search(r'(?<!window\.)\bswitchTab\s*\(', s):
+    if re.search(r'(?<!window\.)\bswitchTab\s*\(', rp):
         violations.append('L2 越层调用: rpg.js 直接调用 L3 顶层函数 switchTab')
     # 5) 唯一比例真源：scene3d.js / rpg.js 必须引用 SCALE.js
     for f in ['scene3d.js', 'rpg.js']:
         if 'SCALE' not in read(f):
             violations.append('契约缺失: %s 未引用 SCALE.js' % f)
+    # 6) rpg.js 不得直接访问 THREE 内部对象（须经 __game.scene.entity 能力接口）
+    if re.search(r'api\.(scene|camera)\b', rp):
+        violations.append('L2 越层渲染: rpg.js 直接访问 api.scene/api.camera')
+    # 7) 全局事件位统一收敛到 __game.input / __game.timers
+    bits = r'window\.(?:__skipClick|__pinchRot|__tipActions|__mysteryTimer|__npcTimer)'
+    for f, txt in [('rpg.js', rp), ('scene3d.js', s3)]:
+        if re.search(bits, txt):
+            violations.append('全局事件位未收敛: %s 直接读写 __* 事件位' % f)
+    # 8) rpg.js 不直连宿主 DOM id（fallback 的 window.__game.ui 分支允许）
+    if re.search(r"\$\('(?:mainScreen|scene|tabs)'\)", rp):
+        violations.append('L2 宿主 DOM 直连: rpg.js 直接按 id 查询宿主节点')
+    # 9) 构建清单唯一真源 + 旧引擎唯一实现
+    if 'assets/manifest.js' not in ht or 'JS_FILES = re.findall' not in bs:
+        violations.append('构建清单未统一: 应共用 assets/manifest.js')
+    if 'function groundSVG' in ht or 'function isoBuilding' in ht:
+        violations.append('旧引擎重复: 宿主仍内嵌等距 SVG 绘制（应只在 scene2.js）')
 
-    print('\n=== 分层硬边界检查 ===')
+    print('\n=== 分层硬边界检查（9 条） ===')
     if violations:
         for v in violations:
             print('  [FAIL] ' + v)
         return 1
-    print('  [PASS] 当前承诺的 5 条硬边界全部通过')
+    print('  [PASS] 9 条硬边界全部通过')
 
-    print('\n=== 待收敛耦合（不阻塞当前版本） ===')
-    print('  1. 双存档并存：S(yangchongji_save_v4) 与 G(yangchongji_rpg_v2) 经 __wallet/__codex/__social 桥同步')
-    print('  2. 宿主 DOM 耦合：rpg.js 直接按 id 操作 #scene/#mainScreen 等 index.html 节点')
-    print('  3. 全局桥扩散：window.__scene3d 暴露 scene/camera/内部集合，验证脚本也依赖同一组全局')
-    print('  4. 旧 2D 引擎双份：index.multifile.html 内嵌等距渲染 + scene2.js 独立回退版')
-    print('  5. 构建顺序硬编码：build-standalone.py 的 JS_FILES 必须与 index.multifile.html 加载顺序一致')
+    print('\n=== 已收敛项（S1–S4） ===')
+    print('  1. 地区加成读 window.S 恒失效 → 已改走 window.__game.state.region()')
+    print('  2. 双存档 S/G 保留双 key，wallet/codex/social/region 收敛到 window.__game.state')
+    print('  3. __scene3d 暴露能力分组 + 扁平白名单，rpg.js 不触碰 scene/camera')
+    print('  4. 宿主内嵌 744 行等距 SVG 已合并入 scene2.js，?scene2d=1 回退保留')
+    print('  5. 构建顺序与单文件内联共用 assets/manifest.js')
+    print('  6. UI 显隐改事件驱动，5 个全局事件位代理到 __game.input / __game.timers')
+    print('  7. 旧桥 __wallet/__codex/__social/__skipClick 等保留兼容别名，验证脚本不断')
     return 0
 
 if __name__ == '__main__':
