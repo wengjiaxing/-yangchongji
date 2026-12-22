@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>养虫记 · 主城规划编辑器</title>
+<style>
+:root{--bg:#f4f1e9;--paper:#fffdf8;--ink:#2f2a24;--sub:#7a7164;--line:#e6dfd2;--green:#5d7e5b;--gold:#c99a3c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--paper);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0;color:var(--green)}
+header .hint{font-size:12px;color:var(--sub)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 11px;transition:.15s}
+button:hover{border-color:var(--green);color:var(--green)}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#4d6b4b;color:#fff}
+.layout{display:grid;grid-template-columns:216px 1fr 264px;height:calc(100vh - 57px)}
+aside,section.panel{background:var(--paper);overflow:auto;padding:14px}
+aside{border-right:1px solid var(--line)}
+section.panel{border-left:1px solid var(--line)}
+h2{font-size:13px;color:var(--sub);margin:0 0 10px;letter-spacing:.04em}
+.layer{display:flex;align-items:center;gap:8px;padding:6px 7px;border-radius:7px;cursor:pointer;font-size:13px}
+.layer:hover{background:#f3efe5}
+.layer.off{opacity:.45}
+.layer .eye{width:20px;text-align:center;font-size:14px}
+.layer .cnt{margin-left:auto;font-size:11px;color:var(--sub)}
+.stage{overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:18px}
+#canvas-host{width:900px;max-width:none;flex:none;box-shadow:0 8px 30px rgba(60,50,35,.1);border-radius:10px;overflow:hidden;background:#eef3e4;line-height:0}
+#planSvg{width:100%;height:auto;display:block;touch-action:none}
+#planSvg [data-id]{cursor:grab}
+#planSvg [data-id]:active{cursor:grabbing}
+#selBox{fill:none;stroke:#c99a3c;stroke-width:3;stroke-dasharray:9 6;pointer-events:none}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:6px 8px;font-size:12px;margin-bottom:12px}
+.kv .k{color:var(--sub)}
+.kv .v{font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+.tag{display:inline-block;background:#e8f0e5;color:#4d7549;border-radius:12px;padding:1px 8px;font-size:11px}
+.actions{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.note{font-size:12px;color:var(--sub);background:#f8f5ec;border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:12px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.show{opacity:1}
+@media(max-width:980px){.layout{grid-template-columns:1fr;height:auto}aside,section.panel{border:0;border-bottom:1px solid var(--line)}.stage{padding:10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>养虫记 · 主城规划编辑器</h1>
+  <span class="hint">拖拽任意建筑 / NPC / 道路 / 采集点改位置 · 方向键微调 · Ctrl+Z 撤销</span>
+  <span style="margin-left:auto"></span>
+  <label class="hint">缩放 <input id="zoom" type="range" min="480" max="1800" step="20" value="900" style="vertical-align:middle;width:110px"></label>
+  <button id="btnUndo">撤销</button>
+  <button id="btnRedo">重做</button>
+  <button id="btnReset">重置</button>
+  <button id="btnJson" class="primary">导出 JSON</button>
+  <button id="btnSvg">导出分层 SVG</button>
+  <button id="btnArdot">导出 Ardot 导入 HTML</button>
+</header>
+<div class="layout">
+  <aside>
+    <h2>图层（点击开关）</h2>
+    <div id="layerList"></div>
+    <div class="note">「采集点(3D同步)」层默认隐藏，打开后可拖动 5 个采集点，导出 JSON 即可同步 <code>PIN_POS</code>。</div>
+  </aside>
+  <div class="stage">
+    <div id="canvas-host">__PLAN_SVG__</div>
+  </div>
+  <section class="panel">
+    <h2>选中对象</h2>
+    <div id="propEmpty" class="hint">点击画布中的建筑、NPC、道路或传送门查看详情并拖拽。</div>
+    <div id="propBox" style="display:none">
+      <div class="kv" id="props"></div>
+      <div class="actions">
+        <button id="btnCenter">对齐到规划中心</button>
+      </div>
+    </div>
+    <h2 style="margin-top:22px">坐标契约</h2>
+    <div class="kv">
+      <div class="k">规划画布</div><div class="v">1800 × 1300</div>
+      <div class="k">映射比例</div><div class="v">0.4（1 人高 = 16 单位）</div>
+      <div class="k">PX(px)</div><div class="v" id="fpx">416 + (px - 900) × 0.4</div>
+      <div class="k">PZ(py)</div><div class="v" id="fpz">416 + (py - 665) × 0.4</div>
+    </div>
+    <div class="note">导出 JSON 后运行 <code>python tools/gen-city-plan.py</code> 重建 SVG；如需让 3D 主城同步，把导出的世界坐标同步到 <code>scene3d.js</code> 的 <code>PIN_POS / CITY_ZONES</code>。</div>
+  </section>
+</div>
+<div id="toast"></div>
+<script id="plan-data" type="application/json">__PLAN_JSON__</script>
+<script>
+(function(){
+  var PLAN = JSON.parse(document.getElementById('plan-data').textContent);
+  var M = PLAN.mapping;
+  var host = document.getElementById('canvas-host');
+  var svg = host.querySelector('svg');
+  svg.id = 'planSvg';
+  var orig = JSON.stringify(PLAN);
+  var undoStack = [], redoStack = [], selected = null, drag = null;
+  var byId = {};
+  PLAN.objects.forEach(function(o){ byId[o.id] = o; });
+
+  function wx(px){ return M.center * M.unit + (px - M.originX) * M.scale; }
+  function wz(py){ return M.center * M.unit + (py - M.originY) * M.scale; }
+  function anchor(o){
+    if (o.type === 'road') return { x: (o.x1 + o.x2) / 2 + (o.dx || 0), y: (o.y1 + o.y2) / 2 + (o.dy || 0) };
+    return { x: o.x + (o.w ? o.w / 2 : 0) + (o.dx || 0), y: o.y + (o.h ? o.h / 2 : 0) + (o.dy || 0) };
+  }
+  function toast(t){
+    var el = document.getElementById('toast');
+    el.textContent = t; el.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ el.classList.remove('show'); }, 1800);
+  }
+  function snapshot(){
+    undoStack.push(JSON.stringify(PLAN));
+    if (undoStack.length > 60) undoStack.shift();
+    redoStack = [];
+  }
+  function setLayerVis(lid, vis){
+    var g = document.getElementById('layer-' + lid);
+    if (!g) return;
+    if (vis) g.removeAttribute('display'); else g.setAttribute('display', 'none');
+    g.style.display = vis ? '' : 'none';
+  }
+  function applyState(json){
+    PLAN = JSON.parse(json);
+    byId = {}; PLAN.objects.forEach(function(o){ byId[o.id] = o; });
+    PLAN.objects.forEach(function(o){
+      var g = document.getElementById('obj-' + o.id);
+      if (g) g.setAttribute('transform', 'translate(' + (o.dx || 0) + ',' + (o.dy || 0) + ')');
+    });
+    PLAN.layers.forEach(function(l){ setLayerVis(l.id, l.visible); });
+    renderLayers(); renderProps();
+  }
+  function renderLayers(){
+    var box = document.getElementById('layerList');
+    box.innerHTML = '';
+    PLAN.layers.forEach(function(l){
+      var n = PLAN.objects.filter(function(o){ return o.layer === l.id; }).length;
+      var d = document.createElement('div');
+      d.className = 'layer' + (l.visible ? '' : ' off');
+      d.dataset.layer = l.id;
+      d.innerHTML = '<span class="eye">' + (l.visible ? '◉' : '○') + '</span><span>' + l.name +
+                    '</span><span class="cnt">' + (n ? n + ' 对象' : '装饰') + '</span>';
+      d.onclick = function(){
+        snapshot();
+        l.visible = !l.visible;
+        setLayerVis(l.id, l.visible);
+        renderLayers();
+      };
+      box.appendChild(d);
+    });
+  }
+  function selBox(g){
+    var old = document.getElementById('selBox');
+    if (old) old.remove();
+    if (!g) return;
+    var b = g.getBBox();
+    var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.setAttribute('id', 'selBox');
+    r.setAttribute('x', b.x - 6); r.setAttribute('y', b.y - 6);
+    r.setAttribute('width', b.width + 12); r.setAttribute('height', b.height + 12);
+    g.parentNode.appendChild(r);
+  }
+  function renderProps(){
+    var o = selected && byId[selected];
+    var empty = document.getElementById('propEmpty'), box = document.getElementById('propBox');
+    if (!o){ empty.style.display = ''; box.style.display = 'none'; return; }
+    empty.style.display = 'none'; box.style.display = '';
+    var a = anchor(o);
+    var rows = [
+      ['名称', o.label], ['ID', o.id], ['类型', o.type], ['图层', o.layer],
+      ['偏移', ((o.dx || 0) + ', ' + (o.dy || 0))],
+      ['规划中心', a.x.toFixed(1) + ', ' + a.y.toFixed(1)],
+      ['3D 世界', wx(a.x).toFixed(1) + ', ' + wz(a.y).toFixed(1)]
+    ];
+    if (o.shop) rows.push(['对应店面', o.shop]);
+    if (o.spot) rows.push(['对应副本', o.spot]);
+    document.getElementById('props').innerHTML = rows.map(function(r){
+      return '<div class="k">' + r[0] + '</div><div class="v">' + r[1] + '</div>';
+    }).join('');
+  }
+  function select(id){
+    selected = id;
+    selBox(id ? document.getElementById('obj-' + id) : null);
+    renderProps();
+  }
+  function svgScale(){ return PLAN.canvas.w / svg.getBoundingClientRect().width; }
+
+  svg.addEventListener('pointerdown', function(e){
+    var g = e.target.closest('[data-id]');
+    if (!g){ select(null); return; }
+    select(g.dataset.id);
+    snapshot();
+    var o = byId[g.dataset.id];
+    drag = { g:g, id:g.dataset.id, sx:e.clientX, sy:e.clientY, ox:o.dx || 0, oy:o.dy || 0, dx:o.dx || 0, dy:o.dy || 0 };
+    try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+  svg.addEventListener('pointermove', function(e){
+    if (!drag) return;
+    var k = svgScale();
+    drag.dx = Math.round(drag.ox + (e.clientX - drag.sx) * k);
+    drag.dy = Math.round(drag.oy + (e.clientY - drag.sy) * k);
+    drag.g.setAttribute('transform', 'translate(' + drag.dx + ',' + drag.dy + ')');
+    selBox(drag.g);
+  });
+  function endDrag(){
+    if (!drag) return;
+    var o = byId[drag.id];
+    o.dx = drag.dx; o.dy = drag.dy;
+    drag = null; renderProps();
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  document.addEventListener('keydown', function(e){
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){
+      e.preventDefault();
+      if (e.shiftKey) doRedo(); else doUndo();
+      return;
+    }
+    if (!selected) return;
+    var step = e.shiftKey ? 10 : 1, d = null;
+    if (e.key === 'ArrowLeft') d = [-step, 0];
+    if (e.key === 'ArrowRight') d = [step, 0];
+    if (e.key === 'ArrowUp') d = [0, -step];
+    if (e.key === 'ArrowDown') d = [0, step];
+    if (!d) return;
+    e.preventDefault();
+    snapshot();
+    var o = byId[selected];
+    o.dx = (o.dx || 0) + d[0]; o.dy = (o.dy || 0) + d[1];
+    var g = document.getElementById('obj-' + o.id);
+    if (g) g.setAttribute('transform', 'translate(' + o.dx + ',' + o.dy + ')');
+    selBox(g); renderProps();
+  });
+  function doUndo(){ if (!undoStack.length) return toast('没有可撤销的操作'); redoStack.push(JSON.stringify(PLAN)); applyState(undoStack.pop()); toast('已撤销'); }
+  function doRedo(){ if (!redoStack.length) return toast('没有可重做的操作'); undoStack.push(JSON.stringify(PLAN)); applyState(redoStack.pop()); toast('已重做'); }
+  document.getElementById('btnUndo').onclick = doUndo;
+  document.getElementById('btnRedo').onclick = doRedo;
+  document.getElementById('btnReset').onclick = function(){ snapshot(); applyState(orig); select(null); toast('已恢复到初始规划'); };
+  document.getElementById('btnCenter').onclick = function(){
+    if (!selected) return;
+    snapshot();
+    var o = byId[selected], a = anchor(o);
+    o.dx = (o.dx || 0) + (M.originX - a.x);
+    o.dy = (o.dy || 0) + (680 - a.y);
+    var g = document.getElementById('obj-' + o.id);
+    if (g) g.setAttribute('transform', 'translate(' + o.dx + ',' + o.dy + ')');
+    selBox(g); renderProps(); toast('已对齐到中央广场');
+  };
+  document.getElementById('zoom').oninput = function(e){ host.style.width = e.target.value + 'px'; };
+
+  function download(name, text, mime){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    a.download = name; a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function baked(){
+    var c = JSON.parse(JSON.stringify(PLAN));
+    c.objects.forEach(function(o){
+      var dx = o.dx || 0, dy = o.dy || 0;
+      if (o.type === 'road'){ o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; }
+      else if (o.x != null){ o.x += dx; o.y += dy; }
+      delete o.dx; delete o.dy;
+    });
+    return c;
+  }
+  document.getElementById('btnJson').onclick = function(){
+    download('city-plan-data.json', JSON.stringify(baked(), null, 2) + '\n', 'application/json');
+    toast('已导出 city-plan-data.json（坐标已烘焙）');
+  };
+  document.getElementById('btnSvg').onclick = function(){
+    download('city-plan-v1.svg', svg.outerHTML, 'image/svg+xml');
+    toast('已导出分层 SVG（' + PLAN.layers.length + ' 层 / ' + PLAN.objects.length + ' 对象）');
+  };
+  document.getElementById('btnArdot').onclick = function(){
+    var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"></head>' +
+      '<body style="margin:0;background:#eef3e4">' + svg.outerHTML + '</body></html>';
+    download('city-plan-ardot-import.html', html, 'text/html');
+    toast('已导出 Ardot 导入 HTML');
+  };
+  document.getElementById('fpx').textContent = M.center * M.unit + ' + (px - ' + M.originX + ') × ' + M.scale;
+  document.getElementById('fpz').textContent = M.center * M.unit + ' + (py - ' + M.originY + ') × ' + M.scale;
+
+  renderLayers(); renderProps();
+  window.__cityPlan = {
+    getPlan: function(){ return JSON.parse(JSON.stringify(PLAN)); },
+    move: function(id, dx, dy){
+      var o = byId[id]; if (!o) return false;
+      snapshot(); o.dx = dx; o.dy = dy;
+      var g = document.getElementById('obj-' + id);
+      if (g) g.setAttribute('transform', 'translate(' + dx + ',' + dy + ')');
+      select(id); return true;
+    },
+    toggleLayer: function(id){
+      var l = PLAN.layers.filter(function(x){ return x.id === id; })[0]; if (!l) return false;
+      snapshot(); l.visible = !l.visible;
+      setLayerVis(id, l.visible);
+      renderLayers(); return l.visible;
+    },
+    select: select,
+    world: function(id){ return byId[id] ? (function(a){ return { x: wx(a.x), z: wz(a.y) }; })(anchor(byId[id])) : null; },
+    undo: doUndo, redo: doRedo, baked: baked
+  };
+})();
+</script>
+</body>
+</html>

@@ -740,3 +740,14 @@
 - `tools/audit-deps.py --check` 从 5 条契约扩展为 9 条硬边界，全部 PASS。
 - `python build-standalone.py` 重建 `index.html`（6.22MB）；32 套 `tools/verify-*.js` 全量回归全绿，零页面错误。
 - `ARCHITECTURE.md` 与 `dependency-map.svg` 同步更新；已提交并推送远端。
+
+## v2.21 主城规划图可编辑化（① Ardot 落地准备）
+
+### 单一数据真源
+- 新增 `city-plan-data.json`：14 个图层、60 个可编辑对象（城门/道路/广场/师门三殿/店铺/住宅/NPC/传送门/摊位/采集点），坐标单位与 `scene3d.js` 的 `PX/PZ` 线性映射一致（`416 + (px-900)*0.4`）。
+- 重写 `tools/gen-city-plan.py` 为数据驱动：输出分层 `<g id="layer-xxx">` 与带 `data-id/data-layer/transform` 的对象组，保持无文字与原有视觉不变；`city-plan-v1.svg`、`city-plan-v1-detail.svg` 及对应 PNG 同步重建。
+
+### 可视化编辑器
+- 新增 `city-plan-editor.html`（由 `tools/build-city-plan-editor.py` + `tools/city-plan-editor.template.html` 生成，单文件可直接打开）：拖拽改布局、图层开关、选中显示规划坐标与 3D 世界坐标、方向键微调、撤销/重做、缩放，导出 JSON（坐标烘焙）/ 分层 SVG / Ardot 导入 HTML。
+- 采集点层默认隐藏，打开后可拖动 5 个采集点并与 `PIN_POS` 对齐。
+- 新增 `tools/verify-city-plan-editor.js`：14 层/60 对象/零文字、世界坐标、真实指针拖拽、图层开关、撤销重做、烘焙导出全通过，零页面错误。

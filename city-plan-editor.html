@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>养虫记 · 主城规划编辑器</title>
+<style>
+:root{--bg:#f4f1e9;--paper:#fffdf8;--ink:#2f2a24;--sub:#7a7164;--line:#e6dfd2;--green:#5d7e5b;--gold:#c99a3c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--paper);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0;color:var(--green)}
+header .hint{font-size:12px;color:var(--sub)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 11px;transition:.15s}
+button:hover{border-color:var(--green);color:var(--green)}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+button.primary:hover{background:#4d6b4b;color:#fff}
+.layout{display:grid;grid-template-columns:216px 1fr 264px;height:calc(100vh - 57px)}
+aside,section.panel{background:var(--paper);overflow:auto;padding:14px}
+aside{border-right:1px solid var(--line)}
+section.panel{border-left:1px solid var(--line)}
+h2{font-size:13px;color:var(--sub);margin:0 0 10px;letter-spacing:.04em}
+.layer{display:flex;align-items:center;gap:8px;padding:6px 7px;border-radius:7px;cursor:pointer;font-size:13px}
+.layer:hover{background:#f3efe5}
+.layer.off{opacity:.45}
+.layer .eye{width:20px;text-align:center;font-size:14px}
+.layer .cnt{margin-left:auto;font-size:11px;color:var(--sub)}
+.stage{overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:18px}
+#canvas-host{width:900px;max-width:none;flex:none;box-shadow:0 8px 30px rgba(60,50,35,.1);border-radius:10px;overflow:hidden;background:#eef3e4;line-height:0}
+#planSvg{width:100%;height:auto;display:block;touch-action:none}
+#planSvg [data-id]{cursor:grab}
+#planSvg [data-id]:active{cursor:grabbing}
+#selBox{fill:none;stroke:#c99a3c;stroke-width:3;stroke-dasharray:9 6;pointer-events:none}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:6px 8px;font-size:12px;margin-bottom:12px}
+.kv .k{color:var(--sub)}
+.kv .v{font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+.tag{display:inline-block;background:#e8f0e5;color:#4d7549;border-radius:12px;padding:1px 8px;font-size:11px}
+.actions{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.note{font-size:12px;color:var(--sub);background:#f8f5ec;border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:12px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.show{opacity:1}
+@media(max-width:980px){.layout{grid-template-columns:1fr;height:auto}aside,section.panel{border:0;border-bottom:1px solid var(--line)}.stage{padding:10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>养虫记 · 主城规划编辑器</h1>
+  <span class="hint">拖拽任意建筑 / NPC / 道路 / 采集点改位置 · 方向键微调 · Ctrl+Z 撤销</span>
+  <span style="margin-left:auto"></span>
+  <label class="hint">缩放 <input id="zoom" type="range" min="480" max="1800" step="20" value="900" style="vertical-align:middle;width:110px"></label>
+  <button id="btnUndo">撤销</button>
+  <button id="btnRedo">重做</button>
+  <button id="btnReset">重置</button>
+  <button id="btnJson" class="primary">导出 JSON</button>
+  <button id="btnSvg">导出分层 SVG</button>
+  <button id="btnArdot">导出 Ardot 导入 HTML</button>
+</header>
+<div class="layout">
+  <aside>
+    <h2>图层（点击开关）</h2>
+    <div id="layerList"></div>
+    <div class="note">「采集点(3D同步)」层默认隐藏，打开后可拖动 5 个采集点，导出 JSON 即可同步 <code>PIN_POS</code>。</div>
+  </aside>
+  <div class="stage">
+    <div id="canvas-host"><svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1300" viewBox="0 0 1800 1300">
+<defs>
+<pattern id="grass" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#dbe7c8"/><circle cx="5" cy="7" r="1.4" fill="#9fbf8f" opacity=".5"/><circle cx="19" cy="20" r="1.1" fill="#a9c79a" opacity=".45"/></pattern>
+<pattern id="road" width="36" height="36" patternUnits="userSpaceOnUse"><rect width="36" height="36" fill="#e9dfc7"/><path d="M0 35.5H36M35.5 0V36" stroke="#c7b897" stroke-width="1" opacity=".5"/></pattern>
+<pattern id="stone" width="34" height="34" patternUnits="userSpaceOnUse"><rect width="34" height="34" fill="#d6ddd2"/><path d="M0 33.5H34M33.5 0V34" stroke="#a8b6ad" stroke-width="1.2" opacity=".55"/></pattern>
+<linearGradient id="waterg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc1c9"/><stop offset="1" stop-color="#6fa7b2"/></linearGradient>
+<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+</defs>
+<g id="layer-base" data-layer="base">
+<rect x="0.0" y="0.0" width="1800.0" height="1300.0" fill="#eef3e4" opacity="1.00"/>
+<rect x="28.0" y="28.0" width="1744.0" height="1244.0" fill="url(#grass)" opacity="1.00" stroke="#b6c7a6" stroke-width="3" rx="26"/>
+</g>
+<g id="layer-walls" data-layer="walls">
+<rect x="270.0" y="240.0" width="1260.0" height="850.0" fill="none" opacity="0.90" stroke="#2c3a38" stroke-width="20"/>
+<rect x="286.0" y="256.0" width="1228.0" height="818.0" fill="none" opacity="0.80" stroke="#f6ecd2" stroke-width="7"/>
+<rect x="300.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="300.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="362.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="362.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="424.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="424.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="486.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="486.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="548.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="548.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="610.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="610.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="672.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="672.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="734.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="734.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="796.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="796.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="858.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="858.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="920.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="920.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="982.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="982.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1044.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1044.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1106.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1106.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1168.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1168.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1230.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1230.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1292.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1292.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1354.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1354.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1416.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1416.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1478.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1478.0" y="1076.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="270.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="270.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="332.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="332.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="394.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="394.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="456.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="456.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="518.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="518.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="580.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="580.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="642.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="642.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="704.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="704.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="766.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="766.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="828.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="828.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="890.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="890.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="952.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="952.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="248.0" y="1014.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1526.0" y="1014.0" width="26.0" height="34.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<ellipse cx="270.0" cy="268.0" rx="52.0" ry="20.0" fill="#2c3a38" opacity="0.18" />
+<rect x="228.0" y="198.0" width="84.0" height="84.0" fill="#d9c9a2" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="6"/>
+<polygon points="215.0,202.0 325.0,202.0 308.0,174.0 232.0,174.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M232 188 L308 188" fill="none" stroke="#e3b79a" stroke-width="3" opacity="1.00" />
+<ellipse cx="1530.0" cy="268.0" rx="52.0" ry="20.0" fill="#2c3a38" opacity="0.18" />
+<rect x="1488.0" y="198.0" width="84.0" height="84.0" fill="#d9c9a2" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="6"/>
+<polygon points="1475.0,202.0 1585.0,202.0 1568.0,174.0 1492.0,174.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M1492 188 L1568 188" fill="none" stroke="#e3b79a" stroke-width="3" opacity="1.00" />
+<ellipse cx="270.0" cy="1118.0" rx="52.0" ry="20.0" fill="#2c3a38" opacity="0.18" />
+<rect x="228.0" y="1048.0" width="84.0" height="84.0" fill="#d9c9a2" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="6"/>
+<polygon points="215.0,1052.0 325.0,1052.0 308.0,1024.0 232.0,1024.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M232 1038 L308 1038" fill="none" stroke="#e3b79a" stroke-width="3" opacity="1.00" />
+<ellipse cx="1530.0" cy="1118.0" rx="52.0" ry="20.0" fill="#2c3a38" opacity="0.18" />
+<rect x="1488.0" y="1048.0" width="84.0" height="84.0" fill="#d9c9a2" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="6"/>
+<polygon points="1475.0,1052.0 1585.0,1052.0 1568.0,1024.0 1492.0,1024.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M1492 1038 L1568 1038" fill="none" stroke="#e3b79a" stroke-width="3" opacity="1.00" />
+<g id="obj-gate-n" data-id="gate-n" data-layer="walls" data-type="gate" data-label="北门楼" transform="translate(0,0)">
+<rect x="826.0" y="194.0" width="148.0" height="92.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
+<polygon points="834.0,182.0 966.0,182.0 944.0,152.0 856.0,152.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<circle cx="900.0" cy="240.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+<g id="obj-gate-s" data-id="gate-s" data-layer="walls" data-type="gate" data-label="南门楼(出生点)" transform="translate(0,0)">
+<rect x="826.0" y="1044.0" width="148.0" height="92.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
+<polygon points="834.0,1032.0 966.0,1032.0 944.0,1002.0 856.0,1002.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<circle cx="900.0" cy="1090.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+<g id="obj-gate-w" data-id="gate-w" data-layer="walls" data-type="gate" data-label="西门楼" transform="translate(0,0)">
+<rect x="224.0" y="591.0" width="92.0" height="148.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
+<polygon points="208.0,603.0 208.0,727.0 178.0,705.0 178.0,625.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<circle cx="270.0" cy="665.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+<g id="obj-gate-e" data-id="gate-e" data-layer="walls" data-type="gate" data-label="东门楼" transform="translate(0,0)">
+<rect x="1484.0" y="591.0" width="92.0" height="148.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
+<polygon points="1468.0,603.0 1468.0,727.0 1438.0,705.0 1438.0,625.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<circle cx="1530.0" cy="665.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+</g>
+<g id="layer-roads" data-layer="roads">
+<g id="obj-road-main-h" data-id="road-main-h" data-layer="roads" data-type="road" data-label="东西主街" transform="translate(0,0)">
+<path d="M290 680 L1510 680" fill="none" stroke="#cdbf9e" stroke-width="140" opacity="1.00" stroke-linecap="round"/>
+<path d="M290 680 L1510 680" fill="none" stroke="url(#road)" stroke-width="128" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-main-v" data-id="road-main-v" data-layer="roads" data-type="road" data-label="南北主街" transform="translate(0,0)">
+<path d="M900 250 L900 1080" fill="none" stroke="#cdbf9e" stroke-width="140" opacity="1.00" stroke-linecap="round"/>
+<path d="M900 250 L900 1080" fill="none" stroke="url(#road)" stroke-width="128" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-n" data-id="road-n" data-layer="roads" data-type="road" data-label="北侧横街" transform="translate(0,0)">
+<path d="M350 470 L1450 470" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
+<path d="M350 470 L1450 470" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-s" data-id="road-s" data-layer="roads" data-type="road" data-label="南侧横街" transform="translate(0,0)">
+<path d="M350 885 L1450 885" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
+<path d="M350 885 L1450 885" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-w" data-id="road-w" data-layer="roads" data-type="road" data-label="西侧纵街" transform="translate(0,0)">
+<path d="M560 300 L560 1030" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
+<path d="M560 300 L560 1030" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-e" data-id="road-e" data-layer="roads" data-type="road" data-label="东侧纵街" transform="translate(0,0)">
+<path d="M1240 300 L1240 1030" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
+<path d="M1240 300 L1240 1030" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-nw" data-id="path-nw" data-layer="roads" data-type="road" data-label="西北小径" transform="translate(0,0)">
+<path d="M485 630 L560 680" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
+<path d="M485 630 L560 680" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-ne" data-id="path-ne" data-layer="roads" data-type="road" data-label="东北小径" transform="translate(0,0)">
+<path d="M1255 630 L1240 680" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
+<path d="M1255 630 L1240 680" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-sw" data-id="path-sw" data-layer="roads" data-type="road" data-label="西南小径" transform="translate(0,0)">
+<path d="M485 885 L560 885" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
+<path d="M485 885 L560 885" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-se" data-id="path-se" data-layer="roads" data-type="road" data-label="东南小径" transform="translate(0,0)">
+<path d="M1255 885 L1240 885" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
+<path d="M1255 885 L1240 885" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+</g>
+<g id="layer-plaza" data-layer="plaza">
+<g id="obj-plaza" data-id="plaza" data-layer="plaza" data-type="plaza" data-label="中央广场与四柱亭" transform="translate(0,0)">
+<ellipse cx="900.0" cy="694.0" rx="246.0" ry="232.0" fill="#2c3a38" opacity="0.16" />
+<circle cx="900.0" cy="680.0" r="236.0" fill="url(#stone)" opacity="1.00" stroke="#2c3a38" stroke-width="6" />
+<circle cx="900.0" cy="680.0" r="210.0" fill="none" opacity="1.00" stroke="#b6c2b6" stroke-width="4" />
+<circle cx="900.0" cy="680.0" r="150.0" fill="#e5e9dc" opacity="1.00" stroke="#b6c2b6" stroke-width="3" />
+<path d="M1052.0 680.0 L1108.0 680.0" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M1007.5 787.5 L1047.1 827.1" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M900.0 832.0 L900.0 888.0" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M792.5 787.5 L752.9 827.1" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M748.0 680.0 L692.0 680.0" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M792.5 572.5 L752.9 532.9" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M900.0 528.0 L900.0 472.0" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<path d="M1007.5 572.5 L1047.1 532.9" fill="none" stroke="#b6c2b6" stroke-width="3" opacity="1.00" />
+<ellipse cx="900.0" cy="692.0" rx="82.0" ry="42.0" fill="#2c3a38" opacity="0.15" />
+<circle cx="900.0" cy="680.0" r="66.0" fill="#efe8d4" opacity="1.00" stroke="#2c3a38" stroke-width="4" />
+<circle cx="900.0" cy="680.0" r="48.0" fill="#d9e3d8" opacity="1.00" stroke="#9bb09f" stroke-width="3" />
+<polygon points="826.0,674.0 974.0,674.0 952.0,636.0 848.0,636.0" fill="#a95846" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M848 654 L952 654" fill="none" stroke="#e2b08f" stroke-width="3" opacity="1.00" />
+<rect x="857.0" y="682.0" width="10.0" height="40.0" fill="#b98a5c" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="895.0" y="682.0" width="10.0" height="40.0" fill="#b98a5c" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="933.0" y="682.0" width="10.0" height="40.0" fill="#b98a5c" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="900.0" cy="704.0" r="13.0" fill="#7fb3a6" opacity="1.00" stroke="#2c3a38" stroke-width="3" />
+<ellipse cx="700.0" cy="480.0" rx="40.0" ry="24.0" fill="#b9cf9f" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<circle cx="691.4" cy="479.6" r="4.5" fill="#e8e3d0" opacity="1.00" />
+<circle cx="702.0" cy="492.7" r="5.3" fill="#e79aa6" opacity="1.00" />
+<circle cx="702.9" cy="467.8" r="3.8" fill="#f0c86b" opacity="1.00" />
+<circle cx="712.8" cy="488.0" r="5.0" fill="#c6a1d6" opacity="1.00" />
+<circle cx="717.6" cy="482.0" r="3.4" fill="#e8e3d0" opacity="1.00" />
+<circle cx="715.4" cy="466.9" r="3.2" fill="#f0c86b" opacity="1.00" />
+<circle cx="685.4" cy="478.9" r="5.0" fill="#c6a1d6" opacity="1.00" />
+<ellipse cx="1100.0" cy="480.0" rx="40.0" ry="24.0" fill="#b9cf9f" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<circle cx="1091.8" cy="467.7" r="4.3" fill="#f0c86b" opacity="1.00" />
+<circle cx="1102.2" cy="484.3" r="3.6" fill="#e79aa6" opacity="1.00" />
+<circle cx="1096.1" cy="479.8" r="5.0" fill="#e79aa6" opacity="1.00" />
+<circle cx="1079.1" cy="475.5" r="3.8" fill="#e79aa6" opacity="1.00" />
+<circle cx="1126.7" cy="467.6" r="5.5" fill="#c6a1d6" opacity="1.00" />
+<circle cx="1072.0" cy="477.4" r="5.6" fill="#c6a1d6" opacity="1.00" />
+<circle cx="1105.8" cy="480.5" r="3.8" fill="#c6a1d6" opacity="1.00" />
+<ellipse cx="700.0" cy="880.0" rx="40.0" ry="24.0" fill="#b9cf9f" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<circle cx="686.9" cy="871.2" r="3.3" fill="#c6a1d6" opacity="1.00" />
+<circle cx="728.3" cy="892.3" r="5.1" fill="#f0c86b" opacity="1.00" />
+<circle cx="710.4" cy="890.5" r="4.3" fill="#e8e3d0" opacity="1.00" />
+<circle cx="714.8" cy="868.1" r="3.5" fill="#e79aa6" opacity="1.00" />
+<circle cx="729.6" cy="878.1" r="3.1" fill="#f0c86b" opacity="1.00" />
+<circle cx="683.0" cy="886.2" r="5.6" fill="#f0c86b" opacity="1.00" />
+<circle cx="698.2" cy="869.9" r="4.0" fill="#c6a1d6" opacity="1.00" />
+<ellipse cx="1100.0" cy="880.0" rx="40.0" ry="24.0" fill="#b9cf9f" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<circle cx="1111.8" cy="868.0" r="3.3" fill="#f0c86b" opacity="1.00" />
+<circle cx="1121.1" cy="875.3" r="3.8" fill="#f0c86b" opacity="1.00" />
+<circle cx="1106.5" cy="881.5" r="5.4" fill="#c6a1d6" opacity="1.00" />
+<circle cx="1113.5" cy="879.4" r="4.0" fill="#e8e3d0" opacity="1.00" />
+<circle cx="1097.1" cy="867.5" r="4.8" fill="#f0c86b" opacity="1.00" />
+<circle cx="1112.0" cy="865.8" r="3.1" fill="#c6a1d6" opacity="1.00" />
+<circle cx="1115.7" cy="869.0" r="3.0" fill="#e8e3d0" opacity="1.00" />
+</g>
+</g>
+<g id="layer-sect" data-layer="sect">
+<rect x="870.0" y="418.0" width="12.0" height="36.0" fill="#a88455" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="876.0" cy="442.0" r="9.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="918.0" y="418.0" width="12.0" height="36.0" fill="#a88455" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="924.0" cy="442.0" r="9.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<g id="obj-sect-yard" data-id="sect-yard" data-layer="sect" data-type="sect_yard" data-label="师门院落" transform="translate(0,0)">
+<rect x="690.0" y="268.0" width="420.0" height="186.0" fill="#f0e6cb" opacity="1.00" stroke="#2c3a38" stroke-width="5" rx="8"/>
+<rect x="704.0" y="282.0" width="392.0" height="158.0" fill="url(#stone)" opacity="1.00" stroke="#c4b68f" stroke-width="3"/>
+<path d="M704 300 H1096" fill="none" stroke="#c2cbbd" stroke-width="2" opacity="0.60" />
+<path d="M704 355 H1096" fill="none" stroke="#c2cbbd" stroke-width="2" opacity="0.60" />
+<path d="M704 410 H1096" fill="none" stroke="#c2cbbd" stroke-width="2" opacity="0.60" />
+<rect x="880.0" y="454.0" width="40.0" height="30.0" fill="#8a6b45" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<circle cx="900.0" cy="468.0" r="5.0" fill="#d4af37" opacity="1.00" />
+</g>
+<g id="obj-sect-hall-1" data-id="sect-hall-1" data-layer="sect" data-type="hall" data-label="师门殿·一" transform="translate(0,0)">
+<ellipse cx="775.0" cy="404.0" rx="68.4" ry="16.0" fill="#2c3a38" opacity="0.14" />
+<rect x="716.0" y="308.0" width="118.0" height="88.0" fill="#f3e8d0" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="704.0,314.0 846.0,314.0 828.0,288.0 722.0,288.0" fill="#6285ac" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M722 300 L828 300" fill="none" stroke="#f0d3b5" stroke-width="2" opacity="1.00" />
+<rect x="763.0" y="366.0" width="24.0" height="30.0" fill="#7b5b3c" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="731.6" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="802.4" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="775.0" cy="326.0" r="8.0" fill="#cfe3f2" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-sect-hall-2" data-id="sect-hall-2" data-layer="sect" data-type="hall" data-label="师门殿·二" transform="translate(0,0)">
+<ellipse cx="900.0" cy="404.0" rx="68.4" ry="16.0" fill="#2c3a38" opacity="0.14" />
+<rect x="841.0" y="308.0" width="118.0" height="88.0" fill="#f3e8d0" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="829.0,314.0 971.0,314.0 953.0,288.0 847.0,288.0" fill="#70986f" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M847 300 L953 300" fill="none" stroke="#f0d3b5" stroke-width="2" opacity="1.00" />
+<rect x="888.0" y="366.0" width="24.0" height="30.0" fill="#7b5b3c" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="856.6" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="927.4" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="900.0" cy="326.0" r="8.0" fill="#d5e8bd" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-sect-hall-3" data-id="sect-hall-3" data-layer="sect" data-type="hall" data-label="师门殿·三" transform="translate(0,0)">
+<ellipse cx="1025.0" cy="404.0" rx="68.4" ry="16.0" fill="#2c3a38" opacity="0.14" />
+<rect x="966.0" y="308.0" width="118.0" height="88.0" fill="#f3e8d0" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="954.0,314.0 1096.0,314.0 1078.0,288.0 972.0,288.0" fill="#bd849f" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M972 300 L1078 300" fill="none" stroke="#f0d3b5" stroke-width="2" opacity="1.00" />
+<rect x="1013.0" y="366.0" width="24.0" height="30.0" fill="#7b5b3c" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="981.6" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1052.4" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="1025.0" cy="326.0" r="8.0" fill="#f2d4e2" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+</g>
+<g id="layer-buildings" data-layer="buildings">
+<g id="obj-shop-weapon" data-id="shop-weapon" data-layer="buildings" data-type="building" data-label="武器店" transform="translate(0,0)">
+<ellipse cx="485.0" cy="640.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="400.0" y="538.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="386.0,544.0 584.0,544.0 566.0,514.0 404.0,514.0" fill="#a95846" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M404 529 L566 529" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M434.0 521.0 L434.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M468.0 521.0 L468.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M502.0 521.0 L502.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M536.0 521.0 L536.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="471.0" y="598.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="421.6" y="560.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M430.6 561.0 V577.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="530.4" y="560.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M539.4 561.0 V577.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="485.0" cy="553.0" r="15.0" fill="#b85f4b" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<polygon points="482.0,542.0 488.0,542.0 487.0,557.0 483.0,557.0" fill="#f5f2e6" stroke="#2c3a38" stroke-width="1" opacity="1.00"/>
+<path d="M477 558 H493" fill="none" stroke="#f5f2e6" stroke-width="3" opacity="1.00" />
+<path d="M416.0 544.0 V558.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="416.0" cy="563.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M554.0 544.0 V558.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="554.0" cy="563.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="461.0" y="632.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-cloth" data-id="shop-cloth" data-layer="buildings" data-type="building" data-label="服装店" transform="translate(0,0)">
+<ellipse cx="1255.0" cy="640.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1170.0" y="538.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="1156.0,544.0 1354.0,544.0 1336.0,514.0 1174.0,514.0" fill="#6d92ac" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M1174 529 L1336 529" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M1204.0 521.0 L1204.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1238.0 521.0 L1238.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1272.0 521.0 L1272.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1306.0 521.0 L1306.0 542.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="1241.0" y="598.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1191.6" y="560.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M1200.6 561.0 V577.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="1300.4" y="560.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M1309.4 561.0 V577.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="1255.0" cy="553.0" r="15.0" fill="#5d86a2" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M1247 562 L1262 543" fill="none" stroke="#f5f2e6" stroke-width="3" opacity="1.00" />
+<ellipse cx="1246.0" cy="563.0" rx="4.0" ry="3.0" fill="none" opacity="1.00" stroke="#f5f2e6" stroke-width="2" />
+<path d="M1186.0 544.0 V558.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1186.0" cy="563.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M1324.0 544.0 V558.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1324.0" cy="563.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="1231.0" y="632.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-jewel" data-id="shop-jewel" data-layer="buildings" data-type="building" data-label="饰品店" transform="translate(0,0)">
+<ellipse cx="1255.0" cy="910.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1170.0" y="808.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="1156.0,814.0 1354.0,814.0 1336.0,784.0 1174.0,784.0" fill="#a97fa4" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M1174 799 L1336 799" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M1204.0 791.0 L1204.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1238.0 791.0 L1238.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1272.0 791.0 L1272.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1306.0 791.0 L1306.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="1241.0" y="868.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1191.6" y="830.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M1200.6 831.0 V847.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="1300.4" y="830.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M1309.4 831.0 V847.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="1255.0" cy="823.0" r="15.0" fill="#986d94" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<circle cx="1255.0" cy="823.0" r="10.0" fill="none" opacity="1.00" stroke="#f5f2e6" stroke-width="4" />
+<circle cx="1255.0" cy="812.0" r="3.0" fill="#f5f2e6" opacity="1.00" />
+<path d="M1186.0 814.0 V828.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1186.0" cy="833.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M1324.0 814.0 V828.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1324.0" cy="833.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="1231.0" y="902.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-grocery" data-id="shop-grocery" data-layer="buildings" data-type="building" data-label="杂货铺" transform="translate(0,0)">
+<ellipse cx="485.0" cy="910.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="400.0" y="808.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="386.0,814.0 584.0,814.0 566.0,784.0 404.0,784.0" fill="#c29b52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M404 799 L566 799" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M434.0 791.0 L434.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M468.0 791.0 L468.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M502.0 791.0 L502.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M536.0 791.0 L536.0 812.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="471.0" y="868.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="421.6" y="830.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M430.6 831.0 V847.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="530.4" y="830.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M539.4 831.0 V847.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="485.0" cy="823.0" r="15.0" fill="#b78c45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<polygon points="475.0,833.0 478.0,818.0 492.0,818.0 495.0,833.0" fill="#f5f2e6" stroke="#2c3a38" stroke-width="1" opacity="1.00"/>
+<path d="M479 818 Q485 808 491 818" fill="none" stroke="#f5f2e6" stroke-width="2" opacity="1.00" />
+<path d="M416.0 814.0 V828.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="416.0" cy="833.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M554.0 814.0 V828.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="554.0" cy="833.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="461.0" y="902.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-mystery" data-id="shop-mystery" data-layer="buildings" data-type="building" data-label="神秘商店" transform="translate(0,0)">
+<ellipse cx="664.0" cy="1004.0" rx="67.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="610.0" y="936.0" width="108.0" height="60.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="596.0,942.0 732.0,942.0 714.0,912.0 614.0,912.0" fill="#6f628f" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M614 927 L714 927" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M631.6 919.0 L631.6 940.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M653.2 919.0 L653.2 940.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M674.8 919.0 L674.8 940.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M696.4 919.0 L696.4 940.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="650.0" y="962.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="620.4" y="958.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M629.4 959.0 V975.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="689.6" y="958.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M698.6 959.0 V975.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="664.0" cy="951.0" r="15.0" fill="#6a5a91" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="657.0" y="941.0" width="14.0" height="6.0" fill="#f5f2e6" opacity="1.00" stroke="#2c3a38" stroke-width="1"/>
+<polygon points="654.0,948.0 674.0,948.0 671.0,962.0 657.0,962.0" fill="#f5f2e6" stroke="#2c3a38" stroke-width="1" opacity="1.00"/>
+<rect x="657.0" y="955.0" width="14.0" height="7.0" fill="#f5f2e6" opacity="1.00"/>
+<path d="M626.0 942.0 V956.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="626.0" cy="961.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M702.0 942.0 V956.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="702.0" cy="961.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="640.0" y="996.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-inn" data-id="inn" data-layer="buildings" data-type="building" data-label="客栈/出生点" transform="translate(0,0)">
+<ellipse cx="1085.0" cy="1034.0" rx="93.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1010.0" y="948.0" width="150.0" height="78.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="996.0,954.0 1174.0,954.0 1156.0,924.0 1014.0,924.0" fill="#8c9b72" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M1014 939 L1156 939" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M1040.0 931.0 L1040.0 952.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1070.0 931.0 L1070.0 952.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1100.0 931.0 L1100.0 952.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M1130.0 931.0 L1130.0 952.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="1071.0" y="992.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="1028.0" y="970.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M1037.0 971.0 V987.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="1124.0" y="970.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M1133.0 971.0 V987.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="1085.0" cy="963.0" r="15.0" fill="#7d8e64" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="1076.0" y="957.0" width="15.0" height="16.0" fill="#f5f2e6" opacity="1.00" stroke="#2c3a38" stroke-width="1"/>
+<path d="M1091 961 Q1100 965 1091 971" fill="none" stroke="#f5f2e6" stroke-width="3" opacity="1.00" />
+<path d="M1026.0 954.0 V968.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1026.0" cy="973.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M1144.0 954.0 V968.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1144.0" cy="973.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="1061.0" y="1026.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-workshop-1" data-id="workshop-1" data-layer="buildings" data-type="building" data-label="工坊一" transform="translate(0,0)">
+<ellipse cx="706.0" cy="1018.0" rx="57.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="660.0" y="954.0" width="92.0" height="56.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="646.0,960.0 766.0,960.0 748.0,930.0 664.0,930.0" fill="#9c6a52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M664 945 L748 945" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M678.4 937.0 L678.4 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M696.8 937.0 L696.8 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M715.2 937.0 L715.2 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M733.6 937.0 L733.6 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="692.0" y="976.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="667.6" y="976.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M676.6 977.0 V993.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="726.4" y="976.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M735.4 977.0 V993.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="706.0" cy="969.0" r="15.0" fill="#9c6a52" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M698 979 L713 961" fill="none" stroke="#f5f2e6" stroke-width="3" opacity="1.00" />
+<rect x="707.0" y="954.0" width="15.0" height="8.0" fill="#f5f2e6" opacity="1.00" stroke="#2c3a38" stroke-width="1"/>
+<path d="M676.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="676.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M736.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="736.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="722.0" y="906.0" width="16.0" height="34.0" fill="#8d6a55" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="682.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-workshop-2" data-id="workshop-2" data-layer="buildings" data-type="building" data-label="工坊二" transform="translate(0,0)">
+<ellipse cx="826.0" cy="1018.0" rx="57.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="780.0" y="954.0" width="92.0" height="56.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="766.0,960.0 886.0,960.0 868.0,930.0 784.0,930.0" fill="#9c6a52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M784 945 L868 945" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M798.4 937.0 L798.4 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M816.8 937.0 L816.8 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M835.2 937.0 L835.2 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M853.6 937.0 L853.6 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="812.0" y="976.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="787.6" y="976.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M796.6 977.0 V993.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="846.4" y="976.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M855.4 977.0 V993.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="826.0" cy="969.0" r="15.0" fill="#9c6a52" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M818 979 L833 961" fill="none" stroke="#f5f2e6" stroke-width="3" opacity="1.00" />
+<rect x="827.0" y="954.0" width="15.0" height="8.0" fill="#f5f2e6" opacity="1.00" stroke="#2c3a38" stroke-width="1"/>
+<path d="M796.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="796.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M856.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="856.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="842.0" y="906.0" width="16.0" height="34.0" fill="#8d6a55" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="802.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-workshop-3" data-id="workshop-3" data-layer="buildings" data-type="building" data-label="工坊三" transform="translate(0,0)">
+<ellipse cx="946.0" cy="1018.0" rx="57.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
+<rect x="900.0" y="954.0" width="92.0" height="56.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<polygon points="886.0,960.0 1006.0,960.0 988.0,930.0 904.0,930.0" fill="#9c6a52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
+<path d="M904 945 L988 945" fill="none" stroke="#f0d2b2" stroke-width="2" opacity="1.00" />
+<path d="M918.4 937.0 L918.4 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M936.8 937.0 L936.8 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M955.2 937.0 L955.2 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<path d="M973.6 937.0 L973.6 958.0" fill="none" stroke="#7b4b3b" stroke-width="1" opacity="0.45" />
+<rect x="932.0" y="976.0" width="28.0" height="34.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="907.6" y="976.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M916.6 977.0 V993.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<rect x="966.4" y="976.0" width="18.0" height="18.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<path d="M975.4 977.0 V993.0" fill="none" stroke="#8fa99a" stroke-width="1.5" opacity="1.00" />
+<circle cx="946.0" cy="969.0" r="15.0" fill="#9c6a52" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M938 979 L953 961" fill="none" stroke="#f5f2e6" stroke-width="3" opacity="1.00" />
+<rect x="947.0" y="954.0" width="15.0" height="8.0" fill="#f5f2e6" opacity="1.00" stroke="#2c3a38" stroke-width="1"/>
+<path d="M916.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="916.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M976.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="976.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="962.0" y="906.0" width="16.0" height="34.0" fill="#8d6a55" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="922.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+</g>
+<g id="layer-homes" data-layer="homes">
+<g id="obj-home-nw-1" data-id="home-nw-1" data-layer="homes" data-type="home" data-label="住宅西北1" transform="translate(0,0)">
+<ellipse cx="377.0" cy="372.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="340.0" y="312.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="331.0,316.0 423.0,316.0 411.0,296.0 343.0,296.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="368.0" y="342.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="350.3" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="391.7" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-2" data-id="home-nw-2" data-layer="homes" data-type="home" data-label="住宅西北2" transform="translate(0,0)">
+<ellipse cx="467.0" cy="372.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="430.0" y="312.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="421.0,316.0 513.0,316.0 501.0,296.0 433.0,296.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="458.0" y="342.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="440.3" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="481.7" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-3" data-id="home-nw-3" data-layer="homes" data-type="home" data-label="住宅西北3" transform="translate(0,0)">
+<ellipse cx="557.0" cy="372.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="520.0" y="312.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="511.0,316.0 603.0,316.0 591.0,296.0 523.0,296.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="548.0" y="342.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="530.3" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="571.7" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-4" data-id="home-nw-4" data-layer="homes" data-type="home" data-label="住宅西北4" transform="translate(0,0)">
+<ellipse cx="377.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="340.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="331.0,386.0 423.0,386.0 411.0,366.0 343.0,366.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="368.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="350.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="391.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-5" data-id="home-nw-5" data-layer="homes" data-type="home" data-label="住宅西北5" transform="translate(0,0)">
+<ellipse cx="467.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="430.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="421.0,386.0 513.0,386.0 501.0,366.0 433.0,366.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="458.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="440.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="481.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-6" data-id="home-nw-6" data-layer="homes" data-type="home" data-label="住宅西北6" transform="translate(0,0)">
+<ellipse cx="557.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="520.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="511.0,386.0 603.0,386.0 591.0,366.0 523.0,366.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="548.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="530.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="571.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-1" data-id="home-se-1" data-layer="homes" data-type="home" data-label="住宅东南1" transform="translate(0,0)">
+<ellipse cx="1337.0" cy="832.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1300.0" y="772.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1291.0,776.0 1383.0,776.0 1371.0,756.0 1303.0,756.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1328.0" y="802.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1310.3" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1351.7" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-2" data-id="home-se-2" data-layer="homes" data-type="home" data-label="住宅东南2" transform="translate(0,0)">
+<ellipse cx="1427.0" cy="832.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1390.0" y="772.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1381.0,776.0 1473.0,776.0 1461.0,756.0 1393.0,756.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1418.0" y="802.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1400.3" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1441.7" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-3" data-id="home-se-3" data-layer="homes" data-type="home" data-label="住宅东南3" transform="translate(0,0)">
+<ellipse cx="1337.0" cy="907.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1300.0" y="847.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1291.0,851.0 1383.0,851.0 1371.0,831.0 1303.0,831.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1328.0" y="877.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1310.3" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1351.7" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-4" data-id="home-se-4" data-layer="homes" data-type="home" data-label="住宅东南4" transform="translate(0,0)">
+<ellipse cx="1427.0" cy="907.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1390.0" y="847.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1381.0,851.0 1473.0,851.0 1461.0,831.0 1393.0,831.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1418.0" y="877.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1400.3" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1441.7" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-5" data-id="home-se-5" data-layer="homes" data-type="home" data-label="住宅东南5" transform="translate(0,0)">
+<ellipse cx="1337.0" cy="982.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1300.0" y="922.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1291.0,926.0 1383.0,926.0 1371.0,906.0 1303.0,906.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1328.0" y="952.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1310.3" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1351.7" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-6" data-id="home-se-6" data-layer="homes" data-type="home" data-label="住宅东南6" transform="translate(0,0)">
+<ellipse cx="1427.0" cy="982.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="1390.0" y="922.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1381.0,926.0 1473.0,926.0 1461.0,906.0 1393.0,906.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1418.0" y="952.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1400.3" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="1441.7" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-sw-1" data-id="home-sw-1" data-layer="homes" data-type="home" data-label="住宅西南1" transform="translate(0,0)">
+<ellipse cx="367.0" cy="1032.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="330.0" y="972.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="321.0,976.0 413.0,976.0 401.0,956.0 333.0,956.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="358.0" y="1002.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="340.3" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="381.7" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-sw-2" data-id="home-sw-2" data-layer="homes" data-type="home" data-label="住宅西南2" transform="translate(0,0)">
+<ellipse cx="462.0" cy="1032.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="425.0" y="972.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="416.0,976.0 508.0,976.0 496.0,956.0 428.0,956.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="453.0" y="1002.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="435.3" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="476.7" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+</g>
+<g id="layer-npcs" data-layer="npcs">
+<circle cx="620.0" cy="700.0" r="12.0" fill="#9d8b70" opacity="0.75" />
+<circle cx="620.0" cy="697.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<circle cx="1080.0" cy="700.0" r="12.0" fill="#9d8b70" opacity="0.75" />
+<circle cx="1080.0" cy="697.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<circle cx="760.0" cy="590.0" r="12.0" fill="#8d9a80" opacity="0.75" />
+<circle cx="760.0" cy="587.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<circle cx="1040.0" cy="770.0" r="12.0" fill="#8d9a80" opacity="0.75" />
+<circle cx="1040.0" cy="767.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<circle cx="590.0" cy="840.0" r="12.0" fill="#9d8b70" opacity="0.75" />
+<circle cx="590.0" cy="837.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<circle cx="1210.0" cy="740.0" r="12.0" fill="#9d8b70" opacity="0.75" />
+<circle cx="1210.0" cy="737.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<g id="obj-npc-weapon" data-id="npc-weapon" data-layer="npcs" data-type="npc" data-label="铁匠老周(武器店)" transform="translate(0,0)">
+<circle cx="485.0" cy="650.0" r="30.0" fill="#b85f4b" opacity="0.16" filter="url(#glow)"/>
+<circle cx="485.0" cy="650.0" r="22.0" fill="#b85f4b" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="485.0" cy="644.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="477.0,663.0 493.0,663.0 491.0,652.0 479.0,652.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="485.0" cy="650.0" r="27.0" fill="none" opacity="0.70" stroke="#b85f4b" stroke-width="2" />
+</g>
+<g id="obj-npc-cloth" data-id="npc-cloth" data-layer="npcs" data-type="npc" data-label="裁缝阿芸(服装店)" transform="translate(0,0)">
+<circle cx="1255.0" cy="650.0" r="30.0" fill="#5d86a2" opacity="0.16" filter="url(#glow)"/>
+<circle cx="1255.0" cy="650.0" r="22.0" fill="#5d86a2" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="1255.0" cy="644.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="1247.0,663.0 1263.0,663.0 1261.0,652.0 1249.0,652.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="1255.0" cy="650.0" r="27.0" fill="none" opacity="0.70" stroke="#5d86a2" stroke-width="2" />
+</g>
+<g id="obj-npc-jewel" data-id="npc-jewel" data-layer="npcs" data-type="npc" data-label="首饰匠小满(饰品店)" transform="translate(0,0)">
+<circle cx="1255.0" cy="920.0" r="30.0" fill="#986d94" opacity="0.16" filter="url(#glow)"/>
+<circle cx="1255.0" cy="920.0" r="22.0" fill="#986d94" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="1255.0" cy="914.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="1247.0,933.0 1263.0,933.0 1261.0,922.0 1249.0,922.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="1255.0" cy="920.0" r="27.0" fill="none" opacity="0.70" stroke="#986d94" stroke-width="2" />
+</g>
+<g id="obj-npc-grocery" data-id="npc-grocery" data-layer="npcs" data-type="npc" data-label="货郎阿福(杂货铺)" transform="translate(0,0)">
+<circle cx="485.0" cy="920.0" r="30.0" fill="#b78c45" opacity="0.16" filter="url(#glow)"/>
+<circle cx="485.0" cy="920.0" r="22.0" fill="#b78c45" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="485.0" cy="914.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="477.0,933.0 493.0,933.0 491.0,922.0 479.0,922.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="485.0" cy="920.0" r="27.0" fill="none" opacity="0.70" stroke="#b78c45" stroke-width="2" />
+</g>
+<g id="obj-npc-sect" data-id="npc-sect" data-layer="npcs" data-type="npc" data-label="接引长老(师门)" transform="translate(0,0)">
+<circle cx="900.0" cy="472.0" r="30.0" fill="#6f8d63" opacity="0.16" filter="url(#glow)"/>
+<circle cx="900.0" cy="472.0" r="22.0" fill="#6f8d63" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="900.0" cy="466.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="892.0,485.0 908.0,485.0 906.0,474.0 894.0,474.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="900.0" cy="472.0" r="27.0" fill="none" opacity="0.70" stroke="#6f8d63" stroke-width="2" />
+</g>
+</g>
+<g id="layer-portals" data-layer="portals">
+<g id="obj-portal-bamboo" data-id="portal-bamboo" data-layer="portals" data-type="portal" data-label="竹林传送门" transform="translate(0,0)">
+<circle cx="170.0" cy="470.0" r="52.0" fill="#6f9e6a" opacity="0.15" filter="url(#glow)"/>
+<path d="M134 504 L134 462 L170 418 L206 462 Z" fill="#e9e0c6" stroke="#2c3a38" stroke-width="4" opacity="1.00" />
+<path d="M146 502 L146 466 L170 432 L194 466" fill="none" stroke="#6f9e6a" stroke-width="5" opacity="1.00" />
+<ellipse cx="170.0" cy="486.0" rx="24.0" ry="12.0" fill="#6f9e6a" opacity="0.85" />
+<circle cx="170.0" cy="480.0" r="10.0" fill="none" opacity="0.75" stroke="#d8edc4" stroke-width="2" />
+<circle cx="170.0" cy="480.0" r="18.0" fill="none" opacity="0.75" stroke="#d8edc4" stroke-width="2" />
+<circle cx="170.0" cy="480.0" r="26.0" fill="none" opacity="0.75" stroke="#d8edc4" stroke-width="2" />
+</g>
+<g id="obj-portal-farm" data-id="portal-farm" data-layer="portals" data-type="portal" data-label="农田传送门" transform="translate(0,0)">
+<circle cx="170.0" cy="940.0" r="52.0" fill="#c09a54" opacity="0.15" filter="url(#glow)"/>
+<path d="M134 974 L134 932 L170 888 L206 932 Z" fill="#e9e0c6" stroke="#2c3a38" stroke-width="4" opacity="1.00" />
+<path d="M146 972 L146 936 L170 902 L194 936" fill="none" stroke="#c09a54" stroke-width="5" opacity="1.00" />
+<ellipse cx="170.0" cy="956.0" rx="24.0" ry="12.0" fill="#c09a54" opacity="0.85" />
+<circle cx="170.0" cy="950.0" r="10.0" fill="none" opacity="0.75" stroke="#f3dfad" stroke-width="2" />
+<circle cx="170.0" cy="950.0" r="18.0" fill="none" opacity="0.75" stroke="#f3dfad" stroke-width="2" />
+<circle cx="170.0" cy="950.0" r="26.0" fill="none" opacity="0.75" stroke="#f3dfad" stroke-width="2" />
+</g>
+<g id="obj-portal-wild" data-id="portal-wild" data-layer="portals" data-type="portal" data-label="野外传送门" transform="translate(0,0)">
+<circle cx="1610.0" cy="470.0" r="52.0" fill="#8a72a8" opacity="0.15" filter="url(#glow)"/>
+<path d="M1574 504 L1574 462 L1610 418 L1646 462 Z" fill="#e9e0c6" stroke="#2c3a38" stroke-width="4" opacity="1.00" />
+<path d="M1586 502 L1586 466 L1610 432 L1634 466" fill="none" stroke="#8a72a8" stroke-width="5" opacity="1.00" />
+<ellipse cx="1610.0" cy="486.0" rx="24.0" ry="12.0" fill="#8a72a8" opacity="0.85" />
+<circle cx="1610.0" cy="480.0" r="10.0" fill="none" opacity="0.75" stroke="#e2d3f0" stroke-width="2" />
+<circle cx="1610.0" cy="480.0" r="18.0" fill="none" opacity="0.75" stroke="#e2d3f0" stroke-width="2" />
+<circle cx="1610.0" cy="480.0" r="26.0" fill="none" opacity="0.75" stroke="#e2d3f0" stroke-width="2" />
+</g>
+</g>
+<g id="layer-production" data-layer="production">
+<ellipse cx="149.4" cy="627.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="147.4" y="585.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="147.4,607.8 134.4,597.8 158.4,599.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="147.4,598.8 134.4,588.8 158.4,590.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="147.4,589.8 134.4,579.8 158.4,581.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="217.1" cy="696.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="215.1" y="654.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="215.1,676.6 202.1,666.6 226.1,668.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="215.1,667.6 202.1,657.6 226.1,659.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="215.1,658.6 202.1,648.6 226.1,650.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="100.7" cy="667.4" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="98.7" y="625.4" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="98.7,647.4 85.7,637.4 109.7,639.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="98.7,638.4 85.7,628.4 109.7,630.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="98.7,629.4 85.7,619.4 109.7,621.4" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="229.0" cy="656.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="227.0" y="614.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="227.0,636.5 214.0,626.5 238.0,628.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="227.0,627.5 214.0,617.5 238.0,619.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="227.0,618.5 214.0,608.5 238.0,610.5" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="155.9" cy="327.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="153.9" y="285.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="153.9,307.0 140.9,297.0 164.9,299.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.9,298.0 140.9,288.0 164.9,290.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.9,289.0 140.9,279.0 164.9,281.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="106.6" cy="315.9" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="104.6" y="273.9" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="104.6,295.9 91.6,285.9 115.6,287.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.6,286.9 91.6,276.9 115.6,278.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.6,277.9 91.6,267.9 115.6,269.9" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="127.7" cy="670.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="125.7" y="628.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="125.7,650.8 112.7,640.8 136.7,642.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="125.7,641.8 112.7,631.8 136.7,633.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="125.7,632.8 112.7,622.8 136.7,624.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="120.3" cy="660.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="118.3" y="618.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="118.3,640.7 105.3,630.7 129.3,632.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="118.3,631.7 105.3,621.7 129.3,623.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="118.3,622.7 105.3,612.7 129.3,614.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="72.8" cy="602.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="70.8" y="560.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="70.8,582.2 57.8,572.2 81.8,574.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="70.8,573.2 57.8,563.2 81.8,565.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="70.8,564.2 57.8,554.2 81.8,556.2" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="94.1" cy="537.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="92.1" y="495.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="92.1,517.7 79.1,507.7 103.1,509.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="92.1,508.7 79.1,498.7 103.1,500.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="92.1,499.7 79.1,489.7 103.1,491.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="211.7" cy="302.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="209.7" y="260.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="209.7,282.6 196.7,272.6 220.7,274.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="209.7,273.6 196.7,263.6 220.7,265.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="209.7,264.6 196.7,254.6 220.7,256.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="117.8" cy="357.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="115.8" y="315.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="115.8,337.7 102.8,327.7 126.8,329.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="115.8,328.7 102.8,318.7 126.8,320.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="115.8,319.7 102.8,309.7 126.8,311.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="228.6" cy="307.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="226.6" y="265.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="226.6,287.7 213.6,277.7 237.6,279.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="226.6,278.7 213.6,268.7 237.6,270.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="226.6,269.7 213.6,259.7 237.6,261.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="224.9" cy="359.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="222.9" y="317.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="222.9,339.0 209.9,329.0 233.9,331.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="222.9,330.0 209.9,320.0 233.9,322.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="222.9,321.0 209.9,311.0 233.9,313.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="71.9" cy="340.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="69.9" y="298.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="69.9,320.0 56.9,310.0 80.9,312.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="69.9,311.0 56.9,301.0 80.9,303.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="69.9,302.0 56.9,292.0 80.9,294.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="193.4" cy="573.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="191.4" y="531.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="191.4,553.0 178.4,543.0 202.4,545.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="191.4,544.0 178.4,534.0 202.4,536.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="191.4,535.0 178.4,525.0 202.4,527.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="199.0" cy="685.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="197.0" y="643.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="197.0,665.6 184.0,655.6 208.0,657.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.0,656.6 184.0,646.6 208.0,648.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.0,647.6 184.0,637.6 208.0,639.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="73.8" cy="439.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="71.8" y="397.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="71.8,419.7 58.8,409.7 82.8,411.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.8,410.7 58.8,400.7 82.8,402.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.8,401.7 58.8,391.7 82.8,393.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="199.9" cy="379.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="197.9" y="337.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="197.9,359.0 184.9,349.0 208.9,351.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.9,350.0 184.9,340.0 208.9,342.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.9,341.0 184.9,331.0 208.9,333.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="62.3" cy="644.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="60.3" y="602.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="60.3,624.1 47.3,614.1 71.3,616.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="60.3,615.1 47.3,605.1 71.3,607.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="60.3,606.1 47.3,596.1 71.3,598.1" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="230.8" cy="558.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="228.8" y="516.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="228.8,538.3 215.8,528.3 239.8,530.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="228.8,529.3 215.8,519.3 239.8,521.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="228.8,520.3 215.8,510.3 239.8,512.3" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="155.1" cy="342.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="153.1" y="300.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="153.1,322.0 140.1,312.0 164.1,314.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.1,313.0 140.1,303.0 164.1,305.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.1,304.0 140.1,294.0 164.1,296.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="179.6" cy="548.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="177.6" y="506.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="177.6,528.6 164.6,518.6 188.6,520.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="177.6,519.6 164.6,509.6 188.6,511.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="177.6,510.6 164.6,500.6 188.6,502.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="210.9" cy="558.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="208.9" y="516.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="208.9,538.6 195.9,528.6 219.9,530.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="208.9,529.6 195.9,519.6 219.9,521.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="208.9,520.6 195.9,510.6 219.9,512.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="236.5" cy="339.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="234.5" y="297.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="234.5,319.5 221.5,309.5 245.5,311.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.5,310.5 221.5,300.5 245.5,302.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.5,301.5 221.5,291.5 245.5,293.5" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="106.7" cy="385.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="104.7" y="343.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="104.7,365.6 91.7,355.6 115.7,357.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.7,356.6 91.7,346.6 115.7,348.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.7,347.6 91.7,337.6 115.7,339.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="74.8" cy="457.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="72.8" y="415.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="72.8,437.3 59.8,427.3 83.8,429.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="72.8,428.3 59.8,418.3 83.8,420.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="72.8,419.3 59.8,409.3 83.8,411.3" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="200.7" cy="638.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="198.7" y="596.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="198.7,618.2 185.7,608.2 209.7,610.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="198.7,609.2 185.7,599.2 209.7,601.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="198.7,600.2 185.7,590.2 209.7,592.2" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="236.6" cy="343.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="234.6" y="301.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="234.6,323.7 221.6,313.7 245.6,315.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.6,314.7 221.6,304.7 245.6,306.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.6,305.7 221.6,295.7 245.6,297.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="73.2" cy="654.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="71.2" y="612.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="71.2,634.1 58.2,624.1 82.2,626.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.2,625.1 58.2,615.1 82.2,617.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.2,616.1 58.2,606.1 82.2,608.1" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="165.0" cy="680.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="163.0" y="638.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="163.0,660.8 150.0,650.8 174.0,652.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="163.0,651.8 150.0,641.8 174.0,643.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="163.0,642.8 150.0,632.8 174.0,634.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="216.8" cy="592.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="214.8" y="550.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="214.8,572.6 201.8,562.6 225.8,564.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="214.8,563.6 201.8,553.6 225.8,555.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="214.8,554.6 201.8,544.6 225.8,546.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="78.1" cy="643.9" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="76.1" y="601.9" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="76.1,623.9 63.1,613.9 87.1,615.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="76.1,614.9 63.1,604.9 87.1,606.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="76.1,605.9 63.1,595.9 87.1,597.9" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="207.3" cy="349.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="205.3" y="307.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="205.3,329.8 192.3,319.8 216.3,321.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="205.3,320.8 192.3,310.8 216.3,312.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="205.3,311.8 192.3,301.8 216.3,303.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="88.5" cy="317.4" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="86.5" y="275.4" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="86.5,297.4 73.5,287.4 97.5,289.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="86.5,288.4 73.5,278.4 97.5,280.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="86.5,279.4 73.5,269.4 97.5,271.4" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="157.2" cy="336.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="155.2" y="294.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="155.2,316.2 142.2,306.2 166.2,308.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="155.2,307.2 142.2,297.2 166.2,299.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="155.2,298.2 142.2,288.2 166.2,290.2" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="136.9" cy="579.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="134.9" y="537.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="134.9,559.8 121.9,549.8 145.9,551.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="134.9,550.8 121.9,540.8 145.9,542.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="134.9,541.8 121.9,531.8 145.9,533.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="102.6" cy="620.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="100.6" y="578.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="100.6,600.3 87.6,590.3 111.6,592.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="100.6,591.3 87.6,581.3 111.6,583.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="100.6,582.3 87.6,572.3 111.6,574.3" fill="#7fae72" opacity="0.90"/>
+<rect x="60.0" y="1010.0" width="200.0" height="230.0" fill="url(#grass)" opacity="1.00" stroke="#2c3a38" stroke-width="3" rx="6"/>
+<rect x="72.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M78.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="118.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M124.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="164.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M170.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<rect x="210.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M216.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<rect x="72.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M78.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="118.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M124.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="164.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M170.0 1070.0 V1096.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1070.0 V1096.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<rect x="210.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M216.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="72.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M78.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="118.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M124.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="164.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M170.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="210.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M216.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="72.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M78.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="118.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M124.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<rect x="164.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M170.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="210.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M216.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<rect x="72.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M78.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<rect x="118.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M124.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="164.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M170.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<rect x="210.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
+<path d="M216.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<ellipse cx="1640.1" cy="669.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1637.1" y="643.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1640.1" cy="633.7" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1631.1" cy="641.7" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1649.1" cy="639.7" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1609.9" cy="632.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1606.9" y="606.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1609.9" cy="596.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1600.9" cy="604.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1618.9" cy="602.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1697.9" cy="559.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1694.9" y="533.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1697.9" cy="523.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1688.9" cy="531.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1706.9" cy="529.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1612.2" cy="609.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1609.2" y="583.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1612.2" cy="573.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1603.2" cy="581.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1621.2" cy="579.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1744.0" cy="533.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1741.0" y="507.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1744.0" cy="497.5" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1735.0" cy="505.5" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1753.0" cy="503.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1676.1" cy="543.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1673.1" y="517.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1676.1" cy="507.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1667.1" cy="515.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1685.1" cy="513.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1614.8" cy="335.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1611.8" y="309.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1614.8" cy="299.7" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1605.8" cy="307.7" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1623.8" cy="305.7" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1709.8" cy="405.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1706.8" y="379.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1709.8" cy="369.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1700.8" cy="377.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1718.8" cy="375.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1586.5" cy="615.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1583.5" y="589.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1586.5" cy="579.3" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1577.5" cy="587.3" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1595.5" cy="585.3" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1650.2" cy="677.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1647.2" y="651.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1650.2" cy="641.3" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1641.2" cy="649.3" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1659.2" cy="647.3" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1662.2" cy="412.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1659.2" y="386.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1662.2" cy="376.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1653.2" cy="384.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1671.2" cy="382.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1579.3" cy="619.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1576.3" y="593.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1579.3" cy="583.8" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1570.3" cy="591.8" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1588.3" cy="589.8" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1697.7" cy="327.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1694.7" y="301.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1697.7" cy="291.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1688.7" cy="299.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1706.7" cy="297.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1605.0" cy="676.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1602.0" y="650.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1605.0" cy="640.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1596.0" cy="648.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1614.0" cy="646.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1615.6" cy="318.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1612.6" y="292.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1615.6" cy="282.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1606.6" cy="290.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1624.6" cy="288.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1731.0" cy="335.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1728.0" y="309.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1731.0" cy="299.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1722.0" cy="307.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1740.0" cy="305.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1681.4" cy="491.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1678.4" y="465.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1681.4" cy="455.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1672.4" cy="463.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1690.4" cy="461.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1702.4" cy="594.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1699.4" y="568.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1702.4" cy="558.3" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1693.4" cy="566.3" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1711.4" cy="564.3" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1587.1" cy="353.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1584.1" y="327.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1587.1" cy="317.5" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1578.1" cy="325.5" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1596.1" cy="323.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1703.0" cy="312.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1700.0" y="286.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1703.0" cy="276.8" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1694.0" cy="284.8" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1712.0" cy="282.8" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1696.2" cy="604.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1693.2" y="578.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1696.2" cy="568.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1687.2" cy="576.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1705.2" cy="574.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1743.1" cy="478.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1740.1" y="452.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1743.1" cy="442.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1734.1" cy="450.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1752.1" cy="448.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1731.4" cy="657.0" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1728.4" y="631.0" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1731.4" cy="621.0" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1722.4" cy="629.0" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1740.4" cy="627.0" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1743.2" cy="627.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1740.2" y="601.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1743.2" cy="591.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1734.2" cy="599.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1752.2" cy="597.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1696.6" cy="599.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1693.6" y="573.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1696.6" cy="563.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1687.6" cy="571.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1705.6" cy="569.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1632.9" cy="550.0" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1629.9" y="524.0" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1632.9" cy="514.0" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1623.9" cy="522.0" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1641.9" cy="520.0" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1708.9" cy="504.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1705.9" y="478.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1708.9" cy="468.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1699.9" cy="476.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1717.9" cy="474.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1653.9" cy="686.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1650.9" y="660.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1653.9" cy="650.5" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1644.9" cy="658.5" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1662.9" cy="656.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1745.7" cy="355.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1742.7" y="329.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1745.7" cy="319.8" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1736.7" cy="327.8" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1754.7" cy="325.8" r="12.0" fill="#87ae79" opacity="1.00" />
+<path d="M280 1152 C520 1120, 640 1180, 880 1150 S1240 1120, 1520 1160" fill="none" stroke="#2c3a38" stroke-width="96" opacity="0.18" stroke-linecap="round"/>
+<path d="M280 1150 C520 1118, 640 1178, 880 1148 S1240 1118, 1520 1158" fill="none" stroke="url(#waterg)" stroke-width="84" opacity="1.00" stroke-linecap="round"/>
+<path d="M320 1150 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M366 1164 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M412 1171 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M458 1168 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M504 1157 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M550 1142 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M596 1130 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M642 1128 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M688 1136 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M734 1150 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M780 1164 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M826 1171 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M872 1168 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M918 1157 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M964 1141 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1010 1130 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1056 1128 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1102 1136 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1148 1150 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1194 1164 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1240 1171 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1286 1168 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1332 1156 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1378 1141 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1424 1130 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<path d="M1470 1128 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
+<rect x="846.0" y="1110.0" width="108.0" height="82.0" fill="#c9b18a" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="4"/>
+<path d="M854 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<path d="M869 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<path d="M884 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<path d="M899 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<path d="M914 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<path d="M929 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<path d="M944 1114 V1190" fill="none" stroke="#a88e68" stroke-width="2" opacity="1.00" />
+<circle cx="900.0" cy="1024.0" r="26.0" fill="#7ba7c9" opacity="0.25" filter="url(#glow)"/>
+<circle cx="900.0" cy="1024.0" r="15.0" fill="#5f8fb8" opacity="1.00" stroke="#fff" stroke-width="3" />
+<polygon points="898.0,1024.0 898.0,1012.0 914.0,1018.0 898.0,1025.0" fill="#fffaf0" opacity="1.00"/>
+</g>
+<g id="layer-nature" data-layer="nature">
+<ellipse cx="353.0" cy="578.5" rx="17.5" ry="6.6" fill="#2c3a38" opacity="0.12" />
+<rect x="349.7" y="546.4" width="6.6" height="19.7" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="353.0" cy="537.7" r="17.5" fill="#6f9d6c" opacity="1.00" />
+<circle cx="343.1" cy="546.4" r="12.0" fill="#82ae79" opacity="1.00" />
+<circle cx="361.8" cy="545.3" r="11.0" fill="#90b880" opacity="1.00" />
+<ellipse cx="358.3" cy="805.2" rx="13.9" ry="5.2" fill="#2c3a38" opacity="0.12" />
+<rect x="355.6" y="778.1" width="5.2" height="15.6" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="358.3" cy="771.2" r="13.9" fill="#6f9d6c" opacity="1.00" />
+<circle cx="350.4" cy="778.1" r="9.5" fill="#82ae79" opacity="1.00" />
+<circle cx="365.2" cy="777.3" r="8.7" fill="#90b880" opacity="1.00" />
+<ellipse cx="640.1" cy="583.6" rx="16.9" ry="6.4" fill="#2c3a38" opacity="0.12" />
+<rect x="636.9" y="552.3" width="6.4" height="19.1" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="640.1" cy="543.8" r="16.9" fill="#6f9d6c" opacity="1.00" />
+<circle cx="630.6" cy="552.3" r="11.6" fill="#82ae79" opacity="1.00" />
+<circle cx="648.6" cy="551.2" r="10.6" fill="#90b880" opacity="1.00" />
+<ellipse cx="652.9" cy="811.9" rx="16.6" ry="6.2" fill="#2c3a38" opacity="0.12" />
+<rect x="649.8" y="781.1" width="6.2" height="18.6" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="652.9" cy="772.8" r="16.6" fill="#6f9d6c" opacity="1.00" />
+<circle cx="643.6" cy="781.1" r="11.4" fill="#82ae79" opacity="1.00" />
+<circle cx="661.2" cy="780.1" r="10.4" fill="#90b880" opacity="1.00" />
+<ellipse cx="1420.9" cy="576.1" rx="13.8" ry="5.2" fill="#2c3a38" opacity="0.12" />
+<rect x="1418.3" y="549.1" width="5.2" height="15.5" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1420.9" cy="542.2" r="13.8" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1413.1" cy="549.1" r="9.5" fill="#82ae79" opacity="1.00" />
+<circle cx="1427.8" cy="548.3" r="8.6" fill="#90b880" opacity="1.00" />
+<ellipse cx="1408.6" cy="805.0" rx="17.3" ry="6.5" fill="#2c3a38" opacity="0.12" />
+<rect x="1405.3" y="773.2" width="6.5" height="19.4" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1408.6" cy="764.6" r="17.3" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1398.8" cy="773.2" r="11.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1417.2" cy="772.2" r="10.8" fill="#90b880" opacity="1.00" />
+<ellipse cx="516.0" cy="320.1" rx="13.0" ry="4.9" fill="#2c3a38" opacity="0.12" />
+<rect x="513.5" y="294.2" width="4.9" height="14.6" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="516.0" cy="287.8" r="13.0" fill="#6f9d6c" opacity="1.00" />
+<circle cx="508.7" cy="294.2" r="8.9" fill="#82ae79" opacity="1.00" />
+<circle cx="522.5" cy="293.4" r="8.1" fill="#90b880" opacity="1.00" />
+<ellipse cx="1296.0" cy="322.5" rx="12.6" ry="4.7" fill="#2c3a38" opacity="0.12" />
+<rect x="1293.7" y="297.2" width="4.7" height="14.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1296.0" cy="290.9" r="12.6" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1289.0" cy="297.2" r="8.7" fill="#82ae79" opacity="1.00" />
+<circle cx="1302.3" cy="296.4" r="7.9" fill="#90b880" opacity="1.00" />
+<ellipse cx="508.5" cy="419.6" rx="12.5" ry="4.7" fill="#2c3a38" opacity="0.12" />
+<rect x="506.2" y="394.5" width="4.7" height="14.0" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="508.5" cy="388.2" r="12.5" fill="#6f9d6c" opacity="1.00" />
+<circle cx="501.5" cy="394.5" r="8.6" fill="#82ae79" opacity="1.00" />
+<circle cx="514.7" cy="393.7" r="7.8" fill="#90b880" opacity="1.00" />
+<ellipse cx="1291.9" cy="410.8" rx="15.3" ry="5.7" fill="#2c3a38" opacity="0.12" />
+<rect x="1289.0" y="381.7" width="5.7" height="17.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1291.9" cy="374.1" r="15.3" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1283.3" cy="381.7" r="10.5" fill="#82ae79" opacity="1.00" />
+<circle cx="1299.5" cy="380.8" r="9.5" fill="#90b880" opacity="1.00" />
+<ellipse cx="1360.0" cy="390.0" rx="108.0" ry="62.0" fill="#b9cf9f" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<ellipse cx="1360.0" cy="390.0" rx="84.0" ry="44.0" fill="url(#waterg)" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<path d="M1310 390 q12 -6 24 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.80" />
+<path d="M1332 402 q12 -6 24 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.80" />
+<path d="M1354 390 q12 -6 24 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.80" />
+<path d="M1376 402 q12 -6 24 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.80" />
+<path d="M1398 390 q12 -6 24 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.80" />
+<ellipse cx="1270.0" cy="353.4" rx="14.4" ry="5.4" fill="#2c3a38" opacity="0.12" />
+<rect x="1267.3" y="325.6" width="5.4" height="16.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1270.0" cy="318.4" r="14.4" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1261.9" cy="325.6" r="9.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1277.2" cy="324.7" r="9.0" fill="#90b880" opacity="1.00" />
+<ellipse cx="1450.0" cy="353.4" rx="14.4" ry="5.4" fill="#2c3a38" opacity="0.12" />
+<rect x="1447.3" y="325.6" width="5.4" height="16.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1450.0" cy="318.4" r="14.4" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1441.9" cy="325.6" r="9.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1457.2" cy="324.7" r="9.0" fill="#90b880" opacity="1.00" />
+<ellipse cx="1265.0" cy="453.4" rx="14.4" ry="5.4" fill="#2c3a38" opacity="0.12" />
+<rect x="1262.3" y="425.6" width="5.4" height="16.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1265.0" cy="418.4" r="14.4" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1256.9" cy="425.6" r="9.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1272.2" cy="424.7" r="9.0" fill="#90b880" opacity="1.00" />
+<ellipse cx="1455.0" cy="458.4" rx="14.4" ry="5.4" fill="#2c3a38" opacity="0.12" />
+<rect x="1452.3" y="430.6" width="5.4" height="16.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1455.0" cy="423.4" r="14.4" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1446.9" cy="430.6" r="9.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1462.2" cy="429.7" r="9.0" fill="#90b880" opacity="1.00" />
+<ellipse cx="1360.0" cy="333.4" rx="14.4" ry="5.4" fill="#2c3a38" opacity="0.12" />
+<rect x="1357.3" y="305.6" width="5.4" height="16.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1360.0" cy="298.4" r="14.4" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1351.9" cy="305.6" r="9.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1367.2" cy="304.7" r="9.0" fill="#90b880" opacity="1.00" />
+<circle cx="320.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="328.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="320.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="328.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="404.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="412.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="404.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="412.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="488.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="496.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="488.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="496.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="572.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="580.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="572.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="580.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="656.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="664.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="656.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="664.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="740.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="748.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="740.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="748.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="824.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="832.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="824.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="832.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="908.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="916.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="908.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="916.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="992.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1000.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="992.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1000.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1076.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1084.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1076.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1084.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1160.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1168.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1160.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1168.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1244.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1252.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1244.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1252.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1328.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1336.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1328.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1336.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1412.0" cy="300.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1420.0" cy="304.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<circle cx="1412.0" cy="1040.0" r="12.0" fill="#8ab17b" opacity="0.85" />
+<circle cx="1420.0" cy="1044.0" r="9.0" fill="#9cbd8b" opacity="0.85" />
+<path d="M340 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="340.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M340 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="340.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M444 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="444.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M444 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="444.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M548 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="548.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M548 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="548.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M652 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="652.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M652 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="652.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M1172 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1172.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M1172 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1172.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M1276 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1276.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M1276 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1276.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M1380 610 V592" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1380.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+<path d="M1380 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
+<circle cx="1380.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+</g>
+<g id="layer-stalls" data-layer="stalls">
+<g id="obj-stall-1" data-id="stall-1" data-layer="stalls" data-type="stall" data-label="摊位一" transform="translate(0,0)">
+<ellipse cx="560.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
+<rect x="532.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="524.0,743.0 596.0,743.0 588.0,725.0 532.0,725.0" fill="#b87a63" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="532.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="547.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="562.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="577.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<circle cx="544.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="560.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="576.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-2" data-id="stall-2" data-layer="stalls" data-type="stall" data-label="摊位二" transform="translate(0,0)">
+<ellipse cx="1080.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1052.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1044.0,743.0 1116.0,743.0 1108.0,725.0 1052.0,725.0" fill="#7e9bb6" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1052.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="1067.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="1082.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="1097.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<circle cx="1064.0" cy="755.0" r="5.0" fill="#9dbf7d" opacity="1.00" />
+<circle cx="1080.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="1096.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-3" data-id="stall-3" data-layer="stalls" data-type="stall" data-label="摊位三" transform="translate(0,0)">
+<ellipse cx="590.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
+<rect x="562.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="554.0,743.0 626.0,743.0 618.0,725.0 562.0,725.0" fill="#c0a05e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="562.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="577.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="592.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="607.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<circle cx="574.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="590.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="606.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-4" data-id="stall-4" data-layer="stalls" data-type="stall" data-label="摊位四" transform="translate(0,0)">
+<ellipse cx="1070.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1042.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="1034.0,743.0 1106.0,743.0 1098.0,725.0 1042.0,725.0" fill="#a180a8" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="1042.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="1057.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="1072.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="1087.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<circle cx="1054.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="1070.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="1086.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-5" data-id="stall-5" data-layer="stalls" data-type="stall" data-label="摊位五" transform="translate(0,0)">
+<ellipse cx="670.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
+<rect x="642.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="634.0,743.0 706.0,743.0 698.0,725.0 642.0,725.0" fill="#8ea172" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="642.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="657.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="672.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<rect x="687.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
+<circle cx="654.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="670.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="686.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+</g>
+</g>
+<g id="layer-pins" data-layer="pins" display="none">
+<g id="obj-pin-caiyuan" data-id="pin-caiyuan" data-layer="pins" data-type="pin" data-label="菜园采集点" transform="translate(0,0)">
+<circle cx="160.0" cy="1120.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="160.0" cy="1120.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="160.0" cy="1120.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-daotian" data-id="pin-daotian" data-layer="pins" data-type="pin" data-label="稻田采集点" transform="translate(0,0)">
+<circle cx="120.0" cy="1200.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="120.0" cy="1200.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="120.0" cy="1200.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-laoqiang" data-id="pin-laoqiang" data-layer="pins" data-type="pin" data-label="老墙根采集点" transform="translate(0,0)">
+<circle cx="300.0" cy="300.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="300.0" cy="300.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="300.0" cy="300.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-chitang" data-id="pin-chitang" data-layer="pins" data-type="pin" data-label="池塘采集点" transform="translate(0,0)">
+<circle cx="1360.0" cy="390.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="1360.0" cy="390.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="1360.0" cy="390.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-guanmu" data-id="pin-guanmu" data-layer="pins" data-type="pin" data-label="灌木采集点" transform="translate(0,0)">
+<circle cx="1660.0" cy="380.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="1660.0" cy="380.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="1660.0" cy="380.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+</g>
+<g id="layer-compass" data-layer="compass">
+<circle cx="1680.0" cy="128.0" r="58.0" fill="#f7f1df" opacity="0.95" stroke="#2c3a38" stroke-width="3" />
+<circle cx="1680.0" cy="128.0" r="46.0" fill="none" opacity="1.00" stroke="#b3a684" stroke-width="2" />
+<polygon points="1680.0,74.0 1692.0,128.0 1680.0,118.0 1668.0,128.0" fill="#c05748" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="1680.0,182.0 1692.0,128.0 1680.0,138.0 1668.0,128.0" fill="#8fa98b" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="1626.0,128.0 1680.0,116.0 1670.0,128.0 1680.0,140.0" fill="#d8bd77" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="1734.0,128.0 1680.0,116.0 1690.0,128.0 1680.0,140.0" fill="#d8bd77" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<circle cx="1680.0" cy="128.0" r="7.0" fill="#2c3a38" opacity="1.00" />
+<rect x="28.0" y="28.0" width="1744.0" height="1244.0" fill="none" opacity="0.40" stroke="#2c3a38" stroke-width="3" rx="26"/>
+</g>
+</svg></div>
+  </div>
+  <section class="panel">
+    <h2>选中对象</h2>
+    <div id="propEmpty" class="hint">点击画布中的建筑、NPC、道路或传送门查看详情并拖拽。</div>
+    <div id="propBox" style="display:none">
+      <div class="kv" id="props"></div>
+      <div class="actions">
+        <button id="btnCenter">对齐到规划中心</button>
+      </div>
+    </div>
+    <h2 style="margin-top:22px">坐标契约</h2>
+    <div class="kv">
+      <div class="k">规划画布</div><div class="v">1800 × 1300</div>
+      <div class="k">映射比例</div><div class="v">0.4（1 人高 = 16 单位）</div>
+      <div class="k">PX(px)</div><div class="v" id="fpx">416 + (px - 900) × 0.4</div>
+      <div class="k">PZ(py)</div><div class="v" id="fpz">416 + (py - 665) × 0.4</div>
+    </div>
+    <div class="note">导出 JSON 后运行 <code>python tools/gen-city-plan.py</code> 重建 SVG；如需让 3D 主城同步，把导出的世界坐标同步到 <code>scene3d.js</code> 的 <code>PIN_POS / CITY_ZONES</code>。</div>
+  </section>
+</div>
+<div id="toast"></div>
+<script id="plan-data" type="application/json">{"version": 1, "note": "《养虫记》主城规划唯一可编辑真源。坐标单位=规划图像素(1800x1300)，由 mapping 线性映射到 3D 世界坐标。", "canvas": {"w": 1800, "h": 1300}, "mapping": {"originX": 900, "originY": 665, "scale": 0.4, "unit": 16, "center": 26}, "layers": [{"id": "base", "name": "地形与外框", "visible": true}, {"id": "walls", "name": "城墙与城门", "visible": true}, {"id": "roads", "name": "道路", "visible": true}, {"id": "plaza", "name": "中央广场", "visible": true}, {"id": "sect", "name": "师门院落", "visible": true}, {"id": "buildings", "name": "店铺与建筑", "visible": true}, {"id": "homes", "name": "住宅区", "visible": true}, {"id": "npcs", "name": "功能 NPC", "visible": true}, {"id": "portals", "name": "传送门", "visible": true}, {"id": "production", "name": "城外生产区", "visible": true}, {"id": "nature", "name": "绿化与灯饰", "visible": true}, {"id": "stalls", "name": "商业街摊位", "visible": true}, {"id": "pins", "name": "采集点(3D同步)", "visible": false}, {"id": "compass", "name": "罗盘", "visible": true}], "objects": [{"id": "gate-n", "layer": "walls", "type": "gate", "label": "北门楼", "x": 900, "y": 240, "rot": 0}, {"id": "gate-s", "layer": "walls", "type": "gate", "label": "南门楼(出生点)", "x": 900, "y": 1090, "rot": 0}, {"id": "gate-w", "layer": "walls", "type": "gate", "label": "西门楼", "x": 270, "y": 665, "rot": 90}, {"id": "gate-e", "layer": "walls", "type": "gate", "label": "东门楼", "x": 1530, "y": 665, "rot": 90}, {"id": "road-main-h", "layer": "roads", "type": "road", "label": "东西主街", "x1": 290, "y1": 680, "x2": 1510, "y2": 680, "w": 128}, {"id": "road-main-v", "layer": "roads", "type": "road", "label": "南北主街", "x1": 900, "y1": 250, "x2": 900, "y2": 1080, "w": 128}, {"id": "road-n", "layer": "roads", "type": "road", "label": "北侧横街", "x1": 350, "y1": 470, "x2": 1450, "y2": 470, "w": 58}, {"id": "road-s", "layer": "roads", "type": "road", "label": "南侧横街", "x1": 350, "y1": 885, "x2": 1450, "y2": 885, "w": 58}, {"id": "road-w", "layer": "roads", "type": "road", "label": "西侧纵街", "x1": 560, "y1": 300, "x2": 560, "y2": 1030, "w": 58}, {"id": "road-e", "layer": "roads", "type": "road", "label": "东侧纵街", "x1": 1240, "y1": 300, "x2": 1240, "y2": 1030, "w": 58}, {"id": "path-nw", "layer": "roads", "type": "road", "label": "西北小径", "x1": 485, "y1": 630, "x2": 560, "y2": 680, "w": 26}, {"id": "path-ne", "layer": "roads", "type": "road", "label": "东北小径", "x1": 1255, "y1": 630, "x2": 1240, "y2": 680, "w": 26}, {"id": "path-sw", "layer": "roads", "type": "road", "label": "西南小径", "x1": 485, "y1": 885, "x2": 560, "y2": 885, "w": 26}, {"id": "path-se", "layer": "roads", "type": "road", "label": "东南小径", "x1": 1255, "y1": 885, "x2": 1240, "y2": 885, "w": 26}, {"id": "plaza", "layer": "plaza", "type": "plaza", "label": "中央广场与四柱亭", "x": 900, "y": 680, "r": 236}, {"id": "sect-yard", "layer": "sect", "type": "sect_yard", "label": "师门院落", "x": 690, "y": 268, "w": 420, "h": 186}, {"id": "sect-hall-1", "layer": "sect", "type": "hall", "label": "师门殿·一", "x": 716, "y": 292, "w": 118, "h": 104, "roof": "#6285ac", "emblem": "#cfe3f2"}, {"id": "sect-hall-2", "layer": "sect", "type": "hall", "label": "师门殿·二", "x": 841, "y": 292, "w": 118, "h": 104, "roof": "#70986f", "emblem": "#d5e8bd"}, {"id": "sect-hall-3", "layer": "sect", "type": "hall", "label": "师门殿·三", "x": 966, "y": 292, "w": 118, "h": 104, "roof": "#bd849f", "emblem": "#f2d4e2"}, {"id": "shop-weapon", "layer": "buildings", "type": "building", "label": "武器店", "x": 400, "y": 520, "w": 170, "h": 112, "roof": "#a95846", "emblem": "#b85f4b", "kind": "sword"}, {"id": "shop-cloth", "layer": "buildings", "type": "building", "label": "服装店", "x": 1170, "y": 520, "w": 170, "h": 112, "roof": "#6d92ac", "emblem": "#5d86a2", "kind": "needle"}, {"id": "shop-jewel", "layer": "buildings", "type": "building", "label": "饰品店", "x": 1170, "y": 790, "w": 170, "h": 112, "roof": "#a97fa4", "emblem": "#986d94", "kind": "ring"}, {"id": "shop-grocery", "layer": "buildings", "type": "building", "label": "杂货铺", "x": 400, "y": 790, "w": 170, "h": 112, "roof": "#c29b52", "emblem": "#b78c45", "kind": "sack"}, {"id": "shop-mystery", "layer": "buildings", "type": "building", "label": "神秘商店", "x": 610, "y": 918, "w": 108, "h": 78, "roof": "#6f628f", "emblem": "#6a5a91", "kind": "potion"}, {"id": "inn", "layer": "buildings", "type": "building", "label": "客栈/出生点", "x": 1010, "y": 930, "w": 150, "h": 96, "roof": "#8c9b72", "emblem": "#7d8e64", "kind": "cup"}, {"id": "workshop-1", "layer": "buildings", "type": "building", "label": "工坊一", "x": 660, "y": 936, "w": 92, "h": 74, "roof": "#9c6a52", "kind": "hammer", "chimney": true}, {"id": "workshop-2", "layer": "buildings", "type": "building", "label": "工坊二", "x": 780, "y": 936, "w": 92, "h": 74, "roof": "#9c6a52", "kind": "hammer", "chimney": true}, {"id": "workshop-3", "layer": "buildings", "type": "building", "label": "工坊三", "x": 900, "y": 936, "w": 92, "h": 74, "roof": "#9c6a52", "kind": "hammer", "chimney": true}, {"id": "home-nw-1", "layer": "homes", "type": "home", "label": "住宅西北1", "x": 340, "y": 300, "roof": "#a9745e"}, {"id": "home-nw-2", "layer": "homes", "type": "home", "label": "住宅西北2", "x": 430, "y": 300, "roof": "#8e9a70"}, {"id": "home-nw-3", "layer": "homes", "type": "home", "label": "住宅西北3", "x": 520, "y": 300, "roof": "#a58b68"}, {"id": "home-nw-4", "layer": "homes", "type": "home", "label": "住宅西北4", "x": 340, "y": 370, "roof": "#a9745e"}, {"id": "home-nw-5", "layer": "homes", "type": "home", "label": "住宅西北5", "x": 430, "y": 370, "roof": "#8e9a70"}, {"id": "home-nw-6", "layer": "homes", "type": "home", "label": "住宅西北6", "x": 520, "y": 370, "roof": "#a58b68"}, {"id": "home-se-1", "layer": "homes", "type": "home", "label": "住宅东南1", "x": 1300, "y": 760, "roof": "#a9745e"}, {"id": "home-se-2", "layer": "homes", "type": "home", "label": "住宅东南2", "x": 1390, "y": 760, "roof": "#8e9a70"}, {"id": "home-se-3", "layer": "homes", "type": "home", "label": "住宅东南3", "x": 1300, "y": 835, "roof": "#a58b68"}, {"id": "home-se-4", "layer": "homes", "type": "home", "label": "住宅东南4", "x": 1390, "y": 835, "roof": "#a9745e"}, {"id": "home-se-5", "layer": "homes", "type": "home", "label": "住宅东南5", "x": 1300, "y": 910, "roof": "#8e9a70"}, {"id": "home-se-6", "layer": "homes", "type": "home", "label": "住宅东南6", "x": 1390, "y": 910, "roof": "#a58b68"}, {"id": "home-sw-1", "layer": "homes", "type": "home", "label": "住宅西南1", "x": 330, "y": 960, "roof": "#a9745e"}, {"id": "home-sw-2", "layer": "homes", "type": "home", "label": "住宅西南2", "x": 425, "y": 960, "roof": "#a9745e"}, {"id": "npc-weapon", "layer": "npcs", "type": "npc", "label": "铁匠老周(武器店)", "x": 485, "y": 650, "color": "#b85f4b", "kind": "sword", "shop": "weapon"}, {"id": "npc-cloth", "layer": "npcs", "type": "npc", "label": "裁缝阿芸(服装店)", "x": 1255, "y": 650, "color": "#5d86a2", "kind": "needle", "shop": "cloth"}, {"id": "npc-jewel", "layer": "npcs", "type": "npc", "label": "首饰匠小满(饰品店)", "x": 1255, "y": 920, "color": "#986d94", "kind": "ring", "shop": "jewel"}, {"id": "npc-grocery", "layer": "npcs", "type": "npc", "label": "货郎阿福(杂货铺)", "x": 485, "y": 920, "color": "#b78c45", "kind": "sack", "shop": "grocery"}, {"id": "npc-sect", "layer": "npcs", "type": "npc", "label": "接引长老(师门)", "x": 900, "y": 472, "color": "#6f8d63", "kind": "scroll", "shop": "sect"}, {"id": "portal-bamboo", "layer": "portals", "type": "portal", "label": "竹林传送门", "x": 170, "y": 470, "col": "#6f9e6a", "accent": "#d8edc4", "spot": "bamboo"}, {"id": "portal-farm", "layer": "portals", "type": "portal", "label": "农田传送门", "x": 170, "y": 940, "col": "#c09a54", "accent": "#f3dfad", "spot": "farm"}, {"id": "portal-wild", "layer": "portals", "type": "portal", "label": "野外传送门", "x": 1610, "y": 470, "col": "#8a72a8", "accent": "#e2d3f0", "spot": "wild"}, {"id": "stall-1", "layer": "stalls", "type": "stall", "label": "摊位一", "x": 560, "y": 745, "col": "#b87a63"}, {"id": "stall-2", "layer": "stalls", "type": "stall", "label": "摊位二", "x": 1080, "y": 745, "col": "#7e9bb6"}, {"id": "stall-3", "layer": "stalls", "type": "stall", "label": "摊位三", "x": 590, "y": 745, "col": "#c0a05e"}, {"id": "stall-4", "layer": "stalls", "type": "stall", "label": "摊位四", "x": 1070, "y": 745, "col": "#a180a8"}, {"id": "stall-5", "layer": "stalls", "type": "stall", "label": "摊位五", "x": 670, "y": 745, "col": "#8ea172"}, {"id": "pin-caiyuan", "layer": "pins", "type": "pin", "label": "菜园采集点", "x": 160, "y": 1120}, {"id": "pin-daotian", "layer": "pins", "type": "pin", "label": "稻田采集点", "x": 120, "y": 1200}, {"id": "pin-laoqiang", "layer": "pins", "type": "pin", "label": "老墙根采集点", "x": 300, "y": 300}, {"id": "pin-chitang", "layer": "pins", "type": "pin", "label": "池塘采集点", "x": 1360, "y": 390}, {"id": "pin-guanmu", "layer": "pins", "type": "pin", "label": "灌木采集点", "x": 1660, "y": 380}]}</script>
+<script>
+(function(){
+  var PLAN = JSON.parse(document.getElementById('plan-data').textContent);
+  var M = PLAN.mapping;
+  var host = document.getElementById('canvas-host');
+  var svg = host.querySelector('svg');
+  svg.id = 'planSvg';
+  var orig = JSON.stringify(PLAN);
+  var undoStack = [], redoStack = [], selected = null, drag = null;
+  var byId = {};
+  PLAN.objects.forEach(function(o){ byId[o.id] = o; });
+
+  function wx(px){ return M.center * M.unit + (px - M.originX) * M.scale; }
+  function wz(py){ return M.center * M.unit + (py - M.originY) * M.scale; }
+  function anchor(o){
+    if (o.type === 'road') return { x: (o.x1 + o.x2) / 2 + (o.dx || 0), y: (o.y1 + o.y2) / 2 + (o.dy || 0) };
+    return { x: o.x + (o.w ? o.w / 2 : 0) + (o.dx || 0), y: o.y + (o.h ? o.h / 2 : 0) + (o.dy || 0) };
+  }
+  function toast(t){
+    var el = document.getElementById('toast');
+    el.textContent = t; el.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ el.classList.remove('show'); }, 1800);
+  }
+  function snapshot(){
+    undoStack.push(JSON.stringify(PLAN));
+    if (undoStack.length > 60) undoStack.shift();
+    redoStack = [];
+  }
+  function setLayerVis(lid, vis){
+    var g = document.getElementById('layer-' + lid);
+    if (!g) return;
+    if (vis) g.removeAttribute('display'); else g.setAttribute('display', 'none');
+    g.style.display = vis ? '' : 'none';
+  }
+  function applyState(json){
+    PLAN = JSON.parse(json);
+    byId = {}; PLAN.objects.forEach(function(o){ byId[o.id] = o; });
+    PLAN.objects.forEach(function(o){
+      var g = document.getElementById('obj-' + o.id);
+      if (g) g.setAttribute('transform', 'translate(' + (o.dx || 0) + ',' + (o.dy || 0) + ')');
+    });
+    PLAN.layers.forEach(function(l){ setLayerVis(l.id, l.visible); });
+    renderLayers(); renderProps();
+  }
+  function renderLayers(){
+    var box = document.getElementById('layerList');
+    box.innerHTML = '';
+    PLAN.layers.forEach(function(l){
+      var n = PLAN.objects.filter(function(o){ return o.layer === l.id; }).length;
+      var d = document.createElement('div');
+      d.className = 'layer' + (l.visible ? '' : ' off');
+      d.dataset.layer = l.id;
+      d.innerHTML = '<span class="eye">' + (l.visible ? '◉' : '○') + '</span><span>' + l.name +
+                    '</span><span class="cnt">' + (n ? n + ' 对象' : '装饰') + '</span>';
+      d.onclick = function(){
+        snapshot();
+        l.visible = !l.visible;
+        setLayerVis(l.id, l.visible);
+        renderLayers();
+      };
+      box.appendChild(d);
+    });
+  }
+  function selBox(g){
+    var old = document.getElementById('selBox');
+    if (old) old.remove();
+    if (!g) return;
+    var b = g.getBBox();
+    var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.setAttribute('id', 'selBox');
+    r.setAttribute('x', b.x - 6); r.setAttribute('y', b.y - 6);
+    r.setAttribute('width', b.width + 12); r.setAttribute('height', b.height + 12);
+    g.parentNode.appendChild(r);
+  }
+  function renderProps(){
+    var o = selected && byId[selected];
+    var empty = document.getElementById('propEmpty'), box = document.getElementById('propBox');
+    if (!o){ empty.style.display = ''; box.style.display = 'none'; return; }
+    empty.style.display = 'none'; box.style.display = '';
+    var a = anchor(o);
+    var rows = [
+      ['名称', o.label], ['ID', o.id], ['类型', o.type], ['图层', o.layer],
+      ['偏移', ((o.dx || 0) + ', ' + (o.dy || 0))],
+      ['规划中心', a.x.toFixed(1) + ', ' + a.y.toFixed(1)],
+      ['3D 世界', wx(a.x).toFixed(1) + ', ' + wz(a.y).toFixed(1)]
+    ];
+    if (o.shop) rows.push(['对应店面', o.shop]);
+    if (o.spot) rows.push(['对应副本', o.spot]);
+    document.getElementById('props').innerHTML = rows.map(function(r){
+      return '<div class="k">' + r[0] + '</div><div class="v">' + r[1] + '</div>';
+    }).join('');
+  }
+  function select(id){
+    selected = id;
+    selBox(id ? document.getElementById('obj-' + id) : null);
+    renderProps();
+  }
+  function svgScale(){ return PLAN.canvas.w / svg.getBoundingClientRect().width; }
+
+  svg.addEventListener('pointerdown', function(e){
+    var g = e.target.closest('[data-id]');
+    if (!g){ select(null); return; }
+    select(g.dataset.id);
+    snapshot();
+    var o = byId[g.dataset.id];
+    drag = { g:g, id:g.dataset.id, sx:e.clientX, sy:e.clientY, ox:o.dx || 0, oy:o.dy || 0, dx:o.dx || 0, dy:o.dy || 0 };
+    try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+  svg.addEventListener('pointermove', function(e){
+    if (!drag) return;
+    var k = svgScale();
+    drag.dx = Math.round(drag.ox + (e.clientX - drag.sx) * k);
+    drag.dy = Math.round(drag.oy + (e.clientY - drag.sy) * k);
+    drag.g.setAttribute('transform', 'translate(' + drag.dx + ',' + drag.dy + ')');
+    selBox(drag.g);
+  });
+  function endDrag(){
+    if (!drag) return;
+    var o = byId[drag.id];
+    o.dx = drag.dx; o.dy = drag.dy;
+    drag = null; renderProps();
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  document.addEventListener('keydown', function(e){
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){
+      e.preventDefault();
+      if (e.shiftKey) doRedo(); else doUndo();
+      return;
+    }
+    if (!selected) return;
+    var step = e.shiftKey ? 10 : 1, d = null;
+    if (e.key === 'ArrowLeft') d = [-step, 0];
+    if (e.key === 'ArrowRight') d = [step, 0];
+    if (e.key === 'ArrowUp') d = [0, -step];
+    if (e.key === 'ArrowDown') d = [0, step];
+    if (!d) return;
+    e.preventDefault();
+    snapshot();
+    var o = byId[selected];
+    o.dx = (o.dx || 0) + d[0]; o.dy = (o.dy || 0) + d[1];
+    var g = document.getElementById('obj-' + o.id);
+    if (g) g.setAttribute('transform', 'translate(' + o.dx + ',' + o.dy + ')');
+    selBox(g); renderProps();
+  });
+  function doUndo(){ if (!undoStack.length) return toast('没有可撤销的操作'); redoStack.push(JSON.stringify(PLAN)); applyState(undoStack.pop()); toast('已撤销'); }
+  function doRedo(){ if (!redoStack.length) return toast('没有可重做的操作'); undoStack.push(JSON.stringify(PLAN)); applyState(redoStack.pop()); toast('已重做'); }
+  document.getElementById('btnUndo').onclick = doUndo;
+  document.getElementById('btnRedo').onclick = doRedo;
+  document.getElementById('btnReset').onclick = function(){ snapshot(); applyState(orig); select(null); toast('已恢复到初始规划'); };
+  document.getElementById('btnCenter').onclick = function(){
+    if (!selected) return;
+    snapshot();
+    var o = byId[selected], a = anchor(o);
+    o.dx = (o.dx || 0) + (M.originX - a.x);
+    o.dy = (o.dy || 0) + (680 - a.y);
+    var g = document.getElementById('obj-' + o.id);
+    if (g) g.setAttribute('transform', 'translate(' + o.dx + ',' + o.dy + ')');
+    selBox(g); renderProps(); toast('已对齐到中央广场');
+  };
+  document.getElementById('zoom').oninput = function(e){ host.style.width = e.target.value + 'px'; };
+
+  function download(name, text, mime){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    a.download = name; a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function baked(){
+    var c = JSON.parse(JSON.stringify(PLAN));
+    c.objects.forEach(function(o){
+      var dx = o.dx || 0, dy = o.dy || 0;
+      if (o.type === 'road'){ o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; }
+      else if (o.x != null){ o.x += dx; o.y += dy; }
+      delete o.dx; delete o.dy;
+    });
+    return c;
+  }
+  document.getElementById('btnJson').onclick = function(){
+    download('city-plan-data.json', JSON.stringify(baked(), null, 2) + '\n', 'application/json');
+    toast('已导出 city-plan-data.json（坐标已烘焙）');
+  };
+  document.getElementById('btnSvg').onclick = function(){
+    download('city-plan-v1.svg', svg.outerHTML, 'image/svg+xml');
+    toast('已导出分层 SVG（' + PLAN.layers.length + ' 层 / ' + PLAN.objects.length + ' 对象）');
+  };
+  document.getElementById('btnArdot').onclick = function(){
+    var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"></head>' +
+      '<body style="margin:0;background:#eef3e4">' + svg.outerHTML + '</body></html>';
+    download('city-plan-ardot-import.html', html, 'text/html');
+    toast('已导出 Ardot 导入 HTML');
+  };
+  document.getElementById('fpx').textContent = M.center * M.unit + ' + (px - ' + M.originX + ') × ' + M.scale;
+  document.getElementById('fpz').textContent = M.center * M.unit + ' + (py - ' + M.originY + ') × ' + M.scale;
+
+  renderLayers(); renderProps();
+  window.__cityPlan = {
+    getPlan: function(){ return JSON.parse(JSON.stringify(PLAN)); },
+    move: function(id, dx, dy){
+      var o = byId[id]; if (!o) return false;
+      snapshot(); o.dx = dx; o.dy = dy;
+      var g = document.getElementById('obj-' + id);
+      if (g) g.setAttribute('transform', 'translate(' + dx + ',' + dy + ')');
+      select(id); return true;
+    },
+    toggleLayer: function(id){
+      var l = PLAN.layers.filter(function(x){ return x.id === id; })[0]; if (!l) return false;
+      snapshot(); l.visible = !l.visible;
+      setLayerVis(id, l.visible);
+      renderLayers(); return l.visible;
+    },
+    select: select,
+    world: function(id){ return byId[id] ? (function(a){ return { x: wx(a.x), z: wz(a.y) }; })(anchor(byId[id])) : null; },
+    undo: doUndo, redo: doRedo, baked: baked
+  };
+})();
+</script>
+</body>
+</html>

@@ -7,8 +7,11 @@
 <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
 </defs>
+<g id="layer-base" data-layer="base">
 <rect x="0.0" y="0.0" width="1800.0" height="1300.0" fill="#eef3e4" opacity="1.00"/>
 <rect x="28.0" y="28.0" width="1744.0" height="1244.0" fill="url(#grass)" opacity="1.00" stroke="#b6c7a6" stroke-width="3" rx="26"/>
+</g>
+<g id="layer-walls" data-layer="walls">
 <rect x="270.0" y="240.0" width="1260.0" height="850.0" fill="none" opacity="0.90" stroke="#2c3a38" stroke-width="20"/>
 <rect x="286.0" y="256.0" width="1228.0" height="818.0" fill="none" opacity="0.80" stroke="#f6ecd2" stroke-width="7"/>
 <rect x="300.0" y="228.0" width="34.0" height="26.0" fill="#efe2bf" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
@@ -93,38 +96,71 @@
 <rect x="1488.0" y="1048.0" width="84.0" height="84.0" fill="#d9c9a2" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="6"/>
 <polygon points="1475.0,1052.0 1585.0,1052.0 1568.0,1024.0 1492.0,1024.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
 <path d="M1492 1038 L1568 1038" fill="none" stroke="#e3b79a" stroke-width="3" opacity="1.00" />
+<g id="obj-gate-n" data-id="gate-n" data-layer="walls" data-type="gate" data-label="北门楼" transform="translate(0,0)">
 <rect x="826.0" y="194.0" width="148.0" height="92.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
 <polygon points="834.0,182.0 966.0,182.0 944.0,152.0 856.0,152.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
 <circle cx="900.0" cy="240.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+<g id="obj-gate-s" data-id="gate-s" data-layer="walls" data-type="gate" data-label="南门楼(出生点)" transform="translate(0,0)">
 <rect x="826.0" y="1044.0" width="148.0" height="92.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
 <polygon points="834.0,1032.0 966.0,1032.0 944.0,1002.0 856.0,1002.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
 <circle cx="900.0" cy="1090.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+<g id="obj-gate-w" data-id="gate-w" data-layer="walls" data-type="gate" data-label="西门楼" transform="translate(0,0)">
 <rect x="224.0" y="591.0" width="92.0" height="148.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
 <polygon points="208.0,603.0 208.0,727.0 178.0,705.0 178.0,625.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
 <circle cx="270.0" cy="665.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+<g id="obj-gate-e" data-id="gate-e" data-layer="walls" data-type="gate" data-label="东门楼" transform="translate(0,0)">
 <rect x="1484.0" y="591.0" width="92.0" height="148.0" fill="#dccda7" opacity="1.00" stroke="#2c3a38" stroke-width="4" rx="5"/>
 <polygon points="1468.0,603.0 1468.0,727.0 1438.0,705.0 1438.0,625.0" fill="#9c5b48" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
 <circle cx="1530.0" cy="665.0" r="16.0" fill="#6b4a35" opacity="0.85" />
+</g>
+</g>
+<g id="layer-roads" data-layer="roads">
+<g id="obj-road-main-h" data-id="road-main-h" data-layer="roads" data-type="road" data-label="东西主街" transform="translate(0,0)">
 <path d="M290 680 L1510 680" fill="none" stroke="#cdbf9e" stroke-width="140" opacity="1.00" stroke-linecap="round"/>
 <path d="M290 680 L1510 680" fill="none" stroke="url(#road)" stroke-width="128" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-main-v" data-id="road-main-v" data-layer="roads" data-type="road" data-label="南北主街" transform="translate(0,0)">
 <path d="M900 250 L900 1080" fill="none" stroke="#cdbf9e" stroke-width="140" opacity="1.00" stroke-linecap="round"/>
 <path d="M900 250 L900 1080" fill="none" stroke="url(#road)" stroke-width="128" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-n" data-id="road-n" data-layer="roads" data-type="road" data-label="北侧横街" transform="translate(0,0)">
 <path d="M350 470 L1450 470" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
 <path d="M350 470 L1450 470" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-s" data-id="road-s" data-layer="roads" data-type="road" data-label="南侧横街" transform="translate(0,0)">
 <path d="M350 885 L1450 885" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
 <path d="M350 885 L1450 885" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-w" data-id="road-w" data-layer="roads" data-type="road" data-label="西侧纵街" transform="translate(0,0)">
 <path d="M560 300 L560 1030" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
 <path d="M560 300 L560 1030" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-road-e" data-id="road-e" data-layer="roads" data-type="road" data-label="东侧纵街" transform="translate(0,0)">
 <path d="M1240 300 L1240 1030" fill="none" stroke="#cdbf9e" stroke-width="70" opacity="1.00" stroke-linecap="round"/>
 <path d="M1240 300 L1240 1030" fill="none" stroke="url(#road)" stroke-width="58" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-nw" data-id="path-nw" data-layer="roads" data-type="road" data-label="西北小径" transform="translate(0,0)">
 <path d="M485 630 L560 680" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
 <path d="M485 630 L560 680" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-ne" data-id="path-ne" data-layer="roads" data-type="road" data-label="东北小径" transform="translate(0,0)">
 <path d="M1255 630 L1240 680" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
 <path d="M1255 630 L1240 680" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-sw" data-id="path-sw" data-layer="roads" data-type="road" data-label="西南小径" transform="translate(0,0)">
 <path d="M485 885 L560 885" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
 <path d="M485 885 L560 885" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+<g id="obj-path-se" data-id="path-se" data-layer="roads" data-type="road" data-label="东南小径" transform="translate(0,0)">
 <path d="M1255 885 L1240 885" fill="none" stroke="#cdbf9e" stroke-width="38" opacity="1.00" stroke-linecap="round"/>
 <path d="M1255 885 L1240 885" fill="none" stroke="url(#road)" stroke-width="26" opacity="1.00" stroke-linecap="round"/>
+</g>
+</g>
+<g id="layer-plaza" data-layer="plaza">
+<g id="obj-plaza" data-id="plaza" data-layer="plaza" data-type="plaza" data-label="中央广场与四柱亭" transform="translate(0,0)">
 <ellipse cx="900.0" cy="694.0" rx="246.0" ry="232.0" fill="#2c3a38" opacity="0.16" />
 <circle cx="900.0" cy="680.0" r="236.0" fill="url(#stone)" opacity="1.00" stroke="#2c3a38" stroke-width="6" />
 <circle cx="900.0" cy="680.0" r="210.0" fill="none" opacity="1.00" stroke="#b6c2b6" stroke-width="4" />
@@ -178,13 +214,23 @@
 <circle cx="1097.1" cy="867.5" r="4.8" fill="#f0c86b" opacity="1.00" />
 <circle cx="1112.0" cy="865.8" r="3.1" fill="#c6a1d6" opacity="1.00" />
 <circle cx="1115.7" cy="869.0" r="3.0" fill="#e8e3d0" opacity="1.00" />
+</g>
+</g>
+<g id="layer-sect" data-layer="sect">
+<rect x="870.0" y="418.0" width="12.0" height="36.0" fill="#a88455" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="876.0" cy="442.0" r="9.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<rect x="918.0" y="418.0" width="12.0" height="36.0" fill="#a88455" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<circle cx="924.0" cy="442.0" r="9.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+<g id="obj-sect-yard" data-id="sect-yard" data-layer="sect" data-type="sect_yard" data-label="师门院落" transform="translate(0,0)">
 <rect x="690.0" y="268.0" width="420.0" height="186.0" fill="#f0e6cb" opacity="1.00" stroke="#2c3a38" stroke-width="5" rx="8"/>
 <rect x="704.0" y="282.0" width="392.0" height="158.0" fill="url(#stone)" opacity="1.00" stroke="#c4b68f" stroke-width="3"/>
 <path d="M704 300 H1096" fill="none" stroke="#c2cbbd" stroke-width="2" opacity="0.60" />
 <path d="M704 355 H1096" fill="none" stroke="#c2cbbd" stroke-width="2" opacity="0.60" />
 <path d="M704 410 H1096" fill="none" stroke="#c2cbbd" stroke-width="2" opacity="0.60" />
-<rect x="880.0" y="438.0" width="40.0" height="30.0" fill="#8a6b45" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
-<circle cx="900.0" cy="452.0" r="5.0" fill="#d4af37" opacity="1.00" />
+<rect x="880.0" y="454.0" width="40.0" height="30.0" fill="#8a6b45" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
+<circle cx="900.0" cy="468.0" r="5.0" fill="#d4af37" opacity="1.00" />
+</g>
+<g id="obj-sect-hall-1" data-id="sect-hall-1" data-layer="sect" data-type="hall" data-label="师门殿·一" transform="translate(0,0)">
 <ellipse cx="775.0" cy="404.0" rx="68.4" ry="16.0" fill="#2c3a38" opacity="0.14" />
 <rect x="716.0" y="308.0" width="118.0" height="88.0" fill="#f3e8d0" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="704.0,314.0 846.0,314.0 828.0,288.0 722.0,288.0" fill="#6285ac" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -193,6 +239,8 @@
 <rect x="731.6" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <rect x="802.4" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <circle cx="775.0" cy="326.0" r="8.0" fill="#cfe3f2" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-sect-hall-2" data-id="sect-hall-2" data-layer="sect" data-type="hall" data-label="师门殿·二" transform="translate(0,0)">
 <ellipse cx="900.0" cy="404.0" rx="68.4" ry="16.0" fill="#2c3a38" opacity="0.14" />
 <rect x="841.0" y="308.0" width="118.0" height="88.0" fill="#f3e8d0" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="829.0,314.0 971.0,314.0 953.0,288.0 847.0,288.0" fill="#70986f" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -201,6 +249,8 @@
 <rect x="856.6" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <rect x="927.4" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <circle cx="900.0" cy="326.0" r="8.0" fill="#d5e8bd" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-sect-hall-3" data-id="sect-hall-3" data-layer="sect" data-type="hall" data-label="师门殿·三" transform="translate(0,0)">
 <ellipse cx="1025.0" cy="404.0" rx="68.4" ry="16.0" fill="#2c3a38" opacity="0.14" />
 <rect x="966.0" y="308.0" width="118.0" height="88.0" fill="#f3e8d0" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="954.0,314.0 1096.0,314.0 1078.0,288.0 972.0,288.0" fill="#bd849f" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -209,10 +259,10 @@
 <rect x="981.6" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <rect x="1052.4" y="326.0" width="16.0" height="16.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <circle cx="1025.0" cy="326.0" r="8.0" fill="#f2d4e2" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
-<rect x="870.0" y="418.0" width="12.0" height="36.0" fill="#a88455" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<circle cx="876.0" cy="442.0" r="9.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
-<rect x="918.0" y="418.0" width="12.0" height="36.0" fill="#a88455" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<circle cx="924.0" cy="442.0" r="9.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+</g>
+<g id="layer-buildings" data-layer="buildings">
+<g id="obj-shop-weapon" data-id="shop-weapon" data-layer="buildings" data-type="building" data-label="武器店" transform="translate(0,0)">
 <ellipse cx="485.0" cy="640.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="400.0" y="538.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="386.0,544.0 584.0,544.0 566.0,514.0 404.0,514.0" fill="#a95846" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -234,6 +284,8 @@
 <path d="M554.0 544.0 V558.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="554.0" cy="563.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <rect x="461.0" y="632.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-cloth" data-id="shop-cloth" data-layer="buildings" data-type="building" data-label="服装店" transform="translate(0,0)">
 <ellipse cx="1255.0" cy="640.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1170.0" y="538.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="1156.0,544.0 1354.0,544.0 1336.0,514.0 1174.0,514.0" fill="#6d92ac" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -255,6 +307,8 @@
 <path d="M1324.0 544.0 V558.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="1324.0" cy="563.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <rect x="1231.0" y="632.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-jewel" data-id="shop-jewel" data-layer="buildings" data-type="building" data-label="饰品店" transform="translate(0,0)">
 <ellipse cx="1255.0" cy="910.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1170.0" y="808.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="1156.0,814.0 1354.0,814.0 1336.0,784.0 1174.0,784.0" fill="#a97fa4" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -276,6 +330,8 @@
 <path d="M1324.0 814.0 V828.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="1324.0" cy="833.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <rect x="1231.0" y="902.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-grocery" data-id="shop-grocery" data-layer="buildings" data-type="building" data-label="杂货铺" transform="translate(0,0)">
 <ellipse cx="485.0" cy="910.0" rx="105.4" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="400.0" y="808.0" width="170.0" height="94.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="386.0,814.0 584.0,814.0 566.0,784.0 404.0,784.0" fill="#c29b52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -297,6 +353,8 @@
 <path d="M554.0 814.0 V828.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="554.0" cy="833.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <rect x="461.0" y="902.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-shop-mystery" data-id="shop-mystery" data-layer="buildings" data-type="building" data-label="神秘商店" transform="translate(0,0)">
 <ellipse cx="664.0" cy="1004.0" rx="67.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="610.0" y="936.0" width="108.0" height="60.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="596.0,942.0 732.0,942.0 714.0,912.0 614.0,912.0" fill="#6f628f" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -319,6 +377,8 @@
 <path d="M702.0 942.0 V956.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="702.0" cy="961.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <rect x="640.0" y="996.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-inn" data-id="inn" data-layer="buildings" data-type="building" data-label="客栈/出生点" transform="translate(0,0)">
 <ellipse cx="1085.0" cy="1034.0" rx="93.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1010.0" y="948.0" width="150.0" height="78.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="996.0,954.0 1174.0,954.0 1156.0,924.0 1014.0,924.0" fill="#8c9b72" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -340,6 +400,8 @@
 <path d="M1144.0 954.0 V968.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="1144.0" cy="973.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <rect x="1061.0" y="1026.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-workshop-1" data-id="workshop-1" data-layer="buildings" data-type="building" data-label="工坊一" transform="translate(0,0)">
 <ellipse cx="706.0" cy="1018.0" rx="57.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="660.0" y="954.0" width="92.0" height="56.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="646.0,960.0 766.0,960.0 748.0,930.0 664.0,930.0" fill="#9c6a52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -360,8 +422,10 @@
 <circle cx="676.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <path d="M736.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="736.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
-<rect x="682.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="722.0" y="906.0" width="16.0" height="34.0" fill="#8d6a55" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="682.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-workshop-2" data-id="workshop-2" data-layer="buildings" data-type="building" data-label="工坊二" transform="translate(0,0)">
 <ellipse cx="826.0" cy="1018.0" rx="57.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="780.0" y="954.0" width="92.0" height="56.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="766.0,960.0 886.0,960.0 868.0,930.0 784.0,930.0" fill="#9c6a52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -382,8 +446,10 @@
 <circle cx="796.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <path d="M856.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="856.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
-<rect x="802.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="842.0" y="906.0" width="16.0" height="34.0" fill="#8d6a55" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="802.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-workshop-3" data-id="workshop-3" data-layer="buildings" data-type="building" data-label="工坊三" transform="translate(0,0)">
 <ellipse cx="946.0" cy="1018.0" rx="57.0" ry="18.0" fill="#2c3a38" opacity="0.14" />
 <rect x="900.0" y="954.0" width="92.0" height="56.0" fill="#f2e7cf" opacity="1.00" stroke="#2c3a38" stroke-width="3"/>
 <polygon points="886.0,960.0 1006.0,960.0 988.0,930.0 904.0,930.0" fill="#9c6a52" stroke="#2c3a38" stroke-width="3" opacity="1.00"/>
@@ -404,117 +470,125 @@
 <circle cx="916.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <path d="M976.0 960.0 V974.0" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="976.0" cy="979.0" r="7.0" fill="#d85b45" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
-<rect x="922.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="962.0" y="906.0" width="16.0" height="34.0" fill="#8d6a55" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<rect x="922.0" y="1010.0" width="48.0" height="10.0" fill="#c8c4b0" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+</g>
+<g id="layer-homes" data-layer="homes">
+<g id="obj-home-nw-1" data-id="home-nw-1" data-layer="homes" data-type="home" data-label="住宅西北1" transform="translate(0,0)">
 <ellipse cx="377.0" cy="372.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="340.0" y="312.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<polygon points="331.0,316.0 423.0,316.0 411.0,296.0 343.0,296.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="331.0,316.0 423.0,316.0 411.0,296.0 343.0,296.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="368.0" y="342.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="350.3" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="391.7" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<ellipse cx="377.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
-<rect x="340.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<polygon points="331.0,386.0 423.0,386.0 411.0,366.0 343.0,366.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
-<rect x="368.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<rect x="350.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<rect x="391.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-2" data-id="home-nw-2" data-layer="homes" data-type="home" data-label="住宅西北2" transform="translate(0,0)">
 <ellipse cx="467.0" cy="372.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="430.0" y="312.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="421.0,316.0 513.0,316.0 501.0,296.0 433.0,296.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="458.0" y="342.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="440.3" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="481.7" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<ellipse cx="467.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
-<rect x="430.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<polygon points="421.0,386.0 513.0,386.0 501.0,366.0 433.0,366.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
-<rect x="458.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<rect x="440.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<rect x="481.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-3" data-id="home-nw-3" data-layer="homes" data-type="home" data-label="住宅西北3" transform="translate(0,0)">
 <ellipse cx="557.0" cy="372.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="520.0" y="312.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="511.0,316.0 603.0,316.0 591.0,296.0 523.0,296.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="548.0" y="342.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="530.3" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="571.7" y="328.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-4" data-id="home-nw-4" data-layer="homes" data-type="home" data-label="住宅西北4" transform="translate(0,0)">
+<ellipse cx="377.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="340.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="331.0,386.0 423.0,386.0 411.0,366.0 343.0,366.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="368.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="350.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="391.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-5" data-id="home-nw-5" data-layer="homes" data-type="home" data-label="住宅西北5" transform="translate(0,0)">
+<ellipse cx="467.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
+<rect x="430.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
+<polygon points="421.0,386.0 513.0,386.0 501.0,366.0 433.0,366.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<rect x="458.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="440.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+<rect x="481.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-nw-6" data-id="home-nw-6" data-layer="homes" data-type="home" data-label="住宅西北6" transform="translate(0,0)">
 <ellipse cx="557.0" cy="442.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="520.0" y="382.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<polygon points="511.0,386.0 603.0,386.0 591.0,366.0 523.0,366.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="511.0,386.0 603.0,386.0 591.0,366.0 523.0,366.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="548.0" y="412.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="530.3" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="571.7" y="398.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-1" data-id="home-se-1" data-layer="homes" data-type="home" data-label="住宅东南1" transform="translate(0,0)">
 <ellipse cx="1337.0" cy="832.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1300.0" y="772.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="1291.0,776.0 1383.0,776.0 1371.0,756.0 1303.0,756.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="1328.0" y="802.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1310.3" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1351.7" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-2" data-id="home-se-2" data-layer="homes" data-type="home" data-label="住宅东南2" transform="translate(0,0)">
 <ellipse cx="1427.0" cy="832.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1390.0" y="772.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<polygon points="1381.0,776.0 1473.0,776.0 1461.0,756.0 1393.0,756.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="1381.0,776.0 1473.0,776.0 1461.0,756.0 1393.0,756.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="1418.0" y="802.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1400.3" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1441.7" y="788.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-3" data-id="home-se-3" data-layer="homes" data-type="home" data-label="住宅东南3" transform="translate(0,0)">
 <ellipse cx="1337.0" cy="907.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1300.0" y="847.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="1291.0,851.0 1383.0,851.0 1371.0,831.0 1303.0,831.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="1328.0" y="877.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1310.3" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1351.7" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-4" data-id="home-se-4" data-layer="homes" data-type="home" data-label="住宅东南4" transform="translate(0,0)">
 <ellipse cx="1427.0" cy="907.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1390.0" y="847.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="1381.0,851.0 1473.0,851.0 1461.0,831.0 1393.0,831.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="1418.0" y="877.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1400.3" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1441.7" y="863.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-5" data-id="home-se-5" data-layer="homes" data-type="home" data-label="住宅东南5" transform="translate(0,0)">
 <ellipse cx="1337.0" cy="982.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1300.0" y="922.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
-<polygon points="1291.0,926.0 1383.0,926.0 1371.0,906.0 1303.0,906.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
+<polygon points="1291.0,926.0 1383.0,926.0 1371.0,906.0 1303.0,906.0" fill="#8e9a70" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="1328.0" y="952.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1310.3" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1351.7" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-se-6" data-id="home-se-6" data-layer="homes" data-type="home" data-label="住宅东南6" transform="translate(0,0)">
 <ellipse cx="1427.0" cy="982.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="1390.0" y="922.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="1381.0,926.0 1473.0,926.0 1461.0,906.0 1393.0,906.0" fill="#a58b68" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="1418.0" y="952.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1400.3" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="1441.7" y="938.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-sw-1" data-id="home-sw-1" data-layer="homes" data-type="home" data-label="住宅西南1" transform="translate(0,0)">
 <ellipse cx="367.0" cy="1032.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="330.0" y="972.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="321.0,976.0 413.0,976.0 401.0,956.0 333.0,956.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="358.0" y="1002.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="340.3" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="381.7" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
+</g>
+<g id="obj-home-sw-2" data-id="home-sw-2" data-layer="homes" data-type="home" data-label="住宅西南2" transform="translate(0,0)">
 <ellipse cx="462.0" cy="1032.0" rx="44.4" ry="12.0" fill="#2c3a38" opacity="0.14" />
 <rect x="425.0" y="972.0" width="74.0" height="52.0" fill="#f0e6d2" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="416.0,976.0 508.0,976.0 496.0,956.0 428.0,956.0" fill="#a9745e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <rect x="453.0" y="1002.0" width="18.0" height="22.0" fill="#8a6342" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="435.3" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
 <rect x="476.7" y="988.0" width="12.0" height="12.0" fill="#cfe0d4" opacity="1.00" stroke="#2c3a38" stroke-width="1.5"/>
-<circle cx="485.0" cy="650.0" r="30.0" fill="#b85f4b" opacity="0.16" filter="url(#glow)"/>
-<circle cx="485.0" cy="650.0" r="22.0" fill="#b85f4b" opacity="1.00" stroke="#ffffff" stroke-width="3" />
-<circle cx="485.0" cy="644.0" r="5.5" fill="#fffaf0" opacity="1.00" />
-<polygon points="477.0,663.0 493.0,663.0 491.0,652.0 479.0,652.0" fill="#fffaf0" opacity="1.00"/>
-<circle cx="485.0" cy="650.0" r="27.0" fill="none" opacity="0.70" stroke="#b85f4b" stroke-width="2" />
-<circle cx="1255.0" cy="650.0" r="30.0" fill="#5d86a2" opacity="0.16" filter="url(#glow)"/>
-<circle cx="1255.0" cy="650.0" r="22.0" fill="#5d86a2" opacity="1.00" stroke="#ffffff" stroke-width="3" />
-<circle cx="1255.0" cy="644.0" r="5.5" fill="#fffaf0" opacity="1.00" />
-<polygon points="1247.0,663.0 1263.0,663.0 1261.0,652.0 1249.0,652.0" fill="#fffaf0" opacity="1.00"/>
-<circle cx="1255.0" cy="650.0" r="27.0" fill="none" opacity="0.70" stroke="#5d86a2" stroke-width="2" />
-<circle cx="1255.0" cy="920.0" r="30.0" fill="#986d94" opacity="0.16" filter="url(#glow)"/>
-<circle cx="1255.0" cy="920.0" r="22.0" fill="#986d94" opacity="1.00" stroke="#ffffff" stroke-width="3" />
-<circle cx="1255.0" cy="914.0" r="5.5" fill="#fffaf0" opacity="1.00" />
-<polygon points="1247.0,933.0 1263.0,933.0 1261.0,922.0 1249.0,922.0" fill="#fffaf0" opacity="1.00"/>
-<circle cx="1255.0" cy="920.0" r="27.0" fill="none" opacity="0.70" stroke="#986d94" stroke-width="2" />
-<circle cx="485.0" cy="920.0" r="30.0" fill="#b78c45" opacity="0.16" filter="url(#glow)"/>
-<circle cx="485.0" cy="920.0" r="22.0" fill="#b78c45" opacity="1.00" stroke="#ffffff" stroke-width="3" />
-<circle cx="485.0" cy="914.0" r="5.5" fill="#fffaf0" opacity="1.00" />
-<polygon points="477.0,933.0 493.0,933.0 491.0,922.0 479.0,922.0" fill="#fffaf0" opacity="1.00"/>
-<circle cx="485.0" cy="920.0" r="27.0" fill="none" opacity="0.70" stroke="#b78c45" stroke-width="2" />
-<circle cx="900.0" cy="472.0" r="30.0" fill="#6f8d63" opacity="0.16" filter="url(#glow)"/>
-<circle cx="900.0" cy="472.0" r="22.0" fill="#6f8d63" opacity="1.00" stroke="#ffffff" stroke-width="3" />
-<circle cx="900.0" cy="466.0" r="5.5" fill="#fffaf0" opacity="1.00" />
-<polygon points="892.0,485.0 908.0,485.0 906.0,474.0 894.0,474.0" fill="#fffaf0" opacity="1.00"/>
-<circle cx="900.0" cy="472.0" r="27.0" fill="none" opacity="0.70" stroke="#6f8d63" stroke-width="2" />
+</g>
+</g>
+<g id="layer-npcs" data-layer="npcs">
 <circle cx="620.0" cy="700.0" r="12.0" fill="#9d8b70" opacity="0.75" />
 <circle cx="620.0" cy="697.0" r="3.5" fill="#fffaf0" opacity="1.00" />
 <circle cx="1080.0" cy="700.0" r="12.0" fill="#9d8b70" opacity="0.75" />
@@ -527,6 +601,44 @@
 <circle cx="590.0" cy="837.0" r="3.5" fill="#fffaf0" opacity="1.00" />
 <circle cx="1210.0" cy="740.0" r="12.0" fill="#9d8b70" opacity="0.75" />
 <circle cx="1210.0" cy="737.0" r="3.5" fill="#fffaf0" opacity="1.00" />
+<g id="obj-npc-weapon" data-id="npc-weapon" data-layer="npcs" data-type="npc" data-label="铁匠老周(武器店)" transform="translate(0,0)">
+<circle cx="485.0" cy="650.0" r="30.0" fill="#b85f4b" opacity="0.16" filter="url(#glow)"/>
+<circle cx="485.0" cy="650.0" r="22.0" fill="#b85f4b" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="485.0" cy="644.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="477.0,663.0 493.0,663.0 491.0,652.0 479.0,652.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="485.0" cy="650.0" r="27.0" fill="none" opacity="0.70" stroke="#b85f4b" stroke-width="2" />
+</g>
+<g id="obj-npc-cloth" data-id="npc-cloth" data-layer="npcs" data-type="npc" data-label="裁缝阿芸(服装店)" transform="translate(0,0)">
+<circle cx="1255.0" cy="650.0" r="30.0" fill="#5d86a2" opacity="0.16" filter="url(#glow)"/>
+<circle cx="1255.0" cy="650.0" r="22.0" fill="#5d86a2" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="1255.0" cy="644.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="1247.0,663.0 1263.0,663.0 1261.0,652.0 1249.0,652.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="1255.0" cy="650.0" r="27.0" fill="none" opacity="0.70" stroke="#5d86a2" stroke-width="2" />
+</g>
+<g id="obj-npc-jewel" data-id="npc-jewel" data-layer="npcs" data-type="npc" data-label="首饰匠小满(饰品店)" transform="translate(0,0)">
+<circle cx="1255.0" cy="920.0" r="30.0" fill="#986d94" opacity="0.16" filter="url(#glow)"/>
+<circle cx="1255.0" cy="920.0" r="22.0" fill="#986d94" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="1255.0" cy="914.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="1247.0,933.0 1263.0,933.0 1261.0,922.0 1249.0,922.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="1255.0" cy="920.0" r="27.0" fill="none" opacity="0.70" stroke="#986d94" stroke-width="2" />
+</g>
+<g id="obj-npc-grocery" data-id="npc-grocery" data-layer="npcs" data-type="npc" data-label="货郎阿福(杂货铺)" transform="translate(0,0)">
+<circle cx="485.0" cy="920.0" r="30.0" fill="#b78c45" opacity="0.16" filter="url(#glow)"/>
+<circle cx="485.0" cy="920.0" r="22.0" fill="#b78c45" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="485.0" cy="914.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="477.0,933.0 493.0,933.0 491.0,922.0 479.0,922.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="485.0" cy="920.0" r="27.0" fill="none" opacity="0.70" stroke="#b78c45" stroke-width="2" />
+</g>
+<g id="obj-npc-sect" data-id="npc-sect" data-layer="npcs" data-type="npc" data-label="接引长老(师门)" transform="translate(0,0)">
+<circle cx="900.0" cy="472.0" r="30.0" fill="#6f8d63" opacity="0.16" filter="url(#glow)"/>
+<circle cx="900.0" cy="472.0" r="22.0" fill="#6f8d63" opacity="1.00" stroke="#ffffff" stroke-width="3" />
+<circle cx="900.0" cy="466.0" r="5.5" fill="#fffaf0" opacity="1.00" />
+<polygon points="892.0,485.0 908.0,485.0 906.0,474.0 894.0,474.0" fill="#fffaf0" opacity="1.00"/>
+<circle cx="900.0" cy="472.0" r="27.0" fill="none" opacity="0.70" stroke="#6f8d63" stroke-width="2" />
+</g>
+</g>
+<g id="layer-portals" data-layer="portals">
+<g id="obj-portal-bamboo" data-id="portal-bamboo" data-layer="portals" data-type="portal" data-label="竹林传送门" transform="translate(0,0)">
 <circle cx="170.0" cy="470.0" r="52.0" fill="#6f9e6a" opacity="0.15" filter="url(#glow)"/>
 <path d="M134 504 L134 462 L170 418 L206 462 Z" fill="#e9e0c6" stroke="#2c3a38" stroke-width="4" opacity="1.00" />
 <path d="M146 502 L146 466 L170 432 L194 466" fill="none" stroke="#6f9e6a" stroke-width="5" opacity="1.00" />
@@ -534,6 +646,8 @@
 <circle cx="170.0" cy="480.0" r="10.0" fill="none" opacity="0.75" stroke="#d8edc4" stroke-width="2" />
 <circle cx="170.0" cy="480.0" r="18.0" fill="none" opacity="0.75" stroke="#d8edc4" stroke-width="2" />
 <circle cx="170.0" cy="480.0" r="26.0" fill="none" opacity="0.75" stroke="#d8edc4" stroke-width="2" />
+</g>
+<g id="obj-portal-farm" data-id="portal-farm" data-layer="portals" data-type="portal" data-label="农田传送门" transform="translate(0,0)">
 <circle cx="170.0" cy="940.0" r="52.0" fill="#c09a54" opacity="0.15" filter="url(#glow)"/>
 <path d="M134 974 L134 932 L170 888 L206 932 Z" fill="#e9e0c6" stroke="#2c3a38" stroke-width="4" opacity="1.00" />
 <path d="M146 972 L146 936 L170 902 L194 936" fill="none" stroke="#c09a54" stroke-width="5" opacity="1.00" />
@@ -541,6 +655,8 @@
 <circle cx="170.0" cy="950.0" r="10.0" fill="none" opacity="0.75" stroke="#f3dfad" stroke-width="2" />
 <circle cx="170.0" cy="950.0" r="18.0" fill="none" opacity="0.75" stroke="#f3dfad" stroke-width="2" />
 <circle cx="170.0" cy="950.0" r="26.0" fill="none" opacity="0.75" stroke="#f3dfad" stroke-width="2" />
+</g>
+<g id="obj-portal-wild" data-id="portal-wild" data-layer="portals" data-type="portal" data-label="野外传送门" transform="translate(0,0)">
 <circle cx="1610.0" cy="470.0" r="52.0" fill="#8a72a8" opacity="0.15" filter="url(#glow)"/>
 <path d="M1574 504 L1574 462 L1610 418 L1646 462 Z" fill="#e9e0c6" stroke="#2c3a38" stroke-width="4" opacity="1.00" />
 <path d="M1586 502 L1586 466 L1610 432 L1634 466" fill="none" stroke="#8a72a8" stroke-width="5" opacity="1.00" />
@@ -548,447 +664,445 @@
 <circle cx="1610.0" cy="480.0" r="10.0" fill="none" opacity="0.75" stroke="#e2d3f0" stroke-width="2" />
 <circle cx="1610.0" cy="480.0" r="18.0" fill="none" opacity="0.75" stroke="#e2d3f0" stroke-width="2" />
 <circle cx="1610.0" cy="480.0" r="26.0" fill="none" opacity="0.75" stroke="#e2d3f0" stroke-width="2" />
-<ellipse cx="91.3" cy="336.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="89.3" y="294.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="89.3,316.2 76.3,306.2 100.3,308.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="89.3,307.2 76.3,297.2 100.3,299.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="89.3,298.2 76.3,288.2 100.3,290.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="171.8" cy="632.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="169.8" y="590.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="169.8,612.7 156.8,602.7 180.8,604.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="169.8,603.7 156.8,593.7 180.8,595.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="169.8,594.7 156.8,584.7 180.8,586.7" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="114.9" cy="640.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="112.9" y="598.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="112.9,620.8 99.9,610.8 123.9,612.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="112.9,611.8 99.9,601.8 123.9,603.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="112.9,602.8 99.9,592.8 123.9,594.8" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="129.4" cy="495.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="127.4" y="453.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="127.4,475.6 114.4,465.6 138.4,467.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="127.4,466.6 114.4,456.6 138.4,458.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="127.4,457.6 114.4,447.6 138.4,449.6" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="212.0" cy="595.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="210.0" y="553.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="210.0,575.0 197.0,565.0 221.0,567.0" fill="#7fae72" opacity="0.90"/>
-<polygon points="210.0,566.0 197.0,556.0 221.0,558.0" fill="#7fae72" opacity="0.90"/>
-<polygon points="210.0,557.0 197.0,547.0 221.0,549.0" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="94.8" cy="503.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="92.8" y="461.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="92.8,483.2 79.8,473.2 103.8,475.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="92.8,474.2 79.8,464.2 103.8,466.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="92.8,465.2 79.8,455.2 103.8,457.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="202.4" cy="299.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="200.4" y="257.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="200.4,279.2 187.4,269.2 211.4,271.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="200.4,270.2 187.4,260.2 211.4,262.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="200.4,261.2 187.4,251.2 211.4,253.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="164.8" cy="358.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="162.8" y="316.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="162.8,338.1 149.8,328.1 173.8,330.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="162.8,329.1 149.8,319.1 173.8,321.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="162.8,320.1 149.8,310.1 173.8,312.1" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="74.8" cy="425.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="72.8" y="383.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="72.8,405.6 59.8,395.6 83.8,397.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="72.8,396.6 59.8,386.6 83.8,388.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="72.8,387.6 59.8,377.6 83.8,379.6" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="140.9" cy="385.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="138.9" y="343.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="138.9,365.3 125.9,355.3 149.9,357.3" fill="#7fae72" opacity="0.90"/>
-<polygon points="138.9,356.3 125.9,346.3 149.9,348.3" fill="#7fae72" opacity="0.90"/>
-<polygon points="138.9,347.3 125.9,337.3 149.9,339.3" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="234.3" cy="559.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="232.3" y="517.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="232.3,539.7 219.3,529.7 243.3,531.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="232.3,530.7 219.3,520.7 243.3,522.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="232.3,521.7 219.3,511.7 243.3,513.7" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="112.1" cy="440.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="110.1" y="398.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="110.1,420.1 97.1,410.1 121.1,412.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="110.1,411.1 97.1,401.1 121.1,403.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="110.1,402.1 97.1,392.1 121.1,394.1" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="78.4" cy="504.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="76.4" y="462.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="76.4,484.5 63.4,474.5 87.4,476.5" fill="#7fae72" opacity="0.90"/>
-<polygon points="76.4,475.5 63.4,465.5 87.4,467.5" fill="#7fae72" opacity="0.90"/>
-<polygon points="76.4,466.5 63.4,456.5 87.4,458.5" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="90.8" cy="493.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="88.8" y="451.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="88.8,473.7 75.8,463.7 99.8,465.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="88.8,464.7 75.8,454.7 99.8,456.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="88.8,455.7 75.8,445.7 99.8,447.7" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="232.2" cy="556.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="230.2" y="514.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="230.2,536.1 217.2,526.1 241.2,528.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="230.2,527.1 217.2,517.1 241.2,519.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="230.2,518.1 217.2,508.1 241.2,510.1" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="142.8" cy="379.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="140.8" y="337.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="140.8,359.3 127.8,349.3 151.8,351.3" fill="#7fae72" opacity="0.90"/>
-<polygon points="140.8,350.3 127.8,340.3 151.8,342.3" fill="#7fae72" opacity="0.90"/>
-<polygon points="140.8,341.3 127.8,331.3 151.8,333.3" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="67.2" cy="659.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="65.2" y="617.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="65.2,639.1 52.2,629.1 76.2,631.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="65.2,630.1 52.2,620.1 76.2,622.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="65.2,621.1 52.2,611.1 76.2,613.1" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="128.7" cy="567.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="126.7" y="525.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="126.7,547.8 113.7,537.8 137.7,539.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="126.7,538.8 113.7,528.8 137.7,530.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="126.7,529.8 113.7,519.8 137.7,521.8" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="174.9" cy="351.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="172.9" y="309.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="172.9,331.8 159.9,321.8 183.9,323.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="172.9,322.8 159.9,312.8 183.9,314.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="172.9,313.8 159.9,303.8 183.9,305.8" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="67.6" cy="472.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="65.6" y="430.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="65.6,452.0 52.6,442.0 76.6,444.0" fill="#7fae72" opacity="0.90"/>
-<polygon points="65.6,443.0 52.6,433.0 76.6,435.0" fill="#7fae72" opacity="0.90"/>
-<polygon points="65.6,434.0 52.6,424.0 76.6,426.0" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="77.9" cy="407.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="75.9" y="365.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="75.9,387.2 62.9,377.2 86.9,379.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="75.9,378.2 62.9,368.2 86.9,370.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="75.9,369.2 62.9,359.2 86.9,361.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="131.9" cy="379.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="129.9" y="337.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="129.9,359.2 116.9,349.2 140.9,351.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="129.9,350.2 116.9,340.2 140.9,342.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="129.9,341.2 116.9,331.2 140.9,333.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="128.1" cy="668.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="126.1" y="626.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="126.1,648.7 113.1,638.7 137.1,640.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="126.1,639.7 113.1,629.7 137.1,631.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="126.1,630.7 113.1,620.7 137.1,622.7" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="126.7" cy="683.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="124.7" y="641.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="124.7,663.5 111.7,653.5 135.7,655.5" fill="#7fae72" opacity="0.90"/>
-<polygon points="124.7,654.5 111.7,644.5 135.7,646.5" fill="#7fae72" opacity="0.90"/>
-<polygon points="124.7,645.5 111.7,635.5 135.7,637.5" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="166.4" cy="580.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="164.4" y="538.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="164.4,560.6 151.4,550.6 175.4,552.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="164.4,551.6 151.4,541.6 175.4,543.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="164.4,542.6 151.4,532.6 175.4,534.6" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="137.6" cy="550.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="135.6" y="508.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="135.6,530.2 122.6,520.2 146.6,522.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="135.6,521.2 122.6,511.2 146.6,513.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="135.6,512.2 122.6,502.2 146.6,504.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="110.3" cy="523.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="108.3" y="481.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="108.3,503.8 95.3,493.8 119.3,495.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="108.3,494.8 95.3,484.8 119.3,486.8" fill="#7fae72" opacity="0.90"/>
-<polygon points="108.3,485.8 95.3,475.8 119.3,477.8" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="222.0" cy="608.4" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="220.0" y="566.4" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="220.0,588.4 207.0,578.4 231.0,580.4" fill="#7fae72" opacity="0.90"/>
-<polygon points="220.0,579.4 207.0,569.4 231.0,571.4" fill="#7fae72" opacity="0.90"/>
-<polygon points="220.0,570.4 207.0,560.4 231.0,562.4" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="175.0" cy="581.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="173.0" y="539.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="173.0,561.1 160.0,551.1 184.0,553.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="173.0,552.1 160.0,542.1 184.0,544.1" fill="#7fae72" opacity="0.90"/>
-<polygon points="173.0,543.1 160.0,533.1 184.0,535.1" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="71.0" cy="349.9" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="69.0" y="307.9" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="69.0,329.9 56.0,319.9 80.0,321.9" fill="#7fae72" opacity="0.90"/>
-<polygon points="69.0,320.9 56.0,310.9 80.0,312.9" fill="#7fae72" opacity="0.90"/>
-<polygon points="69.0,311.9 56.0,301.9 80.0,303.9" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="94.9" cy="334.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="92.9" y="292.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="92.9,314.5 79.9,304.5 103.9,306.5" fill="#7fae72" opacity="0.90"/>
-<polygon points="92.9,305.5 79.9,295.5 103.9,297.5" fill="#7fae72" opacity="0.90"/>
-<polygon points="92.9,296.5 79.9,286.5 103.9,288.5" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="229.0" cy="636.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="227.0" y="594.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="227.0,616.2 214.0,606.2 238.0,608.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="227.0,607.2 214.0,597.2 238.0,599.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="227.0,598.2 214.0,588.2 238.0,590.2" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="211.9" cy="559.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="209.9" y="517.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="209.9,539.7 196.9,529.7 220.9,531.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="209.9,530.7 196.9,520.7 220.9,522.7" fill="#7fae72" opacity="0.90"/>
-<polygon points="209.9,521.7 196.9,511.7 220.9,513.7" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="188.8" cy="348.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="186.8" y="306.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="186.8,328.6 173.8,318.6 197.8,320.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="186.8,319.6 173.8,309.6 197.8,311.6" fill="#7fae72" opacity="0.90"/>
-<polygon points="186.8,310.6 173.8,300.6 197.8,302.6" fill="#7fae72" opacity="0.90"/>
-<ellipse cx="202.7" cy="386.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
-<rect x="200.7" y="344.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
-<polygon points="200.7,366.2 187.7,356.2 211.7,358.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="200.7,357.2 187.7,347.2 211.7,349.2" fill="#7fae72" opacity="0.90"/>
-<polygon points="200.7,348.2 187.7,338.2 211.7,340.2" fill="#7fae72" opacity="0.90"/>
+</g>
+</g>
+<g id="layer-production" data-layer="production">
+<ellipse cx="149.4" cy="627.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="147.4" y="585.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="147.4,607.8 134.4,597.8 158.4,599.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="147.4,598.8 134.4,588.8 158.4,590.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="147.4,589.8 134.4,579.8 158.4,581.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="217.1" cy="696.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="215.1" y="654.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="215.1,676.6 202.1,666.6 226.1,668.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="215.1,667.6 202.1,657.6 226.1,659.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="215.1,658.6 202.1,648.6 226.1,650.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="100.7" cy="667.4" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="98.7" y="625.4" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="98.7,647.4 85.7,637.4 109.7,639.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="98.7,638.4 85.7,628.4 109.7,630.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="98.7,629.4 85.7,619.4 109.7,621.4" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="229.0" cy="656.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="227.0" y="614.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="227.0,636.5 214.0,626.5 238.0,628.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="227.0,627.5 214.0,617.5 238.0,619.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="227.0,618.5 214.0,608.5 238.0,610.5" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="155.9" cy="327.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="153.9" y="285.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="153.9,307.0 140.9,297.0 164.9,299.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.9,298.0 140.9,288.0 164.9,290.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.9,289.0 140.9,279.0 164.9,281.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="106.6" cy="315.9" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="104.6" y="273.9" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="104.6,295.9 91.6,285.9 115.6,287.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.6,286.9 91.6,276.9 115.6,278.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.6,277.9 91.6,267.9 115.6,269.9" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="127.7" cy="670.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="125.7" y="628.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="125.7,650.8 112.7,640.8 136.7,642.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="125.7,641.8 112.7,631.8 136.7,633.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="125.7,632.8 112.7,622.8 136.7,624.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="120.3" cy="660.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="118.3" y="618.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="118.3,640.7 105.3,630.7 129.3,632.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="118.3,631.7 105.3,621.7 129.3,623.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="118.3,622.7 105.3,612.7 129.3,614.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="72.8" cy="602.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="70.8" y="560.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="70.8,582.2 57.8,572.2 81.8,574.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="70.8,573.2 57.8,563.2 81.8,565.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="70.8,564.2 57.8,554.2 81.8,556.2" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="94.1" cy="537.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="92.1" y="495.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="92.1,517.7 79.1,507.7 103.1,509.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="92.1,508.7 79.1,498.7 103.1,500.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="92.1,499.7 79.1,489.7 103.1,491.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="211.7" cy="302.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="209.7" y="260.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="209.7,282.6 196.7,272.6 220.7,274.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="209.7,273.6 196.7,263.6 220.7,265.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="209.7,264.6 196.7,254.6 220.7,256.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="117.8" cy="357.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="115.8" y="315.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="115.8,337.7 102.8,327.7 126.8,329.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="115.8,328.7 102.8,318.7 126.8,320.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="115.8,319.7 102.8,309.7 126.8,311.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="228.6" cy="307.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="226.6" y="265.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="226.6,287.7 213.6,277.7 237.6,279.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="226.6,278.7 213.6,268.7 237.6,270.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="226.6,269.7 213.6,259.7 237.6,261.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="224.9" cy="359.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="222.9" y="317.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="222.9,339.0 209.9,329.0 233.9,331.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="222.9,330.0 209.9,320.0 233.9,322.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="222.9,321.0 209.9,311.0 233.9,313.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="71.9" cy="340.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="69.9" y="298.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="69.9,320.0 56.9,310.0 80.9,312.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="69.9,311.0 56.9,301.0 80.9,303.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="69.9,302.0 56.9,292.0 80.9,294.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="193.4" cy="573.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="191.4" y="531.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="191.4,553.0 178.4,543.0 202.4,545.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="191.4,544.0 178.4,534.0 202.4,536.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="191.4,535.0 178.4,525.0 202.4,527.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="199.0" cy="685.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="197.0" y="643.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="197.0,665.6 184.0,655.6 208.0,657.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.0,656.6 184.0,646.6 208.0,648.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.0,647.6 184.0,637.6 208.0,639.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="73.8" cy="439.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="71.8" y="397.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="71.8,419.7 58.8,409.7 82.8,411.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.8,410.7 58.8,400.7 82.8,402.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.8,401.7 58.8,391.7 82.8,393.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="199.9" cy="379.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="197.9" y="337.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="197.9,359.0 184.9,349.0 208.9,351.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.9,350.0 184.9,340.0 208.9,342.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="197.9,341.0 184.9,331.0 208.9,333.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="62.3" cy="644.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="60.3" y="602.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="60.3,624.1 47.3,614.1 71.3,616.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="60.3,615.1 47.3,605.1 71.3,607.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="60.3,606.1 47.3,596.1 71.3,598.1" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="230.8" cy="558.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="228.8" y="516.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="228.8,538.3 215.8,528.3 239.8,530.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="228.8,529.3 215.8,519.3 239.8,521.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="228.8,520.3 215.8,510.3 239.8,512.3" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="155.1" cy="342.0" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="153.1" y="300.0" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="153.1,322.0 140.1,312.0 164.1,314.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.1,313.0 140.1,303.0 164.1,305.0" fill="#7fae72" opacity="0.90"/>
+<polygon points="153.1,304.0 140.1,294.0 164.1,296.0" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="179.6" cy="548.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="177.6" y="506.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="177.6,528.6 164.6,518.6 188.6,520.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="177.6,519.6 164.6,509.6 188.6,511.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="177.6,510.6 164.6,500.6 188.6,502.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="210.9" cy="558.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="208.9" y="516.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="208.9,538.6 195.9,528.6 219.9,530.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="208.9,529.6 195.9,519.6 219.9,521.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="208.9,520.6 195.9,510.6 219.9,512.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="236.5" cy="339.5" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="234.5" y="297.5" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="234.5,319.5 221.5,309.5 245.5,311.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.5,310.5 221.5,300.5 245.5,302.5" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.5,301.5 221.5,291.5 245.5,293.5" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="106.7" cy="385.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="104.7" y="343.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="104.7,365.6 91.7,355.6 115.7,357.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.7,356.6 91.7,346.6 115.7,348.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="104.7,347.6 91.7,337.6 115.7,339.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="74.8" cy="457.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="72.8" y="415.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="72.8,437.3 59.8,427.3 83.8,429.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="72.8,428.3 59.8,418.3 83.8,420.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="72.8,419.3 59.8,409.3 83.8,411.3" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="200.7" cy="638.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="198.7" y="596.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="198.7,618.2 185.7,608.2 209.7,610.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="198.7,609.2 185.7,599.2 209.7,601.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="198.7,600.2 185.7,590.2 209.7,592.2" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="236.6" cy="343.7" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="234.6" y="301.7" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="234.6,323.7 221.6,313.7 245.6,315.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.6,314.7 221.6,304.7 245.6,306.7" fill="#7fae72" opacity="0.90"/>
+<polygon points="234.6,305.7 221.6,295.7 245.6,297.7" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="73.2" cy="654.1" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="71.2" y="612.1" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="71.2,634.1 58.2,624.1 82.2,626.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.2,625.1 58.2,615.1 82.2,617.1" fill="#7fae72" opacity="0.90"/>
+<polygon points="71.2,616.1 58.2,606.1 82.2,608.1" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="165.0" cy="680.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="163.0" y="638.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="163.0,660.8 150.0,650.8 174.0,652.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="163.0,651.8 150.0,641.8 174.0,643.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="163.0,642.8 150.0,632.8 174.0,634.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="216.8" cy="592.6" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="214.8" y="550.6" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="214.8,572.6 201.8,562.6 225.8,564.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="214.8,563.6 201.8,553.6 225.8,555.6" fill="#7fae72" opacity="0.90"/>
+<polygon points="214.8,554.6 201.8,544.6 225.8,546.6" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="78.1" cy="643.9" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="76.1" y="601.9" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="76.1,623.9 63.1,613.9 87.1,615.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="76.1,614.9 63.1,604.9 87.1,606.9" fill="#7fae72" opacity="0.90"/>
+<polygon points="76.1,605.9 63.1,595.9 87.1,597.9" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="207.3" cy="349.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="205.3" y="307.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="205.3,329.8 192.3,319.8 216.3,321.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="205.3,320.8 192.3,310.8 216.3,312.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="205.3,311.8 192.3,301.8 216.3,303.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="88.5" cy="317.4" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="86.5" y="275.4" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="86.5,297.4 73.5,287.4 97.5,289.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="86.5,288.4 73.5,278.4 97.5,280.4" fill="#7fae72" opacity="0.90"/>
+<polygon points="86.5,279.4 73.5,269.4 97.5,271.4" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="157.2" cy="336.2" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="155.2" y="294.2" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="155.2,316.2 142.2,306.2 166.2,308.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="155.2,307.2 142.2,297.2 166.2,299.2" fill="#7fae72" opacity="0.90"/>
+<polygon points="155.2,298.2 142.2,288.2 166.2,290.2" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="136.9" cy="579.8" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="134.9" y="537.8" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="134.9,559.8 121.9,549.8 145.9,551.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="134.9,550.8 121.9,540.8 145.9,542.8" fill="#7fae72" opacity="0.90"/>
+<polygon points="134.9,541.8 121.9,531.8 145.9,533.8" fill="#7fae72" opacity="0.90"/>
+<ellipse cx="102.6" cy="620.3" rx="8.0" ry="4.0" fill="#2c3a38" opacity="0.10" />
+<rect x="100.6" y="578.3" width="4.0" height="34.0" fill="#6f9e6a" opacity="1.00"/>
+<polygon points="100.6,600.3 87.6,590.3 111.6,592.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="100.6,591.3 87.6,581.3 111.6,583.3" fill="#7fae72" opacity="0.90"/>
+<polygon points="100.6,582.3 87.6,572.3 111.6,574.3" fill="#7fae72" opacity="0.90"/>
 <rect x="60.0" y="1010.0" width="200.0" height="230.0" fill="url(#grass)" opacity="1.00" stroke="#2c3a38" stroke-width="3" rx="6"/>
 <rect x="72.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M78.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M78.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M87.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M96.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M105.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="118.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M124.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M133.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M142.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M124.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M151.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="164.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M170.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M170.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <path d="M179.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M188.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M197.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <rect x="210.0" y="1022.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M216.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M225.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M234.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1027.0 V1053.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1027.0 V1053.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M243.0 1027.0 V1053.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <rect x="72.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M78.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M87.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M78.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M96.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M105.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="118.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M124.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M133.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M142.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M151.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="164.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M170.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M179.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M188.0 1070.0 V1096.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M197.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M170.0 1070.0 V1096.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1070.0 V1096.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <rect x="210.0" y="1065.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M216.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M225.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M234.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M243.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M216.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1070.0 V1096.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1070.0 V1096.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="72.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M78.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M87.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M96.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M105.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="118.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M124.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M133.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M124.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M133.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M142.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M151.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="164.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M170.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M179.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M188.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M197.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M170.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M179.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="210.0" y="1108.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M216.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M225.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M234.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M243.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1113.0 V1139.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1113.0 V1139.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1113.0 V1139.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="72.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M78.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M87.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <path d="M96.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M105.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="118.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M124.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M124.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M133.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M142.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M151.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <rect x="164.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M170.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M170.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M179.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M188.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M197.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M197.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="210.0" y="1151.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M216.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M225.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M234.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M243.0 1156.0 V1182.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M216.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M225.0 1156.0 V1182.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M234.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M243.0 1156.0 V1182.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <rect x="72.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
-<path d="M78.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M87.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<path d="M96.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
-<path d="M105.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M78.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M87.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M96.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
+<path d="M105.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <rect x="118.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M124.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M133.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M142.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M151.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M142.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
+<path d="M151.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="164.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M170.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M179.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
-<path d="M188.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
+<path d="M188.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <path d="M197.0 1199.0 V1225.0" fill="none" stroke="#a8c97e" stroke-width="2.5" opacity="1.00" />
 <rect x="210.0" y="1194.0" width="40.0" height="36.0" fill="#a98a5d" opacity="1.00" stroke="#7e6847" stroke-width="1.5"/>
 <path d="M216.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <path d="M225.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
 <path d="M234.0 1199.0 V1225.0" fill="none" stroke="#8fbd72" stroke-width="2.5" opacity="1.00" />
 <path d="M243.0 1199.0 V1225.0" fill="none" stroke="#d0b96b" stroke-width="2.5" opacity="1.00" />
-<ellipse cx="1711.2" cy="684.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1708.2" y="658.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1711.2" cy="648.3" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1702.2" cy="656.3" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1720.2" cy="654.3" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1677.8" cy="529.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1674.8" y="503.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1677.8" cy="493.7" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1668.8" cy="501.7" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1686.8" cy="499.7" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1682.1" cy="390.0" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1679.1" y="364.0" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1682.1" cy="354.0" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1673.1" cy="362.0" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1691.1" cy="360.0" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1591.0" cy="606.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1588.0" y="580.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1591.0" cy="570.4" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1582.0" cy="578.4" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1600.0" cy="576.4" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1621.4" cy="325.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1618.4" y="299.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1621.4" cy="289.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1612.4" cy="297.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1630.4" cy="295.5" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1713.7" cy="470.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1710.7" y="444.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1713.7" cy="434.7" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1704.7" cy="442.7" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1722.7" cy="440.7" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1740.9" cy="497.9" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1737.9" y="471.9" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1740.9" cy="461.9" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1731.9" cy="469.9" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1749.9" cy="467.9" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1624.5" cy="309.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1621.5" y="283.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1624.5" cy="273.1" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1615.5" cy="281.1" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1633.5" cy="279.1" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1715.7" cy="578.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1712.7" y="552.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1715.7" cy="542.8" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1706.7" cy="550.8" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1724.7" cy="548.8" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1587.3" cy="367.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1584.3" y="341.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1587.3" cy="331.7" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1578.3" cy="339.7" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1596.3" cy="337.7" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1740.5" cy="391.9" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1737.5" y="365.9" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1740.5" cy="355.9" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1731.5" cy="363.9" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1749.5" cy="361.9" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1583.5" cy="303.9" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1580.5" y="277.9" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1583.5" cy="267.9" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1574.5" cy="275.9" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1592.5" cy="273.9" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1650.2" cy="654.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1647.2" y="628.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1650.2" cy="618.8" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1641.2" cy="626.8" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1659.2" cy="624.8" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1659.2" cy="442.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1656.2" y="416.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1659.2" cy="406.6" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1650.2" cy="414.6" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1668.2" cy="412.6" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1645.2" cy="589.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1642.2" y="563.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1645.2" cy="553.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1636.2" cy="561.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1654.2" cy="559.5" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1704.5" cy="444.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1701.5" y="418.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1704.5" cy="408.6" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1695.5" cy="416.6" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1713.5" cy="414.6" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1658.8" cy="327.0" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1655.8" y="301.0" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1658.8" cy="291.0" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1649.8" cy="299.0" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1667.8" cy="297.0" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1598.8" cy="590.9" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1595.8" y="564.9" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1598.8" cy="554.9" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1589.8" cy="562.9" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1607.8" cy="560.9" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1580.9" cy="575.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1577.9" y="549.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1580.9" cy="539.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1571.9" cy="547.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1589.9" cy="545.5" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1709.0" cy="682.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1706.0" y="656.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1709.0" cy="646.3" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1700.0" cy="654.3" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1718.0" cy="652.3" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1653.5" cy="450.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1650.5" y="424.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1653.5" cy="414.8" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1644.5" cy="422.8" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1662.5" cy="420.8" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1638.4" cy="655.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1635.4" y="629.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1638.4" cy="619.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1629.4" cy="627.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1647.4" cy="625.5" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1732.0" cy="682.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1729.0" y="656.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1732.0" cy="646.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1723.0" cy="654.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1741.0" cy="652.5" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1718.9" cy="576.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1715.9" y="550.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1718.9" cy="540.3" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1709.9" cy="548.3" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1727.9" cy="546.3" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1706.6" cy="431.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1703.6" y="405.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1706.6" cy="395.3" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1697.6" cy="403.3" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1715.6" cy="401.3" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1685.0" cy="604.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1682.0" y="578.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1685.0" cy="568.3" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1676.0" cy="576.3" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1694.0" cy="574.3" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1665.1" cy="479.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1662.1" y="453.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1665.1" cy="443.1" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1656.1" cy="451.1" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1674.1" cy="449.1" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1744.9" cy="447.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1741.9" y="421.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1744.9" cy="411.2" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1735.9" cy="419.2" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1753.9" cy="417.2" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1682.3" cy="688.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1679.3" y="662.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1682.3" cy="652.1" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1673.3" cy="660.1" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1691.3" cy="658.1" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1599.8" cy="313.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1596.8" y="287.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1599.8" cy="277.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1590.8" cy="285.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1608.8" cy="283.5" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1644.2" cy="691.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1641.2" y="665.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1644.2" cy="655.7" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1635.2" cy="663.7" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1653.2" cy="661.7" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1640.3" cy="391.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1637.3" y="365.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1640.3" cy="355.1" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1631.3" cy="363.1" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1649.3" cy="361.1" r="12.0" fill="#87ae79" opacity="1.00" />
-<ellipse cx="1610.1" cy="290.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
-<rect x="1607.1" y="264.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
-<circle cx="1610.1" cy="254.5" r="18.0" fill="#6d9468" opacity="1.00" />
-<circle cx="1601.1" cy="262.5" r="13.0" fill="#7fa676" opacity="1.00" />
-<circle cx="1619.1" cy="260.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1640.1" cy="669.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1637.1" y="643.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1640.1" cy="633.7" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1631.1" cy="641.7" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1649.1" cy="639.7" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1609.9" cy="632.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1606.9" y="606.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1609.9" cy="596.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1600.9" cy="604.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1618.9" cy="602.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1697.9" cy="559.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1694.9" y="533.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1697.9" cy="523.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1688.9" cy="531.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1706.9" cy="529.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1612.2" cy="609.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1609.2" y="583.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1612.2" cy="573.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1603.2" cy="581.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1621.2" cy="579.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1744.0" cy="533.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1741.0" y="507.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1744.0" cy="497.5" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1735.0" cy="505.5" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1753.0" cy="503.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1676.1" cy="543.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1673.1" y="517.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1676.1" cy="507.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1667.1" cy="515.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1685.1" cy="513.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1614.8" cy="335.7" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1611.8" y="309.7" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1614.8" cy="299.7" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1605.8" cy="307.7" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1623.8" cy="305.7" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1709.8" cy="405.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1706.8" y="379.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1709.8" cy="369.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1700.8" cy="377.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1718.8" cy="375.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1586.5" cy="615.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1583.5" y="589.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1586.5" cy="579.3" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1577.5" cy="587.3" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1595.5" cy="585.3" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1650.2" cy="677.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1647.2" y="651.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1650.2" cy="641.3" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1641.2" cy="649.3" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1659.2" cy="647.3" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1662.2" cy="412.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1659.2" y="386.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1662.2" cy="376.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1653.2" cy="384.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1671.2" cy="382.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1579.3" cy="619.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1576.3" y="593.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1579.3" cy="583.8" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1570.3" cy="591.8" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1588.3" cy="589.8" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1697.7" cy="327.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1694.7" y="301.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1697.7" cy="291.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1688.7" cy="299.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1706.7" cy="297.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1605.0" cy="676.4" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1602.0" y="650.4" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1605.0" cy="640.4" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1596.0" cy="648.4" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1614.0" cy="646.4" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1615.6" cy="318.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1612.6" y="292.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1615.6" cy="282.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1606.6" cy="290.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1624.6" cy="288.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1731.0" cy="335.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1728.0" y="309.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1731.0" cy="299.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1722.0" cy="307.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1740.0" cy="305.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1681.4" cy="491.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1678.4" y="465.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1681.4" cy="455.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1672.4" cy="463.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1690.4" cy="461.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1702.4" cy="594.3" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1699.4" y="568.3" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1702.4" cy="558.3" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1693.4" cy="566.3" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1711.4" cy="564.3" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1587.1" cy="353.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1584.1" y="327.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1587.1" cy="317.5" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1578.1" cy="325.5" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1596.1" cy="323.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1703.0" cy="312.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1700.0" y="286.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1703.0" cy="276.8" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1694.0" cy="284.8" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1712.0" cy="282.8" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1696.2" cy="604.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1693.2" y="578.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1696.2" cy="568.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1687.2" cy="576.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1705.2" cy="574.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1743.1" cy="478.1" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1740.1" y="452.1" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1743.1" cy="442.1" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1734.1" cy="450.1" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1752.1" cy="448.1" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1731.4" cy="657.0" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1728.4" y="631.0" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1731.4" cy="621.0" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1722.4" cy="629.0" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1740.4" cy="627.0" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1743.2" cy="627.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1740.2" y="601.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1743.2" cy="591.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1734.2" cy="599.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1752.2" cy="597.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1696.6" cy="599.2" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1693.6" y="573.2" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1696.6" cy="563.2" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1687.6" cy="571.2" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1705.6" cy="569.2" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1632.9" cy="550.0" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1629.9" y="524.0" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1632.9" cy="514.0" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1623.9" cy="522.0" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1641.9" cy="520.0" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1708.9" cy="504.6" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1705.9" y="478.6" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1708.9" cy="468.6" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1699.9" cy="476.6" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1717.9" cy="474.6" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1653.9" cy="686.5" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1650.9" y="660.5" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1653.9" cy="650.5" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1644.9" cy="658.5" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1662.9" cy="656.5" r="12.0" fill="#87ae79" opacity="1.00" />
+<ellipse cx="1745.7" cy="355.8" rx="20.0" ry="8.0" fill="#2c3a38" opacity="0.12" />
+<rect x="1742.7" y="329.8" width="6.0" height="20.0" fill="#7b6247" opacity="1.00"/>
+<circle cx="1745.7" cy="319.8" r="18.0" fill="#6d9468" opacity="1.00" />
+<circle cx="1736.7" cy="327.8" r="13.0" fill="#7fa676" opacity="1.00" />
+<circle cx="1754.7" cy="325.8" r="12.0" fill="#87ae79" opacity="1.00" />
 <path d="M280 1152 C520 1120, 640 1180, 880 1150 S1240 1120, 1520 1160" fill="none" stroke="#2c3a38" stroke-width="96" opacity="0.18" stroke-linecap="round"/>
 <path d="M280 1150 C520 1118, 640 1178, 880 1148 S1240 1118, 1520 1158" fill="none" stroke="url(#waterg)" stroke-width="84" opacity="1.00" stroke-linecap="round"/>
 <path d="M320 1150 q10 -5 20 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.70" />
@@ -1028,56 +1142,58 @@
 <circle cx="900.0" cy="1024.0" r="26.0" fill="#7ba7c9" opacity="0.25" filter="url(#glow)"/>
 <circle cx="900.0" cy="1024.0" r="15.0" fill="#5f8fb8" opacity="1.00" stroke="#fff" stroke-width="3" />
 <polygon points="898.0,1024.0 898.0,1012.0 914.0,1018.0 898.0,1025.0" fill="#fffaf0" opacity="1.00"/>
-<ellipse cx="365.7" cy="583.6" rx="16.7" ry="6.3" fill="#2c3a38" opacity="0.12" />
-<rect x="362.5" y="552.7" width="6.3" height="18.8" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="365.7" cy="544.3" r="16.7" fill="#6f9d6c" opacity="1.00" />
-<circle cx="356.3" cy="552.7" r="11.5" fill="#82ae79" opacity="1.00" />
-<circle cx="374.0" cy="551.6" r="10.4" fill="#90b880" opacity="1.00" />
-<ellipse cx="363.6" cy="812.7" rx="16.7" ry="6.3" fill="#2c3a38" opacity="0.12" />
-<rect x="360.4" y="781.7" width="6.3" height="18.8" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="363.6" cy="773.4" r="16.7" fill="#6f9d6c" opacity="1.00" />
-<circle cx="354.2" cy="781.7" r="11.5" fill="#82ae79" opacity="1.00" />
-<circle cx="371.9" cy="780.7" r="10.4" fill="#90b880" opacity="1.00" />
-<ellipse cx="645.2" cy="574.3" rx="13.0" ry="4.9" fill="#2c3a38" opacity="0.12" />
-<rect x="642.8" y="548.5" width="4.9" height="14.6" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="645.2" cy="542.0" r="13.0" fill="#6f9d6c" opacity="1.00" />
-<circle cx="637.9" cy="548.5" r="8.9" fill="#82ae79" opacity="1.00" />
-<circle cx="651.7" cy="547.7" r="8.1" fill="#90b880" opacity="1.00" />
-<ellipse cx="642.0" cy="814.6" rx="17.0" ry="6.4" fill="#2c3a38" opacity="0.12" />
-<rect x="638.9" y="783.2" width="6.4" height="19.1" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="642.0" cy="774.7" r="17.0" fill="#6f9d6c" opacity="1.00" />
-<circle cx="632.5" cy="783.2" r="11.7" fill="#82ae79" opacity="1.00" />
-<circle cx="650.5" cy="782.2" r="10.6" fill="#90b880" opacity="1.00" />
-<ellipse cx="1412.3" cy="576.2" rx="17.0" ry="6.4" fill="#2c3a38" opacity="0.12" />
-<rect x="1409.1" y="544.8" width="6.4" height="19.1" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="1412.3" cy="536.3" r="17.0" fill="#6f9d6c" opacity="1.00" />
-<circle cx="1402.7" cy="544.8" r="11.7" fill="#82ae79" opacity="1.00" />
-<circle cx="1420.8" cy="543.8" r="10.6" fill="#90b880" opacity="1.00" />
-<ellipse cx="1415.7" cy="804.3" rx="14.8" ry="5.5" fill="#2c3a38" opacity="0.12" />
-<rect x="1412.9" y="776.0" width="5.5" height="16.6" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="1415.7" cy="768.6" r="14.8" fill="#6f9d6c" opacity="1.00" />
-<circle cx="1407.4" cy="776.0" r="10.1" fill="#82ae79" opacity="1.00" />
-<circle cx="1423.1" cy="775.1" r="9.2" fill="#90b880" opacity="1.00" />
-<ellipse cx="516.6" cy="318.8" rx="14.5" ry="5.4" fill="#2c3a38" opacity="0.12" />
-<rect x="513.9" y="290.9" width="5.4" height="16.3" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="516.6" cy="283.7" r="14.5" fill="#6f9d6c" opacity="1.00" />
-<circle cx="508.4" cy="290.9" r="9.9" fill="#82ae79" opacity="1.00" />
-<circle cx="523.8" cy="290.0" r="9.0" fill="#90b880" opacity="1.00" />
-<ellipse cx="1283.4" cy="327.4" rx="14.9" ry="5.6" fill="#2c3a38" opacity="0.12" />
-<rect x="1280.6" y="298.9" width="5.6" height="16.8" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="1283.4" cy="291.4" r="14.9" fill="#6f9d6c" opacity="1.00" />
-<circle cx="1275.0" cy="298.9" r="10.3" fill="#82ae79" opacity="1.00" />
-<circle cx="1290.8" cy="298.0" r="9.3" fill="#90b880" opacity="1.00" />
-<ellipse cx="511.7" cy="416.2" rx="12.7" ry="4.8" fill="#2c3a38" opacity="0.12" />
-<rect x="509.3" y="390.7" width="4.8" height="14.3" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="511.7" cy="384.4" r="12.7" fill="#6f9d6c" opacity="1.00" />
-<circle cx="504.6" cy="390.7" r="8.7" fill="#82ae79" opacity="1.00" />
-<circle cx="518.0" cy="389.9" r="7.9" fill="#90b880" opacity="1.00" />
-<ellipse cx="1292.7" cy="410.2" rx="14.7" ry="5.5" fill="#2c3a38" opacity="0.12" />
-<rect x="1289.9" y="382.0" width="5.5" height="16.6" fill="#8a6b4d" opacity="1.00"/>
-<circle cx="1292.7" cy="374.6" r="14.7" fill="#6f9d6c" opacity="1.00" />
-<circle cx="1284.4" cy="382.0" r="10.1" fill="#82ae79" opacity="1.00" />
-<circle cx="1300.1" cy="381.0" r="9.2" fill="#90b880" opacity="1.00" />
+</g>
+<g id="layer-nature" data-layer="nature">
+<ellipse cx="353.0" cy="578.5" rx="17.5" ry="6.6" fill="#2c3a38" opacity="0.12" />
+<rect x="349.7" y="546.4" width="6.6" height="19.7" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="353.0" cy="537.7" r="17.5" fill="#6f9d6c" opacity="1.00" />
+<circle cx="343.1" cy="546.4" r="12.0" fill="#82ae79" opacity="1.00" />
+<circle cx="361.8" cy="545.3" r="11.0" fill="#90b880" opacity="1.00" />
+<ellipse cx="358.3" cy="805.2" rx="13.9" ry="5.2" fill="#2c3a38" opacity="0.12" />
+<rect x="355.6" y="778.1" width="5.2" height="15.6" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="358.3" cy="771.2" r="13.9" fill="#6f9d6c" opacity="1.00" />
+<circle cx="350.4" cy="778.1" r="9.5" fill="#82ae79" opacity="1.00" />
+<circle cx="365.2" cy="777.3" r="8.7" fill="#90b880" opacity="1.00" />
+<ellipse cx="640.1" cy="583.6" rx="16.9" ry="6.4" fill="#2c3a38" opacity="0.12" />
+<rect x="636.9" y="552.3" width="6.4" height="19.1" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="640.1" cy="543.8" r="16.9" fill="#6f9d6c" opacity="1.00" />
+<circle cx="630.6" cy="552.3" r="11.6" fill="#82ae79" opacity="1.00" />
+<circle cx="648.6" cy="551.2" r="10.6" fill="#90b880" opacity="1.00" />
+<ellipse cx="652.9" cy="811.9" rx="16.6" ry="6.2" fill="#2c3a38" opacity="0.12" />
+<rect x="649.8" y="781.1" width="6.2" height="18.6" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="652.9" cy="772.8" r="16.6" fill="#6f9d6c" opacity="1.00" />
+<circle cx="643.6" cy="781.1" r="11.4" fill="#82ae79" opacity="1.00" />
+<circle cx="661.2" cy="780.1" r="10.4" fill="#90b880" opacity="1.00" />
+<ellipse cx="1420.9" cy="576.1" rx="13.8" ry="5.2" fill="#2c3a38" opacity="0.12" />
+<rect x="1418.3" y="549.1" width="5.2" height="15.5" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1420.9" cy="542.2" r="13.8" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1413.1" cy="549.1" r="9.5" fill="#82ae79" opacity="1.00" />
+<circle cx="1427.8" cy="548.3" r="8.6" fill="#90b880" opacity="1.00" />
+<ellipse cx="1408.6" cy="805.0" rx="17.3" ry="6.5" fill="#2c3a38" opacity="0.12" />
+<rect x="1405.3" y="773.2" width="6.5" height="19.4" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1408.6" cy="764.6" r="17.3" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1398.8" cy="773.2" r="11.9" fill="#82ae79" opacity="1.00" />
+<circle cx="1417.2" cy="772.2" r="10.8" fill="#90b880" opacity="1.00" />
+<ellipse cx="516.0" cy="320.1" rx="13.0" ry="4.9" fill="#2c3a38" opacity="0.12" />
+<rect x="513.5" y="294.2" width="4.9" height="14.6" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="516.0" cy="287.8" r="13.0" fill="#6f9d6c" opacity="1.00" />
+<circle cx="508.7" cy="294.2" r="8.9" fill="#82ae79" opacity="1.00" />
+<circle cx="522.5" cy="293.4" r="8.1" fill="#90b880" opacity="1.00" />
+<ellipse cx="1296.0" cy="322.5" rx="12.6" ry="4.7" fill="#2c3a38" opacity="0.12" />
+<rect x="1293.7" y="297.2" width="4.7" height="14.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1296.0" cy="290.9" r="12.6" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1289.0" cy="297.2" r="8.7" fill="#82ae79" opacity="1.00" />
+<circle cx="1302.3" cy="296.4" r="7.9" fill="#90b880" opacity="1.00" />
+<ellipse cx="508.5" cy="419.6" rx="12.5" ry="4.7" fill="#2c3a38" opacity="0.12" />
+<rect x="506.2" y="394.5" width="4.7" height="14.0" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="508.5" cy="388.2" r="12.5" fill="#6f9d6c" opacity="1.00" />
+<circle cx="501.5" cy="394.5" r="8.6" fill="#82ae79" opacity="1.00" />
+<circle cx="514.7" cy="393.7" r="7.8" fill="#90b880" opacity="1.00" />
+<ellipse cx="1291.9" cy="410.8" rx="15.3" ry="5.7" fill="#2c3a38" opacity="0.12" />
+<rect x="1289.0" y="381.7" width="5.7" height="17.2" fill="#8a6b4d" opacity="1.00"/>
+<circle cx="1291.9" cy="374.1" r="15.3" fill="#6f9d6c" opacity="1.00" />
+<circle cx="1283.3" cy="381.7" r="10.5" fill="#82ae79" opacity="1.00" />
+<circle cx="1299.5" cy="380.8" r="9.5" fill="#90b880" opacity="1.00" />
 <ellipse cx="1360.0" cy="390.0" rx="108.0" ry="62.0" fill="#b9cf9f" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <ellipse cx="1360.0" cy="390.0" rx="84.0" ry="44.0" fill="url(#waterg)" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
 <path d="M1310 390 q12 -6 24 0" fill="none" stroke="#d7eef0" stroke-width="2" opacity="0.80" />
@@ -1194,6 +1310,9 @@
 <circle cx="1380.0" cy="588.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
 <path d="M1380 750 V732" fill="none" stroke="#2c3a38" stroke-width="2" opacity="1.00" />
 <circle cx="1380.0" cy="728.0" r="6.0" fill="#e8bd63" opacity="1.00" stroke="#2c3a38" stroke-width="1.5" />
+</g>
+<g id="layer-stalls" data-layer="stalls">
+<g id="obj-stall-1" data-id="stall-1" data-layer="stalls" data-type="stall" data-label="摊位一" transform="translate(0,0)">
 <ellipse cx="560.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
 <rect x="532.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="524.0,743.0 596.0,743.0 588.0,725.0 532.0,725.0" fill="#b87a63" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
@@ -1201,9 +1320,11 @@
 <rect x="547.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="562.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="577.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
-<circle cx="544.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="544.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
 <circle cx="560.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
-<circle cx="576.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="576.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-2" data-id="stall-2" data-layer="stalls" data-type="stall" data-label="摊位二" transform="translate(0,0)">
 <ellipse cx="1080.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
 <rect x="1052.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="1044.0,743.0 1116.0,743.0 1108.0,725.0 1052.0,725.0" fill="#7e9bb6" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
@@ -1211,9 +1332,11 @@
 <rect x="1067.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="1082.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="1097.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
-<circle cx="1064.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
-<circle cx="1080.0" cy="755.0" r="5.0" fill="#9dbf7d" opacity="1.00" />
-<circle cx="1096.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+<circle cx="1064.0" cy="755.0" r="5.0" fill="#9dbf7d" opacity="1.00" />
+<circle cx="1080.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="1096.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-3" data-id="stall-3" data-layer="stalls" data-type="stall" data-label="摊位三" transform="translate(0,0)">
 <ellipse cx="590.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
 <rect x="562.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="554.0,743.0 626.0,743.0 618.0,725.0 562.0,725.0" fill="#c0a05e" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
@@ -1221,9 +1344,11 @@
 <rect x="577.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="592.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="607.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
-<circle cx="574.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="574.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
 <circle cx="590.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
-<circle cx="606.0" cy="755.0" r="5.0" fill="#9dbf7d" opacity="1.00" />
+<circle cx="606.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-4" data-id="stall-4" data-layer="stalls" data-type="stall" data-label="摊位四" transform="translate(0,0)">
 <ellipse cx="1070.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
 <rect x="1042.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="1034.0,743.0 1106.0,743.0 1098.0,725.0 1042.0,725.0" fill="#a180a8" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
@@ -1231,9 +1356,11 @@
 <rect x="1057.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="1072.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="1087.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
-<circle cx="1054.0" cy="755.0" r="5.0" fill="#9dbf7d" opacity="1.00" />
+<circle cx="1054.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
 <circle cx="1070.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
 <circle cx="1086.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+</g>
+<g id="obj-stall-5" data-id="stall-5" data-layer="stalls" data-type="stall" data-label="摊位五" transform="translate(0,0)">
 <ellipse cx="670.0" cy="767.0" rx="30.0" ry="10.0" fill="#2c3a38" opacity="0.12" />
 <rect x="642.0" y="745.0" width="56.0" height="28.0" fill="#e5d6b4" opacity="1.00" stroke="#2c3a38" stroke-width="2"/>
 <polygon points="634.0,743.0 706.0,743.0 698.0,725.0 642.0,725.0" fill="#8ea172" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
@@ -1242,8 +1369,38 @@
 <rect x="672.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <rect x="687.0" y="726.0" width="7.0" height="17.0" fill="#f6ebd4" opacity="0.70"/>
 <circle cx="654.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
-<circle cx="670.0" cy="755.0" r="5.0" fill="#9dbf7d" opacity="1.00" />
-<circle cx="686.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="670.0" cy="755.0" r="5.0" fill="#d9b45c" opacity="1.00" />
+<circle cx="686.0" cy="755.0" r="5.0" fill="#c9845f" opacity="1.00" />
+</g>
+</g>
+<g id="layer-pins" data-layer="pins" display="none">
+<g id="obj-pin-caiyuan" data-id="pin-caiyuan" data-layer="pins" data-type="pin" data-label="菜园采集点" transform="translate(0,0)">
+<circle cx="160.0" cy="1120.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="160.0" cy="1120.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="160.0" cy="1120.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-daotian" data-id="pin-daotian" data-layer="pins" data-type="pin" data-label="稻田采集点" transform="translate(0,0)">
+<circle cx="120.0" cy="1200.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="120.0" cy="1200.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="120.0" cy="1200.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-laoqiang" data-id="pin-laoqiang" data-layer="pins" data-type="pin" data-label="老墙根采集点" transform="translate(0,0)">
+<circle cx="300.0" cy="300.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="300.0" cy="300.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="300.0" cy="300.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-chitang" data-id="pin-chitang" data-layer="pins" data-type="pin" data-label="池塘采集点" transform="translate(0,0)">
+<circle cx="1360.0" cy="390.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="1360.0" cy="390.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="1360.0" cy="390.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+<g id="obj-pin-guanmu" data-id="pin-guanmu" data-layer="pins" data-type="pin" data-label="灌木采集点" transform="translate(0,0)">
+<circle cx="1660.0" cy="380.0" r="20.0" fill="#d4af37" opacity="0.18" filter="url(#glow)"/>
+<circle cx="1660.0" cy="380.0" r="14.0" fill="none" opacity="1.00" stroke="#d4af37" stroke-width="4" />
+<circle cx="1660.0" cy="380.0" r="5.0" fill="#f7f1df" opacity="1.00" stroke="#2c3a38" stroke-width="2" />
+</g>
+</g>
+<g id="layer-compass" data-layer="compass">
 <circle cx="1680.0" cy="128.0" r="58.0" fill="#f7f1df" opacity="0.95" stroke="#2c3a38" stroke-width="3" />
 <circle cx="1680.0" cy="128.0" r="46.0" fill="none" opacity="1.00" stroke="#b3a684" stroke-width="2" />
 <polygon points="1680.0,74.0 1692.0,128.0 1680.0,118.0 1668.0,128.0" fill="#c05748" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
@@ -1252,4 +1409,5 @@
 <polygon points="1734.0,128.0 1680.0,116.0 1690.0,128.0 1680.0,140.0" fill="#d8bd77" stroke="#2c3a38" stroke-width="2" opacity="1.00"/>
 <circle cx="1680.0" cy="128.0" r="7.0" fill="#2c3a38" opacity="1.00" />
 <rect x="28.0" y="28.0" width="1744.0" height="1244.0" fill="none" opacity="0.40" stroke="#2c3a38" stroke-width="3" rx="26"/>
+</g>
 </svg>
