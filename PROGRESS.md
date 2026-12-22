@@ -720,3 +720,23 @@
 - 既有 12 套回归全绿：city-relayout 20/20、ui-fixes 28/28、store-sect 44/44、player-system 35/35、hero-panel 21/21、city-foundation/pixel-tiles/pixel-buildings/nature-anchors/shop/bag/exit-social。
 - 截图 `.shots/scale-contract.png` 视觉核对。
 - 已重建 `index.html`（6.25MB）。
+
+## v2.20 分层解耦与统一门面（2026-12-22）
+
+> 用户需求：「做一次分层解耦梳理项目依赖关系」→「把梳理遇到的问题全部解决掉」。
+
+### 契约与门面
+- 新增 `window.__game` 统一门面：`state`（region/wallet/codex/social/species/consistency）、`scene`（actor/view/dungeon/entity 能力分组 + 扁平白名单）、`ui`（root/tabs/onVisibility/emitVisibility）、`input`（suppressClick/pinchRotating/actions）、`timers`（npc/mystery）。
+- 保留 `S`(`yangchongji_save_v4`) 与 `G`(`yangchongji_rpg_v2`) 双 key 与既有玩家数据不变；旧桥 `__wallet/__codex/__social/__CONFIG/__scene3d/__scene2/__skipClick/__pinchRot/__tipActions/__mysteryTimer/__npcTimer` 全部保留为兼容别名（`Object.defineProperty` 代理到门面），45 个依赖全局桥的验证脚本无需改动。
+- 修复 P0 缺陷：`rpg.js` 的 `dmgOf()` 原读 `window.S`（宿主 `let` 声明不挂 window，恒 undefined），地区属性加成永远按 `'shui'`；改读 `__game.state.region()` 后正常生效。
+- `rpg.js` 不再直接访问 `api.scene/api.camera`，改经 `entity.add/remove/project/face`；UI 显隐由 500ms 轮询改为 `__game.ui.onVisibility` 事件驱动；`mainScreen/scene/tabs` 宿主 DOM 直连消除。
+
+### 引擎与构建
+- 宿主内嵌 744 行等距 SVG 绘制与 `renderHotspots` 合并进 `scene2.js` 的 `iso` 命名空间，`?scene2d=1` 回退保留；宿主从 2750 行降到 2065 行，消除同名全局函数覆盖。
+- 新增 `assets/manifest.js` 作为运行时加载与单文件内联的唯一 JS 清单，`build-standalone.py` 与 `index.multifile.html` 共用。
+- 顺手修复：RPG 副本内隐藏/退出恢复摇杆；更新 3 个过期验证脚本（`verify-ghibli` 适配真 3D 建筑、`verify-hotspot` 适配 `dirFrames` 与门面相机、`verify-joystick` 通过）。
+
+### 验证与交付
+- `tools/audit-deps.py --check` 从 5 条契约扩展为 9 条硬边界，全部 PASS。
+- `python build-standalone.py` 重建 `index.html`（6.22MB）；32 套 `tools/verify-*.js` 全量回归全绿，零页面错误。
+- `ARCHITECTURE.md` 与 `dependency-map.svg` 同步更新；已提交并推送远端。
