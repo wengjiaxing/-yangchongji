@@ -76,7 +76,7 @@
     <table>
       <tr><th>视角</th><td>正交俯视 3/4（非等距、非真 3D 透视）→ 项目维持 38° 俯角 / 42° fov，靠像素贴图与面片对齐</td></tr>
       <tr><th>像素颗粒</th><td>16-bit 硬边，边缘深色轮廓描边，禁止平滑抗锯齿；导入后 <code>image-rendering:pixelated</code> / <code>NearestFilter</code></td></tr>
-      <tr><th>色板</th><td>金黄草地 <code>#e5a723</code> · 深绿树冠 <code>#0d5c2e</code> · 亮绿高光 <code>#4ec83b</code> · 树干棕 <code>#8a4b18</code> · 池水 <code>#0d8ed6</code> · 浅滩 <code>#6fe0ea</code></td></tr>
+      <tr><th>色板</th><td>金黄草地 <code>#e5a723</code> · 深绿树冠 <code>#0d5c2e</code> · 亮绿高光 <code>#4ec83b</code> · 树干棕 <code>#8a4b18</code> · 池水 <code>#0d8ed6</code> · 浅滩 <code>#6fe0ea</code><br>游戏内经 Lambert 光照补偿：草地 <code>#dc9312</code> / 中调 <code>#ba7510</code>，24 色封顶</td></tr>
       <tr><th>比例真源</th><td>继续以 <code>assets/SCALE.js</code> 为准：1 人高 = 16 单位 = 1 格；树高 44、竹高 48、民居 40，面片按 <code>spriteHeight()</code> 换算</td></tr>
       <tr><th>接入链路</th><td><span class="ok">已验证</span> AI 生成 → 去近白底 → 裁透明边 → 缩放到面片尺寸 → <code>cropAlpha()</code> 脚底贴地 → <code>scene3d.js</code> 面片/地面贴图</td></tr>
     </table>

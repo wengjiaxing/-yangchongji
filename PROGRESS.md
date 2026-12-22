@@ -763,3 +763,9 @@
 - 新增 `assets/pixel-style-samples/`：秋日草地 tile、圆冠阔叶树、蓝色池塘（各 2048² 原创 PNG），以及 `preview.html` 对照板（含参考图裁切对比、色板、SCALE 换算、批量清单）。
 - 新增 `tools/cut-pixel-samples.js`：自动去近白底、裁透明边、缩放到面片尺寸；圆冠树 → 327×512、蓝池塘 → 457×512，接入链路已验证。
 - 本次为素材试样，未改动游戏运行时代码，`index.html` 无需重建。
+
+### 第 1 批 · 主城地面（已落地）
+- 以 AI 试样色板为准，升级 `scene3d.js` 的 24 色 `PIXEL.palette` 与 6 种 16px 程序化 tile（草地/石板路/广场/泥土/农田/水面），保留 `NearestFilter`、无缝平铺与 `SCALE.tile` 规格。
+- 游戏内经 Lambert 光照补偿：草地 `#dc9312` / 中调 `#ba7510`；绿草簇 `#156B34`+`#4EC83B`、暖石板 `#D8C9A6`、亮蓝池水 `#0D8ED6`+`#6FE0EA`，与参考图秋日像素调一致。
+- 采用程序化 16px tile 而非直接贴 2048² 大图：无接缝、无缩放糊边、零额外加载，并与既有像素精灵共用同一色板。
+- 重建 `index.html`（6.22MB）；`.shots/city-relayout-overview.png` 截图核对；`verify-pixel-tiles` 6/6 与 31 套现行回归全绿。
