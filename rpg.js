@@ -1472,6 +1472,7 @@
       new THREE.MeshBasicMaterial({ color: sn.color, transparent: true, opacity: .55, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = NP.ringY * H; g.add(ring);
     g.userData.humanH = H; g.userData.signSize = signSize; g.userData.ringOuterR = NP.ringRadius * H;
+    g.userData.npcId = sn.id;
     g.position.set(sn.x, 0, sn.z); entityApi.add(g);
     return { group: g, sign: sign, ring: ring, sn: sn };
   }

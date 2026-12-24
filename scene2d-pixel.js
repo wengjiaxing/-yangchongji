@@ -375,7 +375,13 @@
   function heroSprite(dir, frame) {
     var k = dir + ':' + frame;
     if (heroCache[k]) return heroCache[k];
-    var c = ART.human(W.human, '#D9533F', null, dir);
+    var Q = window.Q_NPC_SPRITES, c;
+    if (Q && Q.get) {
+      // Q 版主角：正面取角色表，背面取背面图，左右用互为镜像的正面/背面近似
+      if (dir === 'left') c = Q.mirror(Q.get('heroFront'), true);
+      else if (dir === 'right') c = Q.mirror(Q.get('heroBack'), true);
+      else c = Q.get(dir === 'up' || dir === 'back' ? 'heroBack' : 'heroFront');
+    } else c = ART.human(W.human, '#D9533F', null, dir);
     if (frame) {
       // 走路帧：脚部错开 1px
       var o = ART.canvas(c.width, c.height + 1), x = o.x;
@@ -455,7 +461,7 @@
         if (c.geometry.type === 'RingGeometry') ringR = c.geometry.args[1] || 0;
       });
       out.push({ kind: 'npc', x: wx, y: wy, z: wz, color: col || P.red,
-                 sign: signImg, ringR: ringR, h: node.userData.humanH });
+                 sign: signImg, ringR: ringR, h: node.userData.humanH, npcId: node.userData.npcId });
       return;
     }
     if (node.geometry && node.material) out.push({ node: node, x: wx, y: wy, z: wz });
@@ -469,7 +475,9 @@
       ctx.beginPath(); ctx.ellipse(sx, sy, it.ringR * .78 * s, it.ringR * .34 * s, 0, 0, 6.2832); ctx.stroke();
       ctx.restore();
     }
-    var body = ART.human(it.h || W.human, it.color || P.red, P.ink2, 'down');
+    var Q = window.Q_NPC_SPRITES;
+    var body = (Q && Q.get && Q.get(it.npcId)) ? Q.get(it.npcId) :
+      ART.human(it.h || W.human, it.color || P.red, P.ink2, 'down');
     var bw = Math.round(body.width * s), bh = Math.round(body.height * s);
     ctx.drawImage(body, Math.round(sx - bw / 2), Math.round(sy - bh), bw, bh);
     if (it.sign) {

@@ -802,3 +802,14 @@
 - `scene2d-pixel.js`：`hexColor()` 兼容 `Color` 实例（读取 `.value`），保证店面 NPC 与 shim 取色不变。
 - 新增 `tools/verify-shim-color.js`：验证 Color API 契约，并真实复现「击杀野外 BOSS → 18 秒重生 → `material.color.set()`」路径，7/7 PASS、零页面错误。
 - 重建 `index.html`（5.61 MB），全量回归全绿；已提交并推送远端。
+
+## v2.25 Q 版像素美术第 0–1 批落地
+
+### 风格锚点（第 0 批）
+- 用户确认「按 Q 版像素风先出 1 张」；生成 `assets/pixel-style-samples/Q版锚点板.png`（2688×1536），风格定为「秋野虫记 · Q版 16-bit 现代像素 + 轻国风」：Q 版 2～2.5 头身只用于主角 / NPC / 幻兽 / BOSS，建筑树木地形仍守 `SCALE.js` 原比例。
+- `PIXEL_ART_STYLE.md` 同步 Q 版定义、统一前缀与锚点评审（生成图斜 45° 俯视仅作色板/像素密度/造型标尺，几何投影与地面无缝仍由本地 90° 顶视程序化层保证）。
+
+### 主角与店面 NPC（第 1 批，替换 3D 卡通残留）
+- 生成 `Q版角色表.png`（草帽蓝斗篷主角 + 杂货掌柜 / 铁匠 / 裁缝 / 饰品匠 / 师门长者）与 `Q版主角背面.png`。
+- 新增 `tools/build-q-sprites.js`：去底 → 列投影 6 分 → 裁边 → 缩放到 16px 高 → alpha 二值化；产出 `assets/characters/q-npc-sprites.js`（7 张同步解码 RGBA 精灵）与 `q-sprites/` 高清透明切图、`.shots/q-sprites-preview.png`。
+- 接入：`assets/manifest.js`、`scene2d-pixel.js`（主角四方向 + 5 NPC 按 npcId）、`rpg.js`（`userData.npcId`）；`verify-q-sprites.js` 6/6 PASS，重建 `index.html` 并全量回归全绿。

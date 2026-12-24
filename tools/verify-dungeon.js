@@ -41,8 +41,9 @@ const puppeteer = require('puppeteer-core');
     const drops = window.__rpg.debugDropTTL ? window.__rpg.debugDropTTL() : [];
     return drops.map(d => d.sid);
   });
-  // shui/all 虫种 id 集合
-  const shuiAll = new Set(['cai_shui','jin_shui','ting_shui','yudai','yinghuo','biwei','dou','shuimin','longshi','fuyou','lachan','lvchi','qiejia','hongzhu','jinbu','kurye','tianniu','zhujie','koutou','zaodou','ganju','piaochong','tanglang','daohuang','caie','qixing']);
+  // shui/all 虫种 id 集合：从 CONFIG.INSECTS 动态取，避免硬编码漏掉共享虫种
+  const shuiIds = await p.evaluate(() => CONFIG.species.filter(x => x.region === 'shui' || x.region === 'all').map(x => x.id));
+  const shuiAll = new Set(shuiIds);
   ok(pool.length > 0 && pool.every(s => shuiAll.has(s)), '副本内虫种按水乡池刷新（' + pool.join(',') + '）');
 
   // 返回主城

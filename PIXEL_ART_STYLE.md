@@ -162,6 +162,12 @@
 | 店面 NPC | 5 名（杂货 / 武器 / 服装 / 饰品 / 师门） | 单人立绘，高 16 世界单位 |
 | 村民 NPC | 3–4 名 | 同上 |
 
+**第 1 批产出（已接入引擎）**：
+- `assets/pixel-style-samples/Q版角色表.png`（6 人横排：主角 + 5 店面 NPC）、`Q版主角背面.png`；高清透明切图在 `assets/pixel-style-samples/q-sprites/`。
+- `tools/build-q-sprites.js`：白底/透明底去底 → 按列投影 6 等分 → 裁边 → 缩放到 `SCALE.world.human = 16` → 二值化 alpha，生成 `assets/characters/q-npc-sprites.js`（7 张同步解码 RGBA 精灵，避免异步加载闪断）。
+- 引擎接入：`assets/manifest.js` 加载精灵库；`scene2d-pixel.js` 的 `heroSprite()` 用 Q 版主角（正/背/左右镜像 + 走路帧），`drawNpc()` 按 `npcId` 用 5 位专属 NPC；`rpg.js` 给 NPC group 增加 `userData.npcId`。
+- 契约：`tools/verify-q-sprites.js` 6/6 PASS（7 精灵、4 方向互异、5 NPC 对位、零页面错误）。
+
 **主角提示词**（图生图，以已确认的采虫少年形象为参考）：
 
 ```
