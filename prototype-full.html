@@ -239,23 +239,10 @@ function load(){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function $(id){return document.getElementById(id);}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('on');},1900);}
-var SPRITE_NAMES=['金边粉蝶','圆甲虫','蓝豆娘','绿蟋蟀','小螳螂','萤火虫','七星瓢虫','小蜜蜂','花天牛'];
-function bugSprite(idx){
-  var n=CODEX[idx]?CODEX[idx].name:'';
-  if(n.indexOf('瓢虫')>=0)return 6;
-  if(n.indexOf('萤火虫')>=0)return 5;
-  if(n.indexOf('螳螂')>=0)return 4;
-  if(n.indexOf('蟋蟀')>=0||n.indexOf('稻蝗')>=0||n.indexOf('竹节虫')>=0)return 3;
-  if(n.indexOf('天牛')>=0)return 8;
-  if(n.indexOf('蜡蝉')>=0||n.indexOf('蜜蜂')>=0)return 7;
-  if(n.indexOf('蝶')>=0||n.indexOf('蛾')>=0)return 0;
-  if(n.indexOf('蜓')>=0||n.indexOf('豆娘')>=0||n.indexOf('黾')>=0||n.indexOf('蜉蝣')>=0)return 2;
-  return 1;
-}
 function bugSVG(idx,grade){
-  var k=bugSprite(idx);
+  var id=Math.max(1,Math.min(36,idx+1));
   var fx=grade>=4?'filter:drop-shadow(0 0 7px rgba(214,160,66,.9)) drop-shadow(0 3px 4px rgba(59,48,40,.2))':'';
-  return '<img class="bugSprite" src="assets/v4/bugs/bug-'+k+'.png" alt="'+SPRITE_NAMES[k]+'" style="'+fx+'">';
+  return '<img class="bugSprite" src="assets/v4/bugs/bug-'+id+'.png" alt="'+(CODEX[idx]?CODEX[idx].name:'虫')+'" style="'+fx+'">';
 }
 function modal(html){$('modalBody').innerHTML=html;$('modal').classList.add('on');}
 function closeModal(){$('modal').classList.remove('on');}
