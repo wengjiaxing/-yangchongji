@@ -1362,8 +1362,8 @@
   /* ============================ 3D 实体 ============================ */
   var api = null, entityApi = null;
   var pets3d = [], bosses = [], drops = [], floaters = [], supplyMeshes = [];
-  function makeBugTexture(emoji, color) {
-    // 直接用孵化揭晓那套 emoji 当美术：canvas 画大 emoji，各设备系统自带彩色字体
+  function makeBugTexture(sp, color) {
+    // Q 版像素虫精灵（星级光晕由引擎叠加），emoji 仅作精灵库缺失时的回退
     var S = 128;
     var c = document.createElement('canvas'); c.width = S; c.height = S;
     var x = c.getContext('2d');
@@ -1375,9 +1375,19 @@
       x.globalAlpha = .26; x.fillStyle = grd;
       x.beginPath(); x.arc(S/2, S/2, S/2, 0, 6.2832); x.fill(); x.globalAlpha = 1;
     }
-    x.font = '96px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(emoji || '🦋', S/2, S/2 + 6);
+    var QB = window.Q_BUG_SPRITES;
+    var sprite = QB && QB.get ? QB.get(QB.keyOf(sp)) : null;
+    if (sprite) {
+      x.imageSmoothingEnabled = false;
+      var sc = Math.floor((S * .86) / Math.max(sprite.width, sprite.height));
+      var w = sprite.width * sc, h = sprite.height * sc;
+      x.drawImage(sprite, Math.round((S - w) / 2), Math.round((S - h) / 2), w, h);
+    } else {
+      var emoji = (typeof sp === 'string') ? sp : ((sp && sp.emoji) || '🦋');
+      x.font = '96px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(emoji, S/2, S/2 + 6);
+    }
     var t = new THREE.CanvasTexture(c);
     if (t.colorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -1385,7 +1395,7 @@
   function makeBugMesh(sp, color, h, star) {
     var g = new THREE.Group();
     var m = new THREE.Mesh(new THREE.PlaneGeometry(h, h),
-      new THREE.MeshBasicMaterial({ map: makeBugTexture(sp.emoji, color), transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: makeBugTexture(sp, color), transparent: true, alphaTest: .02, side: THREE.DoubleSide, depthWrite: false }));
     m.position.y = h / 2; m.frustumCulled = false;
     g.add(m);
     if (star) {

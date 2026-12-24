@@ -13,6 +13,7 @@ window.__BUILD_MANIFEST__ = [
   'assets/characters/hero-pixels.js',
   'assets/characters/hero-views.js',
   'assets/characters/q-npc-sprites.js',
+  'assets/characters/q-bug-sprites.js',
   'scene2d-pixel.js',
   'rpg.js'
 ];

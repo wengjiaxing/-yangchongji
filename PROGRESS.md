@@ -813,3 +813,9 @@
 - 生成 `Q版角色表.png`（草帽蓝斗篷主角 + 杂货掌柜 / 铁匠 / 裁缝 / 饰品匠 / 师门长者）与 `Q版主角背面.png`。
 - 新增 `tools/build-q-sprites.js`：去底 → 列投影 6 分 → 裁边 → 缩放到 16px 高 → alpha 二值化；产出 `assets/characters/q-npc-sprites.js`（7 张同步解码 RGBA 精灵）与 `q-sprites/` 高清透明切图、`.shots/q-sprites-preview.png`。
 - 接入：`assets/manifest.js`、`scene2d-pixel.js`（主角四方向 + 5 NPC 按 npcId）、`rpg.js`（`userData.npcId`）；`verify-q-sprites.js` 6/6 PASS，重建 `index.html` 并全量回归全绿。
+
+### 代表虫 6 只（第 2a 批，替换场景 emoji 幻兽）
+- 生成 `Q版代表虫6只.png`（2×3 网格：菜粉蝶 / 金凤蝶 / 红蜻蜓 / 独角仙 / 萤火虫 / 蟋蟀）。
+- 新增 `tools/build-q-bugs.js` 与 `assets/characters/q-bug-sprites.js`（6 张 ≤32px 同步解码 RGBA 精灵 + `keyOf(sp)` 形态映射），高清透明切图存 `q-bugs/`。
+- `rpg.js` 的 `makeBugTexture(sp, color)` 改画 Q 版虫并保留星级光晕，`makeBugMesh` 传 `sp`；跟随幻兽 / BOSS / 可捕捉宝宝一次全部替换，36 种虫全命中像素精灵，场景零 emoji 残留。
+- 新增 `tools/verify-q-bugs.js` 6/6 PASS；重建 `index.html`（5.64 MB）并全量回归全绿。

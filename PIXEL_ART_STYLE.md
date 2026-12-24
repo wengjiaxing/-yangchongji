@@ -197,6 +197,12 @@
 | 2c 地域型变体 | 3 种 × 3 地域，基于 2a 换色/翅纹 | 9（复用） |
 | 2d 星级与阶段 | 虫卵 / 幼虫 / 蛹 3 套共用 + 星级光环（程序化） | 3 |
 
+**第 2a 批产出（已接入引擎）**：
+- `assets/pixel-style-samples/Q版代表虫6只.png`（2×3 网格，6 只 Q 版大眼虫，同一像素密度与 1px 墨黑描边）；高清透明切图在 `assets/pixel-style-samples/q-bugs/`。
+- `tools/build-q-bugs.js`：去白底 → 按 2×3 格裁边 → 缩放到 ≤32px → alpha 二值化；产出 `assets/characters/q-bug-sprites.js`（6 张同步解码 RGBA 精灵 + `keyOf(sp)` 形态映射）。
+- 引擎接入：`assets/manifest.js` 加载虫精灵库；`rpg.js` 的 `makeBugTexture(sp, color)` 改画 Q 版像素虫，保留星级光晕底色，`makeBugMesh` 直接传 `sp`；跟随幻兽 / 野外 BOSS / 可捕捉掉落宝宝一次全部替换，星级环仍由引擎叠加。
+- 36 种虫全部经 `keyOf` 命中有效精灵（精确 id 优先，其余按 shape 映射到 6 只代表虫），场景零 emoji 残留；`tools/verify-q-bugs.js` 6/6 PASS。
+
 **虫体提示词模板**（以 2a 代表虫为例）：
 
 ```
