@@ -790,3 +790,15 @@
 - 收尾修复：拖拽后镜头不再被主循环拉回玩家；边缘标距离单位对齐脚本约定（米）；主城分区断言对齐规划真源；夜间测试同步 `renderScene()`。
 - `python build-standalone.py` 重建 `index.html`（5.60 MB）；33 套 `tools/verify-*.js` 全绿（33 OK / 0 ISSUE），`audit-deps.py --check` 9 条硬边界 PASS，零页面错误；`.shots/pixel2d-overview.png` / `pixel2d-plaza.png` / `pixel2d-shops.png` 截图核对通过。
 - `ARCHITECTURE.md` 与 `dependency-map.svg` 同步更新；已提交并推送远端。
+
+## v2.24 修复 2D 垫片 Color 契约（BOSS 重生报错）
+
+### 问题
+- 实机报错：`Uncaught TypeError: bvis.group.children[1].material.color.set is not a function`。
+- 根因：`rpg.js:1877` 在野外 BOSS 18 秒重生时调用 `material.color.set(STAR_COLORS[b.star - 1])`，但 `assets/three2d-shim.js` 的 `Material.color` 只是原始字符串/数字，缺少 THREE.Color 的 `.set()` 方法。
+
+### 修复
+- `assets/three2d-shim.js`：`Material.color` 统一改为 `THREE.Color` 实例；`Color` 补齐 `set / copy / setHex / getHex / getStyle / clone / toString`，构造兼容字符串、数字与 Color 对象。
+- `scene2d-pixel.js`：`hexColor()` 兼容 `Color` 实例（读取 `.value`），保证店面 NPC 与 shim 取色不变。
+- 新增 `tools/verify-shim-color.js`：验证 Color API 契约，并真实复现「击杀野外 BOSS → 18 秒重生 → `material.color.set()`」路径，7/7 PASS、零页面错误。
+- 重建 `index.html`（5.61 MB），全量回归全绿；已提交并推送远端。

@@ -79,9 +79,28 @@
   CanvasTexture.prototype = Object.create(Texture.prototype);
   CanvasTexture.prototype.constructor = CanvasTexture;
 
+  function Color(v) {
+    this.value = (v && typeof v === 'object' && v.value !== undefined) ? v.value : (v !== undefined ? v : 0xffffff);
+  }
+  Color.prototype.copy = function (c) { this.value = (c && typeof c === 'object' && c.value !== undefined) ? c.value : c; return this; };
+  Color.prototype.set = function (v) { return this.copy(v); };
+  Color.prototype.setHex = function (v) { this.value = v; return this; };
+  Color.prototype.getHex = function () {
+    return typeof this.value === 'string' ? parseInt(this.value.replace('#', ''), 16) : (this.value >>> 0);
+  };
+  Color.prototype.getStyle = function () {
+    return typeof this.value === 'string' ? this.value : hexColor(this.value);
+  };
+  Color.prototype.toString = function () { return this.getStyle(); };
+  Color.prototype.clone = function () { return new Color(this.value); };
+  function hexColor(c) {
+    if (typeof c === 'string') return c;
+    return '#' + ('000000' + (c >>> 0).toString(16)).slice(-6);
+  }
+
   function Material(opts) {
     var o = opts || {};
-    this.color = o.color !== undefined ? o.color : 0xffffff;
+    this.color = new Color(o.color !== undefined ? o.color : 0xffffff);
     this.map = o.map || null;
     this.transparent = !!o.transparent;
     this.opacity = o.opacity !== undefined ? o.opacity : 1;
@@ -94,9 +113,6 @@
   function MeshLambertMaterial(opts) { Material.call(this, opts); }
   MeshBasicMaterial.prototype = Object.create(Material.prototype);
   MeshLambertMaterial.prototype = Object.create(Material.prototype);
-  function Color(v) { this.value = v; }
-  Color.prototype.copy = function (c) { this.value = c.value; return this; };
-  Color.prototype.set = function (v) { this.value = v; return this; };
 
   window.THREE = {
     Vector3: Vec3, Group: Group, Mesh: Mesh,

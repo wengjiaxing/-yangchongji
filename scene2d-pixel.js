@@ -435,6 +435,7 @@
 
   /* ---------------- 绘制 shim 节点（rpg.js 的幻兽 / BOSS / NPC / 光圈） ---------------- */
   function hexColor(c) {
+    if (c && typeof c === 'object' && c.value !== undefined) c = c.value;
     if (!c && c !== 0) return null;
     if (typeof c === 'string') return c;
     return '#' + ('000000' + (c >>> 0).toString(16)).slice(-6);
