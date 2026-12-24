@@ -3,46 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>养虫记 · 抓捕原型 v4</title>
+<title>养虫记 · 抓虫玩法原型</title>
 <style>
 :root{
   --ink:#3B3028;--sub:#6E6254;--paper:#F6F0E2;--paper2:#EDE4CF;
   --sage:#5E7A5B;--sageD:#456047;--gold:#C6923A;--red:#B85B46;
-  --line:#D9CEB8;--card:rgba(250,246,236,.94);
+  --line:#D9CEB8;--card:rgba(252,249,241,.94);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 #app{position:relative;width:min(100vw,430px);height:min(100vh,860px);margin:auto;overflow:hidden;background:#EAE2CE;box-shadow:0 12px 40px rgba(59,48,40,.16)}
-#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:saturate(.94)}
-.fadeTop{position:absolute;left:0;right:0;top:0;height:150px;background:linear-gradient(180deg,rgba(246,240,226,.96),rgba(246,240,226,.62) 55%,transparent)}
-.fadeBot{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(0deg,rgba(246,240,226,.98),rgba(246,240,226,.75) 55%,transparent)}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:saturate(.85) brightness(1.05)}
+.veil{position:absolute;inset:0;background:rgba(246,240,226,.52)}
 .layer{position:absolute;inset:0;display:none;flex-direction:column}
 .layer.on{display:flex}
 /* HUD */
 .hud{position:relative;z-index:5;padding:14px 16px 0;display:flex;align-items:center;justify-content:space-between}
-.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;display:flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(59,48,40,.06)}
-.pill b{font-weight:600;color:var(--ink)}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--gold);display:inline-block}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;display:flex;align-items:center;gap:7px;box-shadow:0 2px 8px rgba(59,48,40,.06)}
+.pill b{font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block}
 .hudR{display:flex;gap:6px}
-.iconBtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;cursor:pointer;display:grid;place-items:center}
+.iconBtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12px;cursor:pointer;display:grid;place-items:center}
 /* Stage */
-.stage{position:relative;z-index:4;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px 22px}
-.hint{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 13px;font-size:11px;color:var(--sub);text-align:center;max-width:320px;z-index:6;box-shadow:0 2px 8px rgba(59,48,40,.06)}
-.hint b{color:var(--ink);font-weight:600}
-/* Catch zone */
-#zone{position:relative;width:100%;height:230px;margin-bottom:14px}
-#bug{position:absolute;width:58px;height:58px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;cursor:pointer;transition:opacity .2s}
-#bug svg{width:44px;height:44px;filter:drop-shadow(0 3px 3px rgba(59,48,40,.22))}
-#wave{position:absolute;left:50%;top:50%;width:20px;height:20px;border:2px solid rgba(94,122,91,.55);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0}
-#ring{position:absolute;left:50%;top:50%;width:86px;height:86px;border:3px solid var(--gold);border-radius:50%;transform:translate(-50%,-50%) scale(1.6);pointer-events:none;opacity:0}
-#ring.sweet{border-color:var(--sage);box-shadow:0 0 0 4px rgba(94,122,91,.18)}
-#chirp{position:absolute;left:50%;top:50%;width:200px;height:200px;transform:translate(-50%,-50%);pointer-events:none;opacity:0}
+.stage{position:relative;z-index:4;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 18px 20px}
+/* Catch zone as a distinct paper card */
+#zoneWrap{width:100%;background:rgba(252,249,241,.9);border:1px solid var(--line);border-radius:18px;padding:10px 12px 12px;box-shadow:0 6px 20px rgba(59,48,40,.08);margin-bottom:12px}
+.zoneHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.zoneTag{font-size:11px;color:var(--sageD);background:#E6EFE3;border-radius:999px;padding:3px 10px;font-weight:600}
+.zoneWeather{font-size:11px;color:var(--sub)}
+#status{text-align:center;font-size:15px;font-weight:600;color:var(--ink);min-height:26px;display:flex;align-items:center;justify-content:center;gap:6px}
+#status.go{color:var(--sageD)}
+#status.go:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sage)}
+#zone{position:relative;width:100%;height:215px;margin-top:2px}
+#bug{position:absolute;width:70px;height:70px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .2s;background:#F4F0E1;border:2px solid rgba(94,122,91,.35);box-shadow:0 4px 14px rgba(59,48,40,.12)}
+#bug svg{width:54px;height:54px}
+#ring{position:absolute;left:50%;top:50%;width:74px;height:74px;border:3px solid var(--gold);border-radius:50%;transform:translate(-50%,-50%) scale(2.6);pointer-events:none;opacity:0}
+#ring.sweet{border-color:var(--sageD);border-width:4px;box-shadow:0 0 0 5px rgba(94,122,91,.2)}
+#chirp{position:absolute;left:50%;top:50%;width:190px;height:190px;transform:translate(-50%,-50%);pointer-events:none;opacity:0}
 .cageRow{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 8px;width:100%;align-items:center}
-.cageBtn{flex:1;border:1px solid transparent;background:transparent;border-radius:8px;padding:7px 4px;font-size:12px;color:var(--sub);cursor:pointer;text-align:center}
+.cageBtn{flex:1;border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 3px;font-size:12px;color:var(--sub);cursor:pointer;text-align:center}
 .cageBtn.on{background:var(--sage);color:#fff;font-weight:600}
-.cageBtn small{display:block;font-size:10px;opacity:.8;margin-top:1px}
-.catchBtn{width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--sageD);color:#fff;font-size:15px;font-weight:600;padding:13px;cursor:pointer;box-shadow:0 4px 12px rgba(69,96,71,.24)}
-.catchBtn:disabled{opacity:.45;cursor:default}
+.cageBtn small{display:block;font-size:10px;opacity:.85;margin-top:1px}
+.catchBtn{width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--sageD);color:#fff;font-size:16px;font-weight:600;padding:14px;cursor:pointer;box-shadow:0 4px 12px rgba(69,96,71,.24);transition:transform .15s,background .15s}
+.catchBtn.go{background:var(--gold);transform:scale(1.02)}
+.catchBtn:disabled{opacity:.45;cursor:default;transform:none}
 /* Bottom tabs */
 .tabs{position:relative;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:8px 6px 12px}
 .tab{border:0;background:transparent;color:var(--sub);font-size:13px;padding:6px;cursor:pointer;border-radius:8px}
@@ -52,22 +56,33 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
 .panel.on{display:flex}
 .phead{padding:16px 18px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
 .phead h2{margin:0;font-size:17px;font-weight:600}
-.pbody{flex:1;overflow-y:auto;padding:16px 18px 24px}
+.pbody{flex:1;overflow-y:auto;padding:14px 18px 24px}
+.intro{background:#E9F0E4;border:1px solid #CFDDC8;border-radius:12px;padding:10px 13px;font-size:12px;color:var(--sageD);line-height:1.65;margin-bottom:12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-size:13px;color:var(--ink);cursor:pointer}
 .btn.primary{background:var(--sageD);color:#fff;border:0;font-weight:600}
 .btn.gold{background:var(--gold);color:#fff;border:0;font-weight:600}
 .muted{color:var(--sub);font-size:12px}
+/* Tutorial overlay */
+#tutorial{position:absolute;inset:0;z-index:40;background:rgba(59,48,40,.5);display:none;align-items:center;justify-content:center;padding:22px}
+#tutorial.on{display:flex}
+.tutCard{width:100%;max-width:340px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px 20px 18px;box-shadow:0 18px 50px rgba(59,48,40,.3)}
+.tutCard h2{margin:0 0 4px;font-size:20px}
+.tutCard .lead{font-size:13px;color:var(--sageD);font-weight:600;margin-bottom:14px}
+.tutStep{display:flex;gap:10px;align-items:flex-start;margin-bottom:11px;font-size:13px;line-height:1.55}
+.tutNum{flex:0 0 22px;height:22px;border-radius:50%;background:var(--sageD);color:#fff;font-size:12px;display:grid;place-items:center;font-weight:600}
+.tutCard .btn{width:100%;margin-top:8px;padding:12px;font-size:15px}
 /* Reveal modal */
 #reveal{position:absolute;inset:0;z-index:20;background:rgba(59,48,40,.42);display:none;align-items:center;justify-content:center;padding:24px}
 #reveal.on{display:flex}
 .revealCard{width:100%;max-width:320px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center;box-shadow:0 18px 50px rgba(59,48,40,.28)}
-.grade{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:600;margin:6px 0}
-.bugArt{width:96px;height:96px;margin:6px auto 10px;display:grid;place-items:center;background:var(--paper2);border-radius:50%}
-.bugArt svg{width:64px;height:64px}
-.revealCard h3{margin:6px 0 2px;font-size:21px}
+.revealCard h2{margin:0 0 4px;font-size:22px;color:var(--sageD)}
+.grade{display:inline-block;padding:4px 14px;border-radius:999px;font-size:14px;font-weight:600;margin:4px 0;background:#E7EFE3;color:var(--sageD)}
+.bugArt{width:104px;height:104px;margin:8px auto 6px;display:grid;place-items:center;background:var(--paper2);border-radius:50%}
+.bugArt svg{width:70px;height:70px}
+.revealCard h3{margin:4px 0 2px;font-size:21px}
 .tierRow{display:flex;gap:4px;justify-content:center;margin:8px 0}
-.tierRow i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.tierRow i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .tierRow i.f{background:var(--gold)}
 /* Codex grid */
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -82,53 +97,65 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
 <body>
 <div id="app">
   <img id="bg" src="assets/v4/concept-courtyard.png" alt="">
-  <div class="fadeTop"></div>
-  <div class="fadeBot"></div>
+  <div class="veil"></div>
 
   <!-- 抓捕主界面 -->
   <div class="layer on" id="layerCatch">
     <div class="hud">
-      <div class="pill"><span class="dot"></span><span>露水 <b id="dew">0</b></span><span style="opacity:.4">|</span><span>虫院 <b id="lvl">1</b>级</span></div>
+      <div class="pill"><span class="dot"></span><span>露水 <b id="dew">0</b></span></div>
       <div class="hudR">
-        <div class="pill" id="weatherPill">晴</div>
+        <button class="iconBtn" id="helpBtn" title="玩法说明">?</button>
         <button class="iconBtn" id="soundBtn" title="声音">音</button>
       </div>
     </div>
     <div class="stage">
-      <div class="hint" id="hint">听虫鸣辨方位，光圈收至虫身时<b>点虫或抛网</b>；越准，品级越高。</div>
-      <div id="zone">
-        <svg id="chirp" viewBox="0 0 200 200"><circle cx="100" cy="100" r="30" fill="none" stroke="#5E7A5B" stroke-width="2" opacity=".5"/><circle cx="100" cy="100" r="58" fill="none" stroke="#5E7A5B" stroke-width="1.5" opacity=".3"/><circle cx="100" cy="100" r="86" fill="none" stroke="#5E7A5B" stroke-width="1" opacity=".18"/></svg>
-        <div id="wave"></div>
-        <div id="ring"></div>
-        <div id="bug"></div>
+      <div id="zoneWrap">
+        <div class="zoneHead"><span class="zoneTag">草丛 · 虫出没</span><span class="zoneWeather" id="weatherPill">今日：晴</span></div>
+        <div id="status">看好了，虫要出现了…</div>
+        <div id="zone">
+          <svg id="chirp" viewBox="0 0 200 200"><circle cx="100" cy="100" r="30" fill="none" stroke="#5E7A5B" stroke-width="2" opacity=".5"/><circle cx="100" cy="100" r="58" fill="none" stroke="#5E7A5B" stroke-width="1.5" opacity=".3"/><circle cx="100" cy="100" r="86" fill="none" stroke="#5E7A5B" stroke-width="1" opacity=".18"/></svg>
+          <div id="ring"></div>
+          <div id="bug"></div>
+        </div>
       </div>
       <div class="cageRow" id="cageRow"></div>
-      <button class="catchBtn" id="catchBtn">抛 网 捕 捉</button>
+      <button class="catchBtn" id="catchBtn" disabled>等虫出现…</button>
     </div>
     <div class="tabs">
-      <button class="tab on" data-tab="catch">抓捕</button>
-      <button class="tab" data-tab="yard">虫院</button>
-      <button class="tab" data-tab="codex">图鉴 <span id="codexNum">0/36</span></button>
+      <button class="tab on" data-tab="catch">抓虫</button>
+      <button class="tab" data-tab="yard">我的虫院</button>
+      <button class="tab" data-tab="codex">虫谱 <span id="codexNum">0/36</span></button>
     </div>
   </div>
 
   <!-- 虫院 -->
   <div class="panel" id="panelYard">
-    <div class="phead"><h2>我的虫院</h2><button class="btn" data-close>返回</button></div>
+    <div class="phead"><h2>我的虫院</h2><button class="btn" data-close>返回抓虫</button></div>
     <div class="pbody">
-      <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><div><b>露水</b><div class="muted">虫儿越多，露水积得越快</div></div><b id="yardDew" style="font-size:20px;color:var(--sageD)">0</b></div>
-        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="harvestBtn" style="flex:1">一键收获</button><button class="btn gold" id="adDoubleBtn">看视频双倍（演示）</button></div>
+      <div class="intro">你抓到的虫都住在这里，会不停攒「<b>露水</b>」。露水用来扩建院子、换更好的笼子，抓到更稀有的虫。</div>
+      <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><div><b>当前露水</b><div class="muted">虫越多、品级越高，攒得越快</div></div><b id="yardDew" style="font-size:20px;color:var(--sageD)">0</b></div>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="harvestBtn" style="flex:1">收下露水</button><button class="btn gold" id="adDoubleBtn">看视频双倍（演示）</button></div>
       </div>
-      <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><div><b>虫笼格位 <span id="slots">2</span>/6</b><div class="muted" id="upgradeCost">升级费用 40 露水</div></div><button class="btn" id="upgradeBtn">扩建</button></div></div>
+      <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><div><b>虫笼格位 <span id="slots">2</span>/6</b><div class="muted" id="upgradeCost">扩建费用 40 露水</div></div><button class="btn" id="upgradeBtn">扩建</button></div></div>
       <div id="yardList"></div>
     </div>
   </div>
 
-  <!-- 图鉴 -->
+  <!-- 虫谱 -->
   <div class="panel" id="panelCodex">
-    <div class="phead"><h2>虫谱图鉴</h2><button class="btn" data-close>返回</button></div>
-    <div class="pbody"><div class="muted" style="margin-bottom:10px">已发现 <b id="codexCount">0</b> / 36 条 · 同种可刷更高品级</div><div class="grid" id="codexGrid"></div></div>
+    <div class="phead"><h2>虫谱图鉴</h2><button class="btn" data-close>返回抓虫</button></div>
+    <div class="pbody"><div class="intro">每种虫第一次抓到就会记进虫谱，同一只还能刷出更高品级。一共 36 种，慢慢集齐。</div><div class="muted" style="margin-bottom:10px">已发现 <b id="codexCount">0</b> / 36 种</div><div class="grid" id="codexGrid"></div></div>
   </div>
+
+  <!-- 开场引导 -->
+  <div id="tutorial"><div class="tutCard">
+    <h2>欢迎来到《养虫记》</h2>
+    <div class="lead">一句话：抓虫 → 开盒 → 养进院子</div>
+    <div class="tutStep"><span class="tutNum">1</span><span>草丛里会冒出一只虫，<b>只有这只可以点</b>。</span></div>
+    <div class="tutStep"><span class="tutNum">2</span><span>等金色光圈缩到虫身上、变绿时，点<b>「抛网捉它」</b>，越准虫越稀有。</span></div>
+    <div class="tutStep"><span class="tutNum">3</span><span>开盒揭晓虫名和品级，养进虫院自动攒露水，换好笼子抓更稀的虫。</span></div>
+    <button class="btn primary" id="tutOk">开始抓虫</button>
+  </div></div>
 
   <!-- 揭晓弹窗 -->
   <div id="reveal"><div class="revealCard" id="revealCard"></div></div>
@@ -141,24 +168,23 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
   var GRADES=['凡品','良品','上品','珍品','极品','异品','神品'];
   var WEATHERS=['晴','多云','雾','雨','夜'];
   var CAGES=[
-    {id:0,name:'竹笼',cost:0,bonus:0,desc:'基础'},
-    {id:1,name:'藤笼',cost:60,bonus:1,desc:'品级+1概率'},
-    {id:2,name:'大师笼',cost:180,bonus:2,desc:'品级+2概率'}
+    {id:0,name:'竹笼',cost:0,bonus:0,desc:'普通'},
+    {id:1,name:'藤笼',cost:60,bonus:1,desc:'好虫更易出'},
+    {id:2,name:'大师笼',cost:180,bonus:2,desc:'珍稀更易出'}
   ];
-  // 复用 INSECTS.md 的真实虫种与天气偏好
   var SPECIES=[
     ['菜粉蝶','晴',1],['金凤蝶','多云',2],['红蜻蜓','晴',2],
     ['碧伟蜓','晴',2],['豆娘','多云',2],['玉带凤蝶','雾',3],['水黾','晴',1],['龙虱','雨',2],['蜉蝣','雨',2],['萤火虫','夜',3],['斑衣蜡蝉','雾',2],['绿翅蜻蜓','晴',1],
     ['独角仙','晴',2],['锹甲','雨',2],['红珠绢蝶','雾',3],['金步甲','晴',1],['枯叶蛾','雾',2],['天牛','晴',2],['竹节虫','夜',3],['叩头虫','雨',1],['中华虎凤蝶','多云',3],
     ['东亚豆粉蝶','晴',2],['柑橘凤蝶','多云',2],['美凤蝶','雾',3],['七星瓢虫','晴',1],['蟋蟀','夜',2],['螳螂','晴',2],['稻蝗','雨',1],['菜蛾','雾',1],['斑缘豆粉蝶','多云',2]
   ];
-  // 补 6 条地域型变体，共 36 条图鉴，与 INSECTS.md v2.1 口径一致
   var REGIONS=[['水乡型','水乡'],['山野型','山林'],['田野型','田野']];
   REGIONS.forEach(function(r){SPECIES.push(['菜粉蝶·'+r[0],'晴',1]);});
   REGIONS.forEach(function(r){SPECIES.push(['金凤蝶·'+r[0],'多云',2]);});
   var CODEX=SPECIES.map(function(s,i){return {id:i+1,name:s[0],weather:s[1],star:s[2]};});
 
   var KEY='yangchongji_v4_catch_proto';
+  var TUT_KEY='yangchongji_v4_tutorial_v2';
   var S=load();
   function load(){
     try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.dew!==undefined)return d;}catch(e){}
@@ -183,7 +209,6 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
   }
   $('soundBtn').onclick=function(){soundOn=!soundOn;this.textContent=soundOn?'鸣':'静';this.style.background=soundOn?'#E7EFE3':'';if(soundOn)chirp(2);};
 
-  // 虫的写意 SVG（非写实，按类别换色）
   function bugSVG(idx,grade){
     var pal=[['#C9B87A','#9B8A55'],['#7CA98A','#4F7C60'],['#D7A36B','#A87242'],['#8FA7C4','#5C7696'],['#C88E82','#9A5E54']][idx%5];
     var wing = idx%3===0
@@ -196,21 +221,26 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
   }
 
   var cur=null,raf=0,t0=0,state='idle';
+  function setStatus(txt,go){
+    var el=$('status');el.textContent=txt;el.classList.toggle('go',!!go);
+  }
   function weatherTick(){
     if(Date.now()-S.weatherAt>60000){S.weatherAt=Date.now();S.weather=WEATHERS[Math.floor(Math.random()*WEATHERS.length)];save();}
-    $('weatherPill').textContent=S.weather;
+    $('weatherPill').textContent='今日：'+S.weather;
   }
   function pool(){var p=CODEX.filter(function(c){return c.weather===S.weather;});return p.length?p:CODEX;}
   function spawn(){
     cancelAnimationFrame(raf);state='run';
     var p=pool(),sp=p[Math.floor(Math.random()*p.length)];
     var g=Math.min(6,Math.max(0,Math.floor(Math.random()*(2+CAGES[S.cage].bonus))+ (Math.random()<.12?2:0)));
-    var x=14+Math.random()*72, y=62+Math.random()*24;
-    cur={sp:sp,grade:g,x:x,y:y,baseX:x,dur:2200+g*120,perfect:false};
+    var x=18+Math.random()*64, y=26+Math.random()*48;
+    cur={sp:sp,grade:g,x:x,y:y,baseX:x,dur:2600+g*120,perfect:false};
     $('bug').innerHTML=bugSVG(sp.id,g);
     $('bug').style.opacity='1';
-    $('hint').innerHTML='听虫鸣辨方位，光圈收至虫身时<b>点虫或抛网</b>；越准，品级越高。';
     $('catchBtn').disabled=false;
+    $('catchBtn').textContent='等光圈变绿…';
+    $('catchBtn').classList.remove('go');
+    setStatus('虫出现了！等光圈缩到它身上…',false);
     chirp(g);
     t0=performance.now();
     loop(t0);
@@ -218,36 +248,45 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
   function loop(now){
     if(state!=='run')return;
     var e=now-t0, k=Math.min(1,e/cur.dur);
-    cur.x=cur.baseX+Math.sin(e/320)*6;
+    cur.x=cur.baseX+Math.sin(e/340)*5;
     $('bug').style.left=cur.x+'%';$('bug').style.top=cur.y+'%';
-    // 声波提示：品级越高，鸣声越急
     var pulse=(Math.sin(e/(180-cur.grade*14))+1)/2;
     $('chirp').style.left=cur.x+'%';$('chirp').style.top=cur.y+'%';
-    $('chirp').style.opacity=(.25+pulse*.55).toFixed(2);
+    $('chirp').style.opacity=(.2+pulse*.5).toFixed(2);
     $('chirp').style.transform='translate(-50%,-50%) scale('+(0.85+pulse*.25).toFixed(2)+')';
-    // 收紧的时机圈：从 2.0 收到 0.85，虫身约 1.05 时命中甜区
-    var scale=2.0-1.15*k;
+    var scale=2.6-1.65*k;
     $('ring').style.left=cur.x+'%';$('ring').style.top=cur.y+'%';
     $('ring').style.opacity='1';
     $('ring').style.transform='translate(-50%,-50%) scale('+scale.toFixed(3)+')';
-    var sweet=scale>=0.92&&scale<=1.25;
+    var sweet=scale>=0.92&&scale<=1.28;
     $('ring').classList.toggle('sweet',sweet);
     cur.sweet=sweet;
+    if(sweet){
+      setStatus('就是现在！点「抛网捉它」',true);
+      $('catchBtn').textContent='抛 网 捉 它！';
+      $('catchBtn').classList.add('go');
+    }else{
+      setStatus(k<.5?'虫出现了！等光圈缩到它身上…':'再等一下，圈变绿就点…',false);
+      $('catchBtn').textContent='等光圈变绿…';
+      $('catchBtn').classList.remove('go');
+    }
     if(k>=1){miss();return;}
     raf=requestAnimationFrame(loop);
   }
   function miss(){
     state='idle';cancelAnimationFrame(raf);
     $('bug').style.opacity='0';$('ring').style.opacity='0';$('chirp').style.opacity='0';
-    $('hint').innerHTML='它钻进草丛了。稍等片刻，<b>再来一网</b>。';
+    setStatus('它钻进草丛跑掉了，下一只马上来…',false);
     $('catchBtn').disabled=true;
-    setTimeout(function(){if(state==='idle')spawn();},2400);
+    $('catchBtn').textContent='等下一只虫…';
+    $('catchBtn').classList.remove('go');
+    setTimeout(function(){if(state==='idle')spawn();},1800);
   }
   function attempt(){
     if(state!=='run'||!cur)return;
     cancelAnimationFrame(raf);state='idle';
     $('bug').style.opacity='0';$('ring').style.opacity='0';$('chirp').style.opacity='0';
-    $('catchBtn').disabled=true;
+    $('catchBtn').disabled=true;$('catchBtn').classList.remove('go');
     var perfect=cur.sweet;
     var grade=Math.min(6,cur.grade+(perfect?1:0));
     var uid='c'+Date.now()+Math.floor(Math.random()*1000);
@@ -262,14 +301,16 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
   function showReveal(item,perfect,isNew){
     var dots='';for(var i=0;i<=item.grade;i++)dots+='<i class="f"></i>';for(;i<6;i++)dots+='<i></i>';
     $('revealCard').innerHTML=
-      '<div class="muted">'+(isNew?'首次发现 · 录入虫谱':(perfect?'完美收网 · 品级提升':'收网成功'))+'</div>'+
+      '<h2>抓到啦！</h2>'+
+      '<div class="muted">'+(isNew?'第一次抓到，已记进虫谱':(perfect?'刚好收网，品级 +1':'已放进你的虫院'))+'</div>'+
       '<div class="bugArt">'+bugSVG(item.id,item.grade)+'</div>'+
-      '<div class="grade" style="background:#E7EFE3;color:var(--sageD)">'+GRADES[item.grade]+'</div>'+
+      '<div class="grade">'+GRADES[item.grade]+'</div>'+
       '<h3>'+item.name+'</h3>'+
       '<div class="tierRow">'+dots+'</div>'+
-      '<div class="muted">稀有度 '+'★'.repeat(item.star)+' ｜ 偏好 '+CODEX[item.id-1].weather+'</div>'+
-      '<div style="display:flex;gap:8px;margin-top:16px"><button class="btn primary" id="revealOk" style="flex:1">收入虫院</button></div>';
+      '<div class="muted">稀有度 '+'★'.repeat(item.star)+' ｜ 偏好 '+CODEX[item.id-1].weather+'天</div>'+
+      '<div style="display:flex;gap:8px;margin-top:16px"><button class="btn" id="revealYard" style="flex:1">去虫院看看</button><button class="btn primary" id="revealOk" style="flex:1">继续抓虫</button></div>';
     $('reveal').classList.add('on');
+    $('revealYard').onclick=function(){$('reveal').classList.remove('on');document.querySelector('.tab[data-tab="yard"]').click();};
     $('revealOk').onclick=function(){$('reveal').classList.remove('on');spawn();};
   }
   $('bug').onclick=attempt;
@@ -283,21 +324,21 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
     Array.prototype.forEach.call($('cageRow').children,function(b){
       b.onclick=function(){
         var id=+b.dataset.c,c=CAGES[id];
-        if(S.cage<id){if(S.dew<c.cost){toast('露水不足，先收虫院');return;}S.dew-=c.cost;S.cage=id;save();renderHUD();toast('已换'+c.name);}
+        if(S.cage<id){if(S.dew<c.cost){toast('露水不够，先让虫院攒一攒');return;}S.dew-=c.cost;S.cage=id;save();renderHUD();toast('已换上'+c.name);}
         else{S.cage=id;save();renderCages();}
       };
     });
   }
   function renderHUD(){
-    $('dew').textContent=Math.floor(S.dew);$('lvl').textContent=S.slots/2;
+    $('dew').textContent=Math.floor(S.dew);
     $('yardDew').textContent=Math.floor(S.dew);$('slots').textContent=S.slots;
     $('codexNum').textContent=Object.keys(S.caught).length+'/36';
     $('codexCount').textContent=Object.keys(S.caught).length;
-    $('upgradeCost').textContent=S.slots>=6?'已达上限':('升级费用 '+(20+S.slots*10)+' 露水');
+    $('upgradeCost').textContent=S.slots>=6?'已达上限':('扩建费用 '+(20+S.slots*10)+' 露水');
     renderCages();renderYard();renderCodex();
   }
   function renderYard(){
-    if(!S.yard.length){$('yardList').innerHTML='<div class="box muted">虫院还空着，去抓第一只虫吧。</div>';return;}
+    if(!S.yard.length){$('yardList').innerHTML='<div class="box muted">虫院还空着，先去草丛抓第一只虫吧。</div>';return;}
     $('yardList').innerHTML=S.yard.map(function(it){
       var rate=(1+it.grade*0.6).toFixed(1);
       return '<div class="box" style="display:flex;align-items:center;gap:12px;padding:10px 12px"><div style="width:44px;height:44px;border-radius:50%;background:var(--paper2);display:grid;place-items:center">'+bugSVG(it.id,it.grade).replace('<svg ','<svg style="width:34px;height:34px" ')+'</div><div style="flex:1"><b>'+it.name+'</b><div class="muted">'+GRADES[it.grade]+' · 每秒 +'+rate+' 露水</div></div></div>';
@@ -309,19 +350,17 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
       return '<div class="cell '+(g!==undefined?'got':'')+'">'+(g!==undefined?'<span class="g">'+GRADES[g]+'</span>':'<span style="opacity:.45">未发现</span>')+'<span class="n">'+(g!==undefined?c.name:'？？？')+'</span></div>';
     }).join('');
   }
-  // 实时产露水
   setInterval(function(){
     var rate=S.yard.reduce(function(a,it){return a+1+it.grade*.6;},0);
     if(rate>0){S.dew+=rate/2;save();renderHUD();}
     weatherTick();
   },1000);
-  $('harvestBtn').onclick=function(){var v=Math.floor(S.dew);if(v<1){toast('还没有可收获的露水');return;}S.dew-=v;save();renderHUD();toast('收获 '+v+' 露水');};
-  $('adDoubleBtn').onclick=function(){var v=Math.floor(S.dew);if(v<1){toast('演示广告位：先让虫子产一点露水');return;}S.dew+=v;save();renderHUD();toast('演示：双倍收获 +'+v);};
+  $('harvestBtn').onclick=function(){var v=Math.floor(S.dew);if(v<1){toast('还没有可收的露水');return;}S.dew-=v;save();renderHUD();toast('收下 '+v+' 露水');};
+  $('adDoubleBtn').onclick=function(){var v=Math.floor(S.dew);if(v<1){toast('演示广告位：先让虫子攒一点露水');return;}S.dew+=v;save();renderHUD();toast('演示：双倍收获 +'+v);};
   $('upgradeBtn').onclick=function(){
     if(S.slots>=6)return;var cost=20+S.slots*10;
-    if(S.dew<cost){toast('露水不足');return;}S.dew-=cost;S.slots+=2;save();renderHUD();toast('虫院扩建至 '+S.slots+' 格');
+    if(S.dew<cost){toast('露水不够');return;}S.dew-=cost;S.slots+=2;save();renderHUD();toast('虫院扩建到 '+S.slots+' 格');
   };
-  // Tab 切换
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){
     t.onclick=function(){
       Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
@@ -337,7 +376,14 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
       document.querySelector('.tab[data-tab="catch"]').click();
     };
   });
+  function showTutorial(){$('tutorial').classList.add('on');}
+  $('helpBtn').onclick=showTutorial;
+  $('tutOk').onclick=function(){
+    $('tutorial').classList.remove('on');
+    try{localStorage.setItem(TUT_KEY,'1');}catch(e){}
+  };
   weatherTick();renderHUD();spawn();
+  try{if(!localStorage.getItem(TUT_KEY))showTutorial();}catch(e){showTutorial();}
 })();
 </script>
 </body>
