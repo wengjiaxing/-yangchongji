@@ -830,3 +830,9 @@
 - 新增 `tools/build-q-nature.js` 与 `assets/characters/q-nature-sprites.js`：去白底、分格裁边、石岸/荷叶扣亮蓝水底、按 `SCALE.world` 缩放到世界单位，产出 15 张同步解码 RGBA 精灵。
 - `scene2d-pixel.js` 混入 71 棵 Q 版树变体、散布 107 件地面小物件；石岸/荷叶绘于池塘背景层；修正池塘避让范围，避免树长入水面。
 - 新增 `tools/verify-q-nature.js` 9/9 PASS；重建 `index.html`（5.71 MB）。
+
+### 建筑与城市场景统一轻国风（第 4 批，12 精灵）
+- 生成 `Q版轻国风建筑6件.png`（民居/商铺/师门正殿/钟楼/四柱凉亭/城门楼）与 `Q版城墙与摊位6件.png`（矮石城墙/市集货摊/工坊/服装饰品铺/木牌坊/石拱小桥）。
+- 新增 `tools/build-q-buildings.js` 与 `assets/characters/q-building-sprites.js`：12 张按 `SCALE.world` 精确缩放的同步解码 RGBA 精灵，石桥扣亮蓝水底，高清透明切图存 `q-buildings/`。
+- `scene2d-pixel.js` 按规划 id/label 分发 10 类建筑/构件，28 栋建筑、60 段城墙、4 座城门、5 个摊位全部统一青瓦朱漆原木；`q.roof` 不再参与引擎着色，高度 100% 守 `SCALE.world` 标准表。
+- 新增 `tools/verify-q-buildings.js` 10/10 PASS；加固 `verify-player-system` 实战用例（避开安全区随机野怪），重建 `index.html`（5.81 MB）。

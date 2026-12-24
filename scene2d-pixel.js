@@ -150,6 +150,18 @@
     o.x.drawImage(c, 0, 0, o.c.width, o.c.height);
     return o.c;
   }
+  // Q 版轻国风建筑精灵（第 4 批）
+  function qb(key) {
+    var B = window.Q_BUILDING_SPRITES;
+    return (B && B.get) ? B.get(key) : null;
+  }
+  function bldKeyOf(q) {
+    var id = (q && q.id) || '', label = (q && q.label) || '';
+    if (/workshop|weapon/i.test(id + label)) return 'workshop';
+    if (/cloth|jewel/i.test(id + label)) return 'boutique';
+    if (/shop|inn|mystery/i.test(id + label)) return 'shop';
+    return 'home';
+  }
 
   /* ---------------- tile 平铺辅助 ---------------- */
   function fillTileRect(x, name, a, b, w, h) {
@@ -256,34 +268,37 @@
     var wallH = W.human * 1.2;
     for (var gx = WALL_L; gx <= WALL_R; gx += 24) {
       if (Math.abs(gx - PX(900)) < GATE_HALF) continue;
-      add(ART.sprite('wallSeg', wallH, 11), gx, WALL_T, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
-      add(ART.sprite('wallSeg', wallH, 11), gx, WALL_B, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
+      var wallSp = qb('wallSeg') || ART.sprite('wallSeg', wallH, 11);
+      add(wallSp, gx, WALL_T, wallH, decor, { decorKey: 'wall', cityZone: 'wall', qSprite: 'wallSeg' });
+      add(wallSp, gx, WALL_B, wallH, decor, { decorKey: 'wall', cityZone: 'wall', qSprite: 'wallSeg' });
     }
     for (var gz = WALL_T; gz <= WALL_B; gz += 24) {
       if (Math.abs(gz - PZ(665)) < GATE_HALF) continue;
-      add(ART.sprite('wallSeg', wallH, 11), WALL_L, gz, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
-      add(ART.sprite('wallSeg', wallH, 11), WALL_R, gz, wallH, decor, { decorKey: 'wall', cityZone: 'wall' });
+      var wallSp2 = qb('wallSeg') || ART.sprite('wallSeg', wallH, 11);
+      add(wallSp2, WALL_L, gz, wallH, decor, { decorKey: 'wall', cityZone: 'wall', qSprite: 'wallSeg' });
+      add(wallSp2, WALL_R, gz, wallH, decor, { decorKey: 'wall', cityZone: 'wall', qSprite: 'wallSeg' });
     }
     objs.filter(function (q) { return q.type === 'gate'; }).forEach(function (q, i) {
       var a = anchorOf(q), h = W.house * 1.4;
-      add(ART.sprite('gate', h), PX(a.x), PZ(a.y), h, decor, { decorKey: 'gate', cityZone: 'gate', id: q.id });
+      add(qb('cityGate') || ART.sprite('gate', h), PX(a.x), PZ(a.y), h, decor, { decorKey: 'gate', cityZone: 'gate', id: q.id, qSprite: 'cityGate' });
     });
     // 建筑 / 师门殿 / 住宅 / 摊位（NPC 由 rpg.js 通过桥绘制，此处跳过 npcs 层）
     objs.forEach(function (q, idx) {
       if (q.layer === 'npcs') return;
       var a = anchorOf(q), wx = PX(a.x), wz = PZ(a.y), h, sp;
       if (q.type === 'building' || q.type === 'home') {
-        h = q.type === 'building' ? W.house * (1 + (idx % 3) * VAR.houseStep) : W.house * (1 + (idx % 3) * VAR.houseStep);
-        sp = ART.sprite('building', h, idx + 1, q.roof || P.redDark);
-        add(sp, wx, wz, h, houses3d, { cityZone: q.layer, id: q.id, label: q.label });
+        h = W.house * (1 + (idx % 3) * VAR.houseStep);
+        var bk = bldKeyOf(q);
+        sp = scaleToH(qb(bk), h) || ART.sprite('building', h, idx + 1, q.roof || P.redDark);
+        add(sp, wx, wz, h, houses3d, { cityZone: q.layer, id: q.id, label: q.label, qSprite: bk });
       } else if (q.type === 'hall') {
         h = W.hall;
-        sp = ART.sprite('hall', h, idx + 1, q.roof || P.tealDark);
-        add(sp, wx, wz, h, houses3d, { cityZone: 'sect', id: q.id, label: q.label });
+        sp = scaleToH(qb('sectHall'), h) || ART.sprite('hall', h, idx + 1, q.roof || P.tealDark);
+        add(sp, wx, wz, h, houses3d, { cityZone: 'sect', id: q.id, label: q.label, qSprite: 'sectHall' });
       } else if (q.type === 'stall') {
         h = W.house * .55;
-        sp = ART.sprite('stall', h, 1, q.col || P.red);
-        add(sp, wx, wz, h, decor, { decorKey: 'stall', cityZone: 'stalls', id: q.id });
+        sp = scaleToH(qb('stall'), h) || ART.sprite('stall', h, 1, q.col || P.red);
+        add(sp, wx, wz, h, decor, { decorKey: 'stall', cityZone: 'stalls', id: q.id, qSprite: 'stall' });
       } else if (q.type === 'portal') {
         // 传送门地面光环（2D 顶视圆环）
         var pr = T * 2.4, pc = ART.canvas(pr * 2, pr * 2), px = pc.x;
@@ -293,14 +308,14 @@
       }
     });
     // 钟楼地标
-    add(ART.sprite('church', W.church, 99, P.redDark), 72 * T, 24 * T, W.church, houses3d, { cityZone: 'landmark' });
+    add(qb('clockTower') || ART.sprite('church', W.church, 99, P.redDark), 72 * T, 24 * T, W.church, houses3d, { cityZone: 'landmark', qSprite: 'clockTower' });
 
     // 中央广场四柱亭
     var pav = ART.canvas(46, 46), pv = pav.x;
     ART.shadow(pv, 23, 30, 18, 6);
     for (var k = 0; k < 4; k++) { ART.px(pv, P.ink, 7 + (k % 2) * 28, 12 + ((k / 2) | 0) * 16, 4, 22); ART.px(pv, P.redDark, 8 + (k % 2) * 28, 13 + ((k / 2) | 0) * 16, 2, 20); }
     ART.px(pv, P.ink, 2, 8, 42, 10); ART.px(pv, P.tealDark, 3, 9, 40, 8); ART.px(pv, P.goldLight, 21, 4, 4, 5);
-    add(pav.c, PLAZA_C[0], PLAZA_C[1], W.hall, houses3d, { cityZone: 'plaza' });
+    add(qb('pavilion') || pav.c, PLAZA_C[0], PLAZA_C[1], W.hall, houses3d, { cityZone: 'plaza', qSprite: 'pavilion' });
 
     // 参考图式密林与自然物：避开道路/广场/建筑密集区
     function blocked(x, z) {

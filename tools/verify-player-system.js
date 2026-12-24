@@ -148,17 +148,23 @@ const puppeteer = require('puppeteer-core');
   const fight = await p.evaluate(async () => {
     const bosses = window.__rpg.debugBosses().filter(b => !b.dead && b.tier === 'wild');
     if (!bosses.length) return { skip: true };
-    const t = bosses[0];
-    // 把玩家移到怪物身边（安全区外才有战斗）
-    window.__scene3d.setPlayerPos(t.x, t.z);
+    window.__rpg.debugHealPlayer();
     const p0 = window.__rpg.debugPlayerFighter();
     const sumHp = () => window.__rpg.debugBosses().filter(b => !b.dead).reduce((s, b) => s + b.hp, 0);
     const b0 = sumHp();
-    await new Promise(r => setTimeout(r, 2600));
+    // 野怪可能随机刷在城市安全区内（安全区内停战），逐个靠近候选目标直到触发实战
+    let moved = null;
+    for (let i = 0; i < Math.min(4, bosses.length); i++) {
+      const t = bosses[i];
+      window.__scene3d.setPlayerPos(t.x + 8, t.z);
+      moved = { x: t.x + 8, z: t.z };
+      await new Promise(r => setTimeout(r, 900));
+      if (sumHp() < b0) break;
+    }
     const p1 = window.__rpg.debugPlayerFighter();
     const b1 = sumHp();
     window.__scene3d.stopStick && window.__scene3d.stopStick();
-    return { skip: false, p0, p1, bossHp0: b0, bossHp1: b1, moved: { x: t.x, z: t.z } };
+    return { skip: false, p0, p1, bossHp0: b0, bossHp1: b1, moved };
   });
   if (fight.skip) {
     console.log('SKIP 实战（无野怪可测）');
