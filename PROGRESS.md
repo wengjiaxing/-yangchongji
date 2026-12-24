@@ -819,3 +819,8 @@
 - 新增 `tools/build-q-bugs.js` 与 `assets/characters/q-bug-sprites.js`（6 张 ≤32px 同步解码 RGBA 精灵 + `keyOf(sp)` 形态映射），高清透明切图存 `q-bugs/`。
 - `rpg.js` 的 `makeBugTexture(sp, color)` 改画 Q 版虫并保留星级光晕，`makeBugMesh` 传 `sp`；跟随幻兽 / BOSS / 可捕捉宝宝一次全部替换，36 种虫全命中像素精灵，场景零 emoji 残留。
 - 新增 `tools/verify-q-bugs.js` 6/6 PASS；重建 `index.html`（5.64 MB）并全量回归全绿。
+
+### 高频辨识虫 6 只（第 2b 批，12 精灵合并）
+- 生成 `Q版代表虫6只_2.png`（2×3 网格：玉带凤蝶 / 七星瓢虫 / 螳螂 / 锹甲 / 天牛 / 稻蝗），与 2a 同调。
+- `tools/build-q-bugs.js` 改为多批合并导出；`assets/characters/q-bug-sprites.js` 扩至 12 张 ≤32px 同步解码 RGBA 精灵，`keyOf(sp)` 按 rarity + shape + id 细分映射；36 种虫实际使用全部 12 种不同精灵，无 emoji 回退。
+- `tools/verify-q-bugs.js` 扩为 8/8 PASS；重建 `index.html`（5.67 MB），全量回归全绿。

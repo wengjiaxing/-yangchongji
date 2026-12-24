@@ -1,9 +1,10 @@
-// Q 版代表虫精灵库与场景接入契约
+// Q 版代表虫精灵库与场景接入契约（12 只精灵 / 36 虫种映射）
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 const rpgSrc = fs.readFileSync('rpg.js', 'utf8');
 let pass = 0, fail = 0;
 function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++; console.log('  FAIL ' + m); } }
+const BATCH2 = ['yudai', 'piaochong', 'tanglang', 'qiejia', 'tianniu', 'daohuang'];
 
 (async () => {
   const b = await puppeteer.launch({
@@ -32,17 +33,22 @@ function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++
       return { k, w: c.width, h: c.height, opaque };
     });
     const missed = CONFIG.species.filter(s => !QB.get(QB.keyOf(s))).map(s => s.id);
+    const used = new Set(CONFIG.species.map(s => QB.keyOf(s)));
+    const exact = CONFIG.species.filter(s => QB.keys.includes(s.id)).map(s => s.id);
     const boss = window.__rpg.debugBosses().filter(x => !x.dead);
-    return { sprites, missed, species: CONFIG.species.length, boss: boss.length, boss0: boss[0] || null };
+    return { sprites, missed, used: Array.from(used), exact,
+      species: CONFIG.species.length, boss: boss.length, boss0: boss[0] || null };
   });
 
   console.log('=== 1. Q 版代表虫精灵 ===');
-  ok(d.sprites.length === 6, '6 只代表虫精灵（菜粉蝶/金凤蝶/红蜻蜓/独角仙/萤火虫/蟋蟀）');
+  ok(d.sprites.length === 12, '12 只代表虫精灵（首批 6 + 2b 扩产 6）');
   ok(d.sprites.every(x => x.w <= 32 && x.h <= 32 && x.opaque > 60), '全部 ≤32px 且非空');
   console.log('  ' + d.sprites.map(x => x.k + ':' + x.w + 'x' + x.h).join(' '));
 
   console.log('=== 2. 全虫种映射 ===');
   ok(d.missed.length === 0, d.species + ' 种虫全部命中像素精灵（无 emoji 回退，漏 ' + d.missed.length + '）');
+  ok(BATCH2.every(k => d.exact.includes(k)), '2b 六只精确虫种 id 命中专属精灵（不共用代表虫）');
+  ok(d.used.length >= 10, '36 种虫实际使用 ' + d.used.length + ' 种不同精灵（形态多样性 ≥10）');
 
   console.log('=== 3. 场景接入 ===');
   ok(rpgSrc.includes('QB.get(QB.keyOf(sp))') && !rpgSrc.includes('makeBugTexture(sp.emoji'),
