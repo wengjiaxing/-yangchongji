@@ -29,8 +29,8 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
 .playHead b{font-size:14px}
 .playHead span{font-size:11px;color:var(--sub)}
 #playHint{font-size:12px;color:var(--sageD);background:var(--sageL);border-radius:8px;padding:6px 9px;margin-bottom:6px}
-#arena{position:relative;width:100%;height:225px;background:#F2F3E6;border:1px solid #D9DFC9;border-radius:12px;overflow:hidden;cursor:crosshair}
-#arena .deco{position:absolute;inset:0;pointer-events:none;opacity:.45}
+#arena{position:relative;width:100%;height:225px;background:linear-gradient(180deg,#F7F5E9 0%,#E9EEDC 72%,#DDE6CE 100%);border:1px solid #D9DFC9;border-radius:12px;overflow:hidden;cursor:crosshair}
+#actors{position:absolute;inset:0;z-index:1}
 #status{text-align:center;font-size:13px;font-weight:600;color:var(--ink);min-height:24px;margin-top:7px}
 #status.go{color:var(--sageD)}
 #gearRow{width:100%;display:flex;gap:6px;margin-top:8px}
@@ -75,11 +75,19 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
 .bugHero .bugSprite{width:88px;height:88px}
 .zoneItem{position:absolute;border-radius:50%;display:grid;place-items:center;cursor:pointer;user-select:none}
 .zoneItem .bugSprite{width:54px;height:54px;filter:drop-shadow(0 3px 4px rgba(59,48,40,.2))}
-.rock{position:absolute;width:62px;height:50px;border-radius:44% 56% 50% 50%;background:linear-gradient(160deg,#BFB6A6,#8E8678);border:2px solid #756E62;display:grid;place-items:center;cursor:pointer;font-size:19px;color:#5C554A;user-select:none}
-.rock.lift{background:#E9E1CE;transform:scale(.94)}
-.rock.active{box-shadow:0 0 0 4px rgba(198,146,58,.5)}
-#crosshair{position:absolute;width:52px;height:52px;border:2px dashed var(--gold);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0}
-#lamp{position:absolute;left:50%;top:46%;width:44px;height:44px;border-radius:50%;background:var(--goldL);border:2px solid var(--gold);transform:translate(-50%,-50%);display:grid;place-items:center;font-size:20px;pointer-events:none;box-shadow:0 0 26px rgba(198,146,58,.45)}
+#arenaDeco{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.zoneDeco{position:absolute;object-fit:contain;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(59,48,40,.14))}
+.rock{position:absolute;width:70px;height:70px;display:grid;place-items:center;cursor:pointer;user-select:none;z-index:1}
+.rock img{width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(59,48,40,.18));transition:transform .2s,filter .2s}
+.rock.lift img{transform:scale(.86) translateY(-4px);filter:grayscale(.6) brightness(1.15) opacity(.6)}
+.rock.active img{filter:drop-shadow(0 0 8px rgba(198,146,58,.95)) drop-shadow(0 0 3px rgba(198,146,58,.9))}
+#crosshair{position:absolute;width:52px;height:52px;border:2px dashed var(--gold);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0;z-index:3}
+#lamp{position:absolute;left:50%;top:46%;width:56px;height:56px;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none;box-shadow:0 0 30px rgba(198,146,58,.55);border-radius:50%;z-index:2}
+#lamp img{width:100%;height:100%;object-fit:contain}
+.furnIco{width:30px;height:30px;object-fit:contain;flex:0 0 30px;vertical-align:middle}
+.furnHero{width:52px;height:52px;object-fit:contain;flex:0 0 52px}
+.furnStrip{display:flex;align-items:flex-end;justify-content:center;gap:4px;padding:4px 0 2px;height:62px}
+.furnStrip img{height:56px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(59,48,40,.14))}
 #tutorial,#modal{position:absolute;inset:0;z-index:40;background:rgba(59,48,40,.5);display:none;align-items:center;justify-content:center;padding:20px}
 #tutorial.on,#modal.on{display:flex}
 .tutCard{width:100%;max-width:350px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;max-height:90%;overflow-y:auto;box-shadow:0 18px 50px rgba(59,48,40,.3)}
@@ -111,9 +119,9 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
         <div class="playHead"><b id="spotName">桑田</b><span id="spotMeta">晴 · 剩 5 网</span></div>
         <div id="playHint">拖动/点击选择落点，虫跳到那里时抛网</div>
         <div id="arena">
-          <svg class="deco" viewBox="0 0 360 225" preserveAspectRatio="none"><path d="M0 195 Q90 175 180 193 T360 188 L360 225 L0 225Z" fill="#DCE5CF"/><circle cx="42" cy="40" r="18" fill="#E8E2C8"/><circle cx="318" cy="52" r="22" fill="#E8E2C8"/></svg>
+          <div id="arenaDeco"></div>
           <div id="crosshair"></div>
-          <div id="lamp" style="display:none">🏮</div>
+          <div id="lamp" style="display:none"><img src="assets/v4/props/p6.png" alt="引诱灯"></div>
           <div id="actors"></div>
         </div>
         <div id="status">选好网具与诱饵，点「开始这一局」</div>
@@ -137,11 +145,14 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
   <div class="panel" id="panelYard">
     <div class="phead"><h2>我的虫院</h2><button class="btn" data-close>返回抓虫</button></div>
     <div class="pbody">
+      <div class="furnStrip">
+        <img src="assets/v4/props/f7.png" alt="晒虫匾"><img src="assets/v4/props/f1.png" alt="竹编虫笼"><img src="assets/v4/props/f5.png" alt="陶罐虫屋"><img src="assets/v4/props/f8.png" alt="露水陶瓮">
+      </div>
       <div class="intro">虫子按「桑舍／水舍／夜舍」分区住，<b>环境对口产露水更多</b>。喂不同饲料走不同成长；两只虫还能配育出更高品级的下一代。</div>
-      <div class="box"><div class="row" style="justify-content:space-between"><div><b>露水</b><div class="muted" id="dewRate">当前产出速率</div></div><b id="yardDew" style="font-size:20px;color:var(--sageD)">0</b></div>
+      <div class="box"><div class="row" style="justify-content:space-between"><div class="row"><img class="furnHero" src="assets/v4/props/f8.png" alt="露水陶瓮"><div><b>露水</b><div class="muted" id="dewRate">当前产出速率</div></div></div><b id="yardDew" style="font-size:20px;color:var(--sageD)">0</b></div>
         <div class="row" style="margin-top:9px"><button class="btn primary" id="harvestBtn">收下露水（换铜钱）</button><button class="btn gold" id="adBtn">看视频双倍</button></div>
       </div>
-      <div class="box"><b>配育孵化</b><div class="muted" style="margin:3px 0 8px">勾选两只虫 → 产蛋 → 孵化，子代可能比父母高 1 档；双亲放归山林。</div><div id="breedPick" class="muted">尚未选择</div>
+      <div class="box"><div class="row"><img class="furnHero" src="assets/v4/props/f9.png" alt="配育草窝"><div><b>配育孵化</b><div class="muted" style="margin:3px 0 0">勾选两只虫 → 产蛋 → 孵化，子代可能比父母高 1 档；双亲放归山林。</div></div></div><div id="breedPick" class="muted" style="margin-top:6px">尚未选择</div>
         <div class="row" style="margin-top:8px"><button class="btn primary" id="breedBtn" disabled>开始配育</button><button class="btn gold" id="hatchBtn" style="display:none">孵化虫蛋</button></div>
       </div>
       <div id="zonesBox"></div>
@@ -345,6 +356,17 @@ function stopPlay(){
   $('startBtn').disabled=false;$('startBtn').textContent='开始这一局（5 网）';
 }
 function msg(t,go){var e=$('status');e.textContent=t;e.classList.toggle('go',!!go);}
+function propImg(n,style){return '<img class="zoneDeco" src="assets/v4/props/p'+n+'.png" alt="" style="'+style+'">';}
+function arenaDeco(spot){
+  var m={
+    field:[[1,'left:-10px;bottom:-14px;width:118px'],[8,'right:-8px;bottom:-16px;width:106px'],[1,'right:10px;top:4px;width:58px;opacity:.6']],
+    stream:[[2,'left:-12px;bottom:-18px;width:136px'],[9,'right:-8px;bottom:-14px;width:124px']],
+    oldhouse:[[3,'left:-12px;bottom:-18px;width:92px'],[1,'right:-8px;bottom:-14px;width:92px']],
+    bamboo:[[4,'left:-6px;top:-8px;width:88px'],[4,'right:-6px;top:-8px;width:88px;transform:scaleX(-1)'],[1,'left:-8px;bottom:-14px;width:96px']],
+    market:[[5,'left:-6px;bottom:-14px;width:112px'],[6,'right:8px;bottom:6px;width:60px;opacity:.9']]
+  }[spot]||[];
+  $('arenaDeco').innerHTML=m.map(function(x){return propImg(x[0],x[1]);}).join('')+propImg(7,'right:6px;top:6px;width:52px;opacity:.72');
+}
 function setupSpot(){
   var sp=SPOTS.filter(function(x){return x.id===S.spot;})[0];
   $('spotName').textContent=sp.name+' · '+sp.way;
@@ -352,6 +374,7 @@ function setupSpot(){
   $('playHint').textContent=sp.hint;
   msg('选好网具与诱饵，点「开始这一局」',false);
   stopPlay();
+  arenaDeco(S.spot);
 }
 function useNet(){
   play.nets--;save();
@@ -467,14 +490,14 @@ function startOldRound(){
   msg('听哪块石头下面在叫（波纹最亮），翻它！',false);
   var rocks=[];
   for(var i=0;i<5;i++){
-    var r=document.createElement('div');r.className='rock';r.textContent='石';
+    var r=document.createElement('div');r.className='rock';r.innerHTML='<img src="assets/v4/props/p3.png" alt="青石">';
     r.style.left=(6+i*19)+'%';r.style.top=(38+(i%2)*16)+'%';
     r.onclick=function(){
       if(!play.active)return;
       var k=+this.dataset.i;
       useNet();
       if(k===idx){play.combo++;stopPlay();showCatch(bug);}
-      else{this.classList.add('lift');this.textContent='空';msg('空的，声音来自别处…',false);
+      else{this.classList.add('lift');msg('空的，声音来自别处…',false);
         setTimeout(function(){if(play.nets>0&&play.active)startOldRound();},650);}
     };
     r.dataset.i=i;$('actors').appendChild(r);rocks.push(r);
@@ -554,14 +577,15 @@ $('arena').onmouseleave=function(){$('crosshair').style.opacity='0';};
 var breedSel=[];
 function renderYard(){
   var html='';
+  var zoneFurn={mulberry:1,water:3,night:5};
   ZONES.forEach(function(z){
     var list=S.yard.filter(function(it){return it.zone===z.id;});
-    html+='<div class="box"><div class="row" style="justify-content:space-between"><b>'+z.name+'</b><span class="muted">'+z.hint+' · '+list.length+' 只</span></div>';
+    html+='<div class="box"><div class="row" style="justify-content:space-between"><div class="row"><img class="furnIco" src="assets/v4/props/f'+zoneFurn[z.id]+'.png" alt=""><b>'+z.name+'</b></div><span class="muted">'+z.hint+' · '+list.length+' 只</span></div>';
     if(!list.length){html+='<div class="muted" style="margin-top:6px">空着，把'+z.hint.replace('舒适','')+'的虫放进来</div>';}
     list.forEach(function(it){
       var food=['桑叶','蜜露','小虫'][it.food||0];
       var rate=((1+it.grade*.5)*(CODEX[it.id-1].zone===it.zone?1.4:.6)).toFixed(1);
-      html+='<div class="divider"></div><div class="row"><div class="bugIco">'+bugSVG(it.id-1,it.grade)+'</div><div style="flex:1"><b>'+it.name+'</b> <span class="badge">'+GRADES[it.grade]+'</span><div class="muted">'+food+'喂养 · 每秒 +'+rate+' 露水</div></div>'+
+      html+='<div class="divider"></div><div class="row"><div class="bugIco">'+bugSVG(it.id-1,it.grade)+'</div><div style="flex:1"><b>'+it.name+'</b> <span class="badge">'+GRADES[it.grade]+'</span><div class="muted"><img class="furnIco" style="width:18px;height:18px;flex:0 0 18px" src="assets/v4/props/f'+[2,4,6][it.food||0]+'.png" alt=""> '+food+'喂养 · 每秒 +'+rate+' 露水</div></div>'+
         '<div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm" data-zone="'+it.uid+'">换区</button><button class="btn sm" data-food="'+it.uid+'">换饲料</button><button class="btn sm" data-sell="'+it.uid+'">卖</button>'+
         '<button class="btn sm '+(breedSel.indexOf(it.uid)>=0?'primary':'')+'" data-breed="'+it.uid+'">'+(breedSel.indexOf(it.uid)>=0?'已选':'配育')+'</button></div></div>';
     });
