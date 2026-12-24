@@ -62,14 +62,19 @@ html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5
 .row{display:flex;align-items:center;gap:10px}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;background:var(--sageL);color:var(--sageD);font-weight:600}
 .badge.g{background:var(--goldL);color:#8A601D}
-.bugIco{width:38px;height:38px;border-radius:50%;background:var(--paper2);display:grid;place-items:center;flex:0 0 38px}
-.bugIco svg{width:30px;height:30px}
+.bugIco{width:40px;height:40px;border-radius:50%;background:var(--paper2);display:grid;place-items:center;flex:0 0 40px}
+.bugIco .bugSprite{width:36px;height:36px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .cell{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 4px;text-align:center;font-size:10px;color:var(--sub);min-height:58px}
 .cell.got{border-color:var(--sage);color:var(--ink)}
 .cell .n{display:block;font-size:11px;font-weight:600;margin-top:3px}
+.cell .bugSprite{width:38px;height:38px}
+.cell:not(.got) .bugSprite{filter:grayscale(1) brightness(.35) opacity(.22)}
+.bugSprite{object-fit:contain;display:block;pointer-events:none}
+.bugHero{width:96px;height:96px;margin:8px auto;border-radius:50%;background:var(--paper2);display:grid;place-items:center}
+.bugHero .bugSprite{width:88px;height:88px}
 .zoneItem{position:absolute;border-radius:50%;display:grid;place-items:center;cursor:pointer;user-select:none}
-.zoneItem svg{width:44px;height:44px;pointer-events:none}
+.zoneItem .bugSprite{width:54px;height:54px;filter:drop-shadow(0 3px 4px rgba(59,48,40,.2))}
 .rock{position:absolute;width:62px;height:50px;border-radius:44% 56% 50% 50%;background:linear-gradient(160deg,#BFB6A6,#8E8678);border:2px solid #756E62;display:grid;place-items:center;cursor:pointer;font-size:19px;color:#5C554A;user-select:none}
 .rock.lift{background:#E9E1CE;transform:scale(.94)}
 .rock.active{box-shadow:0 0 0 4px rgba(198,146,58,.5)}
@@ -234,16 +239,23 @@ function load(){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function $(id){return document.getElementById(id);}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('on');},1900);}
+var SPRITE_NAMES=['金边粉蝶','圆甲虫','蓝豆娘','绿蟋蟀','小螳螂','萤火虫','七星瓢虫','小蜜蜂','花天牛'];
+function bugSprite(idx){
+  var n=CODEX[idx]?CODEX[idx].name:'';
+  if(n.indexOf('瓢虫')>=0)return 6;
+  if(n.indexOf('萤火虫')>=0)return 5;
+  if(n.indexOf('螳螂')>=0)return 4;
+  if(n.indexOf('蟋蟀')>=0||n.indexOf('稻蝗')>=0||n.indexOf('竹节虫')>=0)return 3;
+  if(n.indexOf('天牛')>=0)return 8;
+  if(n.indexOf('蜡蝉')>=0||n.indexOf('蜜蜂')>=0)return 7;
+  if(n.indexOf('蝶')>=0||n.indexOf('蛾')>=0)return 0;
+  if(n.indexOf('蜓')>=0||n.indexOf('豆娘')>=0||n.indexOf('黾')>=0||n.indexOf('蜉蝣')>=0)return 2;
+  return 1;
+}
 function bugSVG(idx,grade){
-  var pal=[['#C9B87A','#9B8A55'],['#7CA98A','#4F7C60'],['#D7A36B','#A87242'],['#8FA7C4','#5C7696'],['#C88E82','#9A5E54']][idx%5];
-  var cat=CODEX[idx]?CODEX[idx].cat:'蝶';
-  var wing = cat==='蝶'
-    ? '<ellipse cx="22" cy="20" rx="12" ry="14" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><ellipse cx="42" cy="20" rx="12" ry="14" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><path d="M32 16v30" stroke="#3B3028" stroke-width="1.8"/>'
-    : cat==='水蜓'
-    ? '<ellipse cx="32" cy="30" rx="7" ry="20" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><ellipse cx="20" cy="22" rx="9" ry="5" fill="#F4F0E1" stroke="#3B3028" stroke-width="1.2"/><ellipse cx="44" cy="22" rx="9" ry="5" fill="#F4F0E1" stroke="#3B3028" stroke-width="1.2"/>'
-    : '<ellipse cx="32" cy="30" rx="14" ry="17" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><path d="M32 13v34M20 26h24" stroke="'+pal[1]+'" stroke-width="1.4"/>';
-  var glow=grade>=4?'<circle cx="32" cy="32" r="29" fill="none" stroke="#C6923A" stroke-width="2" opacity=".75"/>':'';
-  return '<svg viewBox="0 0 64 64">'+glow+wing+'<circle cx="28" cy="12" r="2" fill="#3B3028"/><circle cx="36" cy="12" r="2" fill="#3B3028"/></svg>';
+  var k=bugSprite(idx);
+  var fx=grade>=4?'filter:drop-shadow(0 0 7px rgba(214,160,66,.9)) drop-shadow(0 3px 4px rgba(59,48,40,.2))':'';
+  return '<img class="bugSprite" src="assets/v4/bugs/bug-'+k+'.png" alt="'+SPRITE_NAMES[k]+'" style="'+fx+'">';
 }
 function modal(html){$('modalBody').innerHTML=html;$('modal').classList.add('on');}
 function closeModal(){$('modal').classList.remove('on');}
@@ -367,7 +379,7 @@ function showCatch(bug,extra){
   var isNew=Object.keys(S.caught).length===1;
   var dots='';for(var i=0;i<=bug.grade;i++)dots+='<i class="f"></i>';for(;i<6;i++)dots+='<i></i>';
   modal('<h2>抓到啦！</h2><div class="muted">'+(isNew?'第一次抓到，已记进虫谱':(play.combo>=2?('连击 ×'+play.combo+'，品级加成'):'这一网没白出'))+'</div>'+
-    '<div style="width:88px;height:88px;margin:8px auto;border-radius:50%;background:var(--paper2);display:grid;place-items:center">'+bugSVG(bug.id-1,bug.grade)+'</div>'+
+    '<div class="bugHero">'+bugSVG(bug.id-1,bug.grade)+'</div>'+
     '<div class="badge g">'+GRADES[bug.grade]+'</div><h3 style="margin:6px 0 2px;font-size:20px">'+bug.name+'</h3>'+
     '<div class="tierRow">'+dots+'</div><div class="muted">稀有度 '+'★'.repeat(bug.star)+' · 适合 '+ZONES.filter(function(z){return z.id===bug.zone;})[0].name+'</div>'+
     '<div style="display:flex;gap:7px;margin-top:14px"><button class="btn primary" id="mKeep" style="flex:1">收进虫院</button><button class="btn" id="mRelease" style="flex:1">放生（+声望）</button><button class="btn" id="mSell">卖出</button></div>'+
@@ -609,7 +621,7 @@ $('hatchBtn').onclick=function(){
   var bug={id:sp.id,name:sp.name,grade:e.grade,star:sp.star,cat:sp.cat,zone:sp.zone,spot:sp.spot,uid:'u'+Date.now()};
   S.yard.unshift(bug);S.caught[sp.id]=Math.max(S.caught[sp.id]||0,e.grade);S.egg=null;
   save();renderHUD();
-  modal('<h2>孵出来啦！</h2><div class="muted">'+e.from+' 的后代</div><div style="width:88px;height:88px;margin:8px auto;border-radius:50%;background:var(--paper2);display:grid;place-items:center">'+bugSVG(sp.id-1,e.grade)+'</div><div class="badge g">'+GRADES[e.grade]+'</div><h3>'+sp.name+'</h3><button class="btn primary" id="mHatchOk" style="width:100%;margin-top:14px">收进虫院</button>');
+  modal('<h2>孵出来啦！</h2><div class="muted">'+e.from+' 的后代</div><div class="bugHero">'+bugSVG(sp.id-1,e.grade)+'</div><div class="badge g">'+GRADES[e.grade]+'</div><h3>'+sp.name+'</h3><button class="btn primary" id="mHatchOk" style="width:100%;margin-top:14px">收进虫院</button>');
   $('mHatchOk').onclick=closeModal;
 };
 
@@ -680,7 +692,9 @@ function renderQuests(){
 function renderCodex(){
   $('codexGrid').innerHTML=CODEX.map(function(c){
     var g=S.caught[c.id];
-    return '<div class="cell '+(g!==undefined?'got':'')+'">'+(g!==undefined?'<span class="badge g">'+GRADES[g]+'</span>':'<span style="opacity:.45">未发现</span>')+'<span class="n">'+(g!==undefined?c.name:'？？？')+'</span>'+(g===undefined?'<div class="muted">'+c.weather+' · '+SPOTS.filter(function(s){return s.id===c.spot;})[0].name+'</div>':'')+'</div>';
+    return '<div class="cell '+(g!==undefined?'got':'')+'">'+(g!==undefined?'<span class="badge g">'+GRADES[g]+'</span>':'<span style="opacity:.45">未发现</span>')+
+      '<div style="height:40px;display:grid;place-items:center;margin-top:3px">'+bugSVG(c.id-1,g||0)+'</div>'+
+      '<span class="n">'+(g!==undefined?c.name:'？？？')+'</span>'+(g===undefined?'<div class="muted">'+c.weather+' · '+SPOTS.filter(function(s){return s.id===c.spot;})[0].name+'</div>':'')+'</div>';
   }).join('');
 }
 /* 诱饵补货入口（交易摊） */
