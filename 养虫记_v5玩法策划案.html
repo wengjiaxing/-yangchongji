@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《养虫记》v5 玩法策划案 · 完整流程与交互</title>
+<style>
+:root{--bg:#FBF9F4;--paper:#FFFDF8;--sage:#6E8B6F;--sageD:#557359;--sageL:#EAF1E6;--gold:#C79A4B;--goldL:#FBF3DF;--ink:#3B3028;--sub:#7E7469;--line:#E7E0D2;--red:#C86A5B;--shadow:0 4px 18px rgba(78,66,48,.07)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;line-height:1.7;font-size:14px}
+.layout{display:flex;min-height:100vh}
+nav{width:210px;flex:0 0 210px;background:var(--paper);border-right:1px solid var(--line);padding:26px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+nav .brand{font-size:17px;font-weight:700;letter-spacing:.5px;margin-bottom:4px}
+nav .brand small{display:block;font-size:11px;color:var(--sub);font-weight:400;margin-top:4px}
+nav a{display:block;padding:7px 10px;border-radius:8px;color:var(--sub);text-decoration:none;font-size:13px;margin-top:2px}
+nav a:hover,nav a.on{background:var(--sageL);color:var(--sageD);font-weight:600}
+main{flex:1;min-width:0;padding:38px 48px 90px;max-width:1180px}
+header.hero{background:linear-gradient(135deg,#EAF1E6 0%,#FBF3DF 100%);border:1px solid var(--line);border-radius:20px;padding:34px 38px;position:relative;overflow:hidden}
+header.hero:before{content:"";position:absolute;right:-40px;top:-40px;width:220px;height:220px;border-radius:50%;background:rgba(199,154,75,.12)}
+.hero .tag{display:inline-block;background:var(--sageD);color:#fff;font-size:11px;padding:3px 10px;border-radius:99px;letter-spacing:1px}
+.hero h1{margin:12px 0 8px;font-size:30px;line-height:1.3}
+.hero p{margin:0;color:var(--sub);max-width:720px}
+.hero .meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+.chip{background:var(--paper);border:1px solid var(--line);padding:4px 12px;border-radius:99px;font-size:12px;color:var(--sageD)}
+section{margin-top:48px;scroll-margin-top:24px}
+h2{font-size:22px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+h2 .num{background:var(--sage);color:#fff;font-size:12px;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+h2+.lead{color:var(--sub);margin:0 0 20px}
+h3{font-size:16px;margin:26px 0 10px;color:var(--sageD)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 22px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:900px){.g2,.g3,.g5{grid-template-columns:1fr}nav{display:none}main{padding:24px 18px}}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+th{background:var(--sageL);color:var(--sageD);text-align:left;padding:10px 12px;font-weight:600;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#FCFBF7}
+.bad{color:var(--red);font-weight:600}
+.good{color:var(--sageD);font-weight:600}
+.kv{display:flex;gap:8px;margin:5px 0;font-size:13px}
+.kv b{color:var(--sageD);min-width:56px;flex:0 0 56px}
+.kv span{color:var(--ink)}
+.flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:14px 0}
+.flow .node{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:12px 14px;min-width:132px;flex:1;box-shadow:var(--shadow)}
+.flow .node b{display:block;color:var(--sageD);font-size:13px;margin-bottom:4px}
+.flow .node span{font-size:12px;color:var(--sub)}
+.flow .arr{align-self:center;color:var(--gold);font-weight:700;font-size:18px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;background:var(--sageL);color:var(--sageD);margin:2px 3px 2px 0}
+.pill.g{background:var(--goldL);color:#9A7128}
+.pill.r{background:#FBEAE6;color:var(--red)}
+.screen{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 20px;box-shadow:var(--shadow)}
+.screen .st{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.screen .sid{background:var(--gold);color:#fff;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:700}
+.screen .st b{font-size:15px}
+.screen ul{margin:6px 0;padding-left:18px}
+.screen li{margin:4px 0;font-size:13px}
+.timeline{border-left:2px solid var(--sageL);padding-left:20px;margin-left:8px}
+.tl{position:relative;margin-bottom:16px}
+.tl:before{content:"";position:absolute;left:-26px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--sage);border:2px solid var(--paper)}
+.tl b{color:var(--sageD)}
+.note{background:var(--goldL);border-left:4px solid var(--gold);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;color:#6E5423}
+.warn{background:#FBEAE6;border-left:4px solid var(--red);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;color:#8B4438}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:var(--sub);font-size:12px}
+code{background:#F1EEE6;padding:1px 5px;border-radius:4px;font-size:12px;color:#6A533F}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">《养虫记》v5 策划案<small>BMAD · John (PM) × Sally (UX)<br>2026-12-24 · 待评审</small></div>
+  <a href="#s0" class="on">0 · 先说结论</a>
+  <a href="#s1">1 · v4 病根诊断</a>
+  <a href="#s2">2 · 定位与四大支柱</a>
+  <a href="#s3">3 · 三层核心循环</a>
+  <a href="#s4">4 · 逐屏流程与交互</a>
+  <a href="#s5">5 · 五套抓法判定</a>
+  <a href="#s6">6 · 虫院 · 18 件家具</a>
+  <a href="#s7">7 · 12 章手账</a>
+  <a href="#s8">8 · 虫会 · 委托 · 图鉴</a>
+  <a href="#s9">9 · 首次 10 分钟脚本</a>
+  <a href="#s10">10 · 待你拍板 & 下一步</a>
+</nav>
+<main>
+
+<header class="hero" id="s0">
+  <span class="tag">GAME DESIGN · v5.0</span>
+  <h1>把「点按钮」改成「过完一个有虫子的夏天」</h1>
+  <p>不推倒美术、不改已完工的微信工程骨架。只重做玩法骨架：一局有目标有结算的采集小游戏、会回应你的虫院、12 章把内容从开始铺到结束的手账。</p>
+  <div class="meta">
+    <span class="chip">36 虫手绘复用</span><span class="chip">18 件道具全部激活</span><span class="chip">5 地点 × 5 套独立判定</span><span class="chip">主包仍 ≤1.5 MB</span>
+  </div>
+</header>
+
+<section id="s1">
+  <h2><span class="num">1</span>v4 到底哪里不好玩（代码级证据）</h2>
+  <p class="lead">不是「手感没调好」，是七处结构性空洞；所以再怎么加按钮都觉得没内容。</p>
+  <table>
+    <thead><tr><th style="width:160px">你的感受</th><th>代码事实</th><th>结构性问题</th></tr></thead>
+    <tbody>
+      <tr><td class="bad">点来点去都一样</td><td><code>newBug()</code> 随机抽虫，<code>rollGrade()</code> 只由网具上限决定</td><td>操作不影响结果，练不出手感</td></tr>
+      <tr><td class="bad">不知道这局要干嘛</td><td>抓到 1 只就 <code>stopPlay()</code> 弹窗，5 网用完只提示「重新开始」</td><td>没有局内目标、局末结算、高潮</td></tr>
+      <tr><td class="bad">玩三分钟就空了</td><td><code>defaultState()</code> 固定 3 条委托，<code>checkQuests()</code> 从不补发</td><td>主线在第 3 分钟永久断掉</td></tr>
+      <tr><td class="bad">虫会像跟空气比</td><td>对手分 <code>25 + showWin*12</code> 硬编码</td><td>没有对手、没有策略、输赢无感</td></tr>
+      <tr><td class="bad">虫院养的是数字</td><td><code>dewRateOf()</code> 自动产露水；18 件手绘家具未接入玩法</td><td>虫与摆设都不承载玩法，美术白做</td></tr>
+      <tr><td class="bad">关掉就不想回来</td><td>无离线收益、无每日目标、无章节、无剧情</td><td>零回访钩子</td></tr>
+      <tr><td class="bad">36 种其实没 36 种</td><td>31–36 号是「菜粉蝶/金凤蝶 × 水乡/山野/田野型」换名</td><td>后半程收集是复制粘贴</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>结论：</b>36 虫精灵、18 件道具、5 个场景、Canvas 工程全部保留；要重做的是「玩法骨架 + 内容编排」。这不是再搬一次工程，也不是重画美术。</div>
+</section>
+
+<section id="s2">
+  <h2><span class="num">2</span>v5 定位与四大玩法支柱</h2>
+  <p class="lead">每一条支柱都绑一个可验收信号，不再用「应该挺有趣」糊弄过去。</p>
+  <div class="grid g2">
+    <div class="card"><b>一句话定位</b><div style="color:var(--sub);margin-top:6px">在乡下过完一个有虫子的夏天——白天按不同手法抓虫，傍晚回院子安顿它们，一页页写完《虫事手账》。</div><div style="margin-top:10px"><span class="pill">休闲收集</span><span class="pill">轻经营</span><span class="pill">3–8 分钟/次</span></div></div>
+    <div class="card"><b>为什么加「露珠瓶（体力）」</b><div style="color:var(--sub);margin-top:6px">v4 无限点反而没有「这局要珍惜」的感觉。改为 5 瓶、12 分钟回 1 瓶、一局消耗 1 瓶：每局有分量，且天然形成回访理由。</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><span class="pill">支柱 1</span> <b>手感即收获</b><div class="kv"><b>做法</b><span>5 套独立判定；网具定上限、精准与连击定实际品级；每局 S/A/B/C 评级</span></div><div class="kv"><b>信号</b><span>熟练玩家平均品级 ≥ 新手 +1.2 档，空网率降到 &lt;15%</span></div></div>
+    <div class="card"><span class="pill">支柱 2</span> <b>揭晓的惊喜</b><div class="kv"><b>做法</b><span>「天气 × 地点 × 诱饵」可解线索；新收录金卡 + 虫语故事；挑卵与配育</span></div><div class="kv"><b>信号</b><span>首 10 分钟 ≥3 次新收录，前 3 天每天有新发现</span></div></div>
+    <div class="card"><span class="pill">支柱 3</span> <b>院子是我的</b><div class="kv"><b>做法</b><span>18 件家具摆进 3×3 格 + 相邻共鸣；虫有饱食/心情/亲近 + 4 种互动；配育地域变异</span></div><div class="kv"><b>信号</b><span>首日 ≥1 次摆放、≥3 次互动；首周 ≥1 次配育</span></div></div>
+    <div class="card"><span class="pill">支柱 4</span> <b>每天有奔头</b><div class="kv"><b>做法</b><span>12 章手账 + 每日虫事历 + 每周主题虫会 + 离线「你不在时」结算卡</span></div><div class="kv"><b>信号</b><span>首日完成第 1 章；D1 回访目标 ≥35%；第 7 天仍有目标没做完</span></div></div>
+  </div>
+</section>
+
+<section id="s3">
+  <h2><span class="num">3</span>三层核心循环</h2>
+  <p class="lead">短循环给爽点，中循环给占有感，长循环给「从开始到结束」。</p>
+  <h3>短循环 · 3 分钟一局</h3>
+  <div class="flow">
+    <div class="node"><b>看目标条</b><span>今天要抓什么、差多少</span></div><div class="arr">→</div>
+    <div class="node"><b>选地点/网/饵</b><span>消耗 1 露珠瓶</span></div><div class="arr">→</div>
+    <div class="node"><b>5 网 / 45 秒</b><span>预判·连击·辨声·接落</span></div><div class="arr">→</div>
+    <div class="node"><b>S2 结算卡</b><span>评级·新收录·目标打勾</span></div><div class="arr">→</div>
+    <div class="node"><b>收进虫院</b><span>去安顿它</span></div>
+  </div>
+  <h3>中循环 · 虫院经营</h3>
+  <div class="flow">
+    <div class="node"><b>安顿新虫</b><span>选区·喂食·轻抚</span></div><div class="arr">→</div>
+    <div class="node"><b>摆家具</b><span>18 件功能 + 相邻共鸣</span></div><div class="arr">→</div>
+    <div class="node"><b>收露水/孵化</b><span>在线+离线，可看视频双倍</span></div><div class="arr">→</div>
+    <div class="node"><b>备赛/配育/交委托</b><span>养的虫派上用场</span></div><div class="arr">→</div>
+    <div class="node"><b>手账翻页</b><span>解锁新地点</span></div>
+  </div>
+  <h3>长循环 · 一整个夏天</h3>
+  <div class="flow">
+    <div class="node"><b>12 章手账</b><span>每章剧情+目标+结算</span></div><div class="arr">→</div>
+    <div class="node"><b>36 图鉴 + 6 变异</b><span>线索收集 + 虫语</span></div><div class="arr">→</div>
+    <div class="node"><b>每周主题虫会</b><span>赛题轮换 + 段位</span></div><div class="arr">→</div>
+    <div class="node"><b>夏末虫事展</b><span>总结页，之后自由经营</span></div>
+  </div>
+  <div class="note"><b>关键改动：</b>顶部常驻「手账目标条」（当前章节 + 进度 + 一句话「下一步：去桑田抓 1 只蝶」，点一下直达对应地点）。玩家任何时候都知道自己该干嘛。</div>
+</section>
+
+<section id="s4">
+  <h2><span class="num">4</span>逐屏流程与交互（10 屏 + 4 弹窗）</h2>
+  <p class="lead">每一屏都写清：为什么来、能做什么、怎么判定、给什么反馈、异常怎么办、下一步去哪。</p>
+  <div class="grid g2">
+    <div class="screen"><div class="st"><span class="sid">S0</span><b>开场手账 · 仅首次</b></div>
+      <div class="kv"><b>可见</b><span>封面《虫事手账·夏》＋「外婆把竹网递给你：去桑田看看吧」＋「翻开第一页」</span></div>
+      <div class="kv"><b>判定</b><span>点击写 tutorial 存档，进 S1；手把手气泡「点开始这一局」</span></div>
+      <div class="kv"><b>反馈</b><span>翻页 0.4s + 目标条滑入</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S1</span><b>采集场 · 5 地点共用壳</b></div>
+      <div class="kv"><b>可见</b><span>地点胶囊、天气、本局目标、画布、网具3档、诱饵3档+补货、主按钮</span></div>
+      <div class="kv"><b>判定</b><span>5 网 / 45 秒；命中与空网都扣 1 网；用完即进 S2</span></div>
+      <div class="kv"><b>异常</b><span>瓶=0 灰显并告知恢复时间；诱饵=0 高亮补货；中途切 Tab 冻结 30s</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S2</span><b>局末结算卡 · 全新</b></div>
+      <div class="kv"><b>判定</b><span>S=抓满5且连击≥3且含新收录；A=≥4只或连击≥3；B=≥2只；C=其余</span></div>
+      <div class="kv"><b>反馈</b><span>盖章动画＋逐张翻收获卡＋S 级额外铜钱20/声望1</span></div>
+      <div class="kv"><b>下一步</b><span>「收进虫院」→S3；「再开一局」→扣 1 瓶直接开局</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S3</span><b>虫院 · 从提款机改成会回应</b></div>
+      <div class="kv"><b>可见</b><span>3×3 庭院格、虫在格内活动、露水条、共鸣提示、虫列表三条状态</span></div>
+      <div class="kv"><b>交互</b><span>喂食(2露)/喷水(1露)/轻抚/陪玩；亲近满 100 解锁「虫语」；收露水 2:1 兑铜钱</span></div>
+      <div class="kv"><b>异常</b><span>满 12 只提示放生；广告 <code>isEnded!==true</code> 不发奖且幂等</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S4</span><b>家具摆放与共鸣 · 全新</b></div>
+      <div class="kv"><b>交互</b><span>家具箱选一件 → 点格放置 / 移动 / 收起；相邻格亮绿框预览共鸣</span></div>
+      <div class="kv"><b>反馈</b><span>落影下弹 + 共鸣柔光虚线常驻 + 「新共鸣：蝶舞！」</span></div>
+      <div class="kv"><b>边界</b><span>格已占先收起；未拥有显示具体获取途径，不静默灰掉</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S5</span><b>虫事手账 · 主线所在</b></div>
+      <div class="kv"><b>可见</b><span>12 章目录、当前章剧情 2–3 句、3–5 个目标带「去哪」直达、每日虫事历</span></div>
+      <div class="kv"><b>判定</b><span>事件驱动自动打勾；每日 3 事全成盖 1 印章，连 3/7 天额外奖</span></div>
+      <div class="kv"><b>反馈</b><span>打勾划掉＋轻铃＋目标条+1；章满整页金边「翻到下一页」</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S6</span><b>虫会 · 主题赛可备赛</b></div>
+      <div class="kv"><b>可见</b><span>本周赛题＋权重＋对手三只虫公开信息＋我方初展/中展/压轴＋选虫列表</span></div>
+      <div class="kv"><b>判定</b><span>同公式逐项亮分：品级40% / 赛题相性30% / 亲近20% / 天气10%；三局两胜</span></div>
+      <div class="kv"><b>反馈</b><span>逐只上场逐项跳分；输了给具体建议「差 X 分，下场可换 XX」</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S7</span><b>街坊委托 · 虫事板</b></div>
+      <div class="kv"><b>可见</b><span>常驻 3 单：委托人、一句话需求、进度、奖励、剩余时间</span></div>
+      <div class="kv"><b>模板</b><span>5 类：指定虫 / 指定品级参评 / 交露水 / 孵化配育 / 放生积德</span></div>
+      <div class="kv"><b>边界</b><span>超时自动换新单不惩罚；20 铜钱可主动换一单</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S8</span><b>虫谱图鉴 · 线索可解</b></div>
+      <div class="kv"><b>可见</b><span>4 页各 9 格；未发现显示剪影＋线索「晴·桑田·蜜露」；已发现带虫语</span></div>
+      <div class="kv"><b>交互</b><span>点线索一键跳 S1 并自动设好地点/诱饵；集齐一页领纪念奖励</span></div>
+      <div class="kv"><b>反馈</b><span>新收录金卡＋虫语一句；31–36 变异仅配育可得</span></div>
+    </div>
+    <div class="screen"><div class="st"><span class="sid">S9</span><b>夜市 · 挑卵与配育</b></div>
+      <div class="kv"><b>挑卵</b><span>3 枚卵带产地/天气/亲代线索，至少 1 枚指向未收录种；可 15 铜钱换一批</span></div>
+      <div class="kv"><b>配育</b><span>选 2 只亲代 + 露水 → 30% 出地域变异，70% 出品级更高的后代；亲代 24h 冷却</span></div>
+      <div class="kv"><b>意义</b><span>把 31–36 号从换名填充变成真正的收集目标</span></div>
+    </div>
+  </div>
+  <h3>四类统一弹窗</h3>
+  <div class="grid g2">
+    <div class="card"><span class="pill g">新收录卡</span> 虫精灵旋转入场＋品级＋虫语一句＋「收进图鉴」（不可点背景关，保证惊喜被看见）</div>
+    <div class="card"><span class="pill g">章节结算卡</span> 剧情收尾＋奖励＋新解锁地点＋「翻到下一页」</div>
+    <div class="card"><span class="pill g">离线结算卡</span> 「你不在时……」＋露水＋1 件随机小事件（如「萤火虫在夜舍亮了一夜」）</div>
+    <div class="card"><span class="pill g">天气提示</span> 当前天气偏好的虫与地点；每日 1 次免费「等一场雨」让图鉴线索可主动规划</div>
+  </div>
+</section>
+
+<section id="s5">
+  <h2><span class="num">5</span>五套抓法：从换皮变成五套独立判定</h2>
+  <p class="lead">统一：每局 5 网 / 45 秒；<code>品级 = 网具上限内的 (随机基底 + 精准 +1 + 连击≥3 +1)</code>。网具定上限，手法定落点。</p>
+  <table>
+    <thead><tr><th style="width:130px">地点 · 抓法</th><th style="width:230px">操作模型</th><th>精准 / 普通 / 失误</th><th style="width:180px">反馈与教学</th></tr></thead>
+    <tbody>
+      <tr><td><b>桑田 · 网捕</b></td><td>虫横向移动，每 1.6–2.2s 跳一次，落点提前 0.5s 显示浅叶影</td><td>点/拖到预判落点：≤14px 完美，≤28px 普通，&gt;28px 空网</td><td>连空 2 次提示「等叶影亮起再罩」</td></tr>
+      <tr><td><b>溪边 · 灯诱</b></td><td>点灯后光晕 3s 内由大收小，虫陆续扑入</td><td>光晕灭前依次点住虫；按顺序点＝完美；点空＝失误</td><td>连击 3 次触发「群聚」额外刷 1 只</td></tr>
+      <tr><td><b>老屋 · 听声</b></td><td>4 块石头，虫鸣声纹从目标石以 0.9s 周期扩散</td><td>第 1 次翻对＝完美，第 2 次＝普通，翻错 2 次虫逃并扣网</td><td>翻错石块轻抬 +「空」字，波纹继续；不扣铜钱</td></tr>
+      <tr><td><b>竹丛 · 摇枝</b></td><td>摇竹后 5 只虫依次坠落，有叶片遮挡，底部接虫框</td><td>框中心 ±18px＝完美，框内＝普通，落地未点＝漏掉扣网</td><td>接满 5 只触发「满接」S 级保底</td></tr>
+      <tr><td><b>夜市 · 挑卵</b></td><td>3 枚卵 + 线索，无实时判定</td><td>挑中未收录种＝完美（+1 声望）；已收录＝普通</td><td>保证至少 1 枚未收录；可换一批</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>防挫败：</b>任一点连续 2 局低于 A，下一局自动获得「手气」提示（精准窗口扩大 15%），不直接送虫。</div>
+</section>
+
+<section id="s6">
+  <h2><span class="num">6</span>虫院数值 · 18 件道具全部激活</h2>
+  <p class="lead">9 件虫舍家具（f1–f9）+ 9 件采集道具（p1–p9）都有明确功能与相邻共鸣，美术投入不再浪费。</p>
+  <table>
+    <thead><tr><th style="width:70px">key</th><th style="width:100px">名称</th><th style="width:80px">类别</th><th>功能加成</th><th>相邻共鸣</th></tr></thead>
+    <tbody>
+      <tr><td>f1</td><td>桑叶床</td><td>蝶</td><td>蝶类产露 +20%</td><td>f2 → 「蝶舞」全局 +15%</td></tr>
+      <tr><td>f2</td><td>蜜露碟</td><td>蝶</td><td>蝶类亲近获取 +25%</td><td>f1 → 蝶舞</td></tr>
+      <tr><td>f3</td><td>浅水盘</td><td>水蜓</td><td>水蜓产露 +20%</td><td>f4 → 「清溪」水蜓 +15%</td></tr>
+      <tr><td>f4</td><td>浮萍石</td><td>水蜓</td><td>水蜓心情衰减 -50%</td><td>f3 → 清溪</td></tr>
+      <tr><td>f5</td><td>夜灯</td><td>夜甲</td><td>夜行虫产露 +20%，夜晚抓捕 +1 网</td><td>f6 → 「守夜」夜甲 +15%</td></tr>
+      <tr><td>f6</td><td>枯木桩</td><td>夜甲</td><td>甲虫饱食衰减 -50%</td><td>f5 → 守夜</td></tr>
+      <tr><td>f7</td><td>竹编架</td><td>通用</td><td>每只虫基础产露 +0.15</td><td>f8 → 「山风」离线时长 +2h</td></tr>
+      <tr><td>f8</td><td>风铃</td><td>通用</td><td>心情恢复 +10/小时</td><td>f7 → 山风</td></tr>
+      <tr><td>f9</td><td>晒虫匾</td><td>通用</td><td>收露水额外 +10% 铜钱</td><td>p5 → 「晒秋」售虫 +10%</td></tr>
+      <tr><td>p1</td><td>桑枝束</td><td>蝶</td><td>蝶类饱食衰减 -40%</td><td>p2 → 「花间」蝶类评分 +6</td></tr>
+      <tr><td>p2</td><td>花露瓶</td><td>蝶</td><td>蝶类心情 +10/小时</td><td>p1 → 花间</td></tr>
+      <tr><td>p3</td><td>听声石</td><td>夜甲</td><td>老屋翻石窗口 +0.3s</td><td>p4 → 「夜探」夜市线索更明确</td></tr>
+      <tr><td>p4</td><td>灯罩</td><td>通用</td><td>溪边光晕持续 +0.5s</td><td>p3 → 夜探</td></tr>
+      <tr><td>p5</td><td>陶罐</td><td>通用</td><td>露水上限 +300</td><td>f9 → 晒秋</td></tr>
+      <tr><td>p6</td><td>提灯</td><td>夜甲</td><td>夜晚稀有虫权重 +15%</td><td>p7 → 「夜行」连击判定 +10%</td></tr>
+      <tr><td>p7</td><td>竹筛</td><td>通用</td><td>采集精准窗口 +8%</td><td>p6 → 夜行</td></tr>
+      <tr><td>p8</td><td>草帽</td><td>通用</td><td>露珠瓶上限 +1</td><td>p9 → 「远足」每局开局 +1 网</td></tr>
+      <tr><td>p9</td><td>布背包</td><td>通用</td><td>诱饵消耗 -1（至少 1）</td><td>p8 → 远足</td></tr>
+    </tbody>
+  </table>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><b>露水公式</b><div style="font-size:12.5px;color:var(--sub);margin-top:6px">每只虫 <code>(1 + 品级×0.5) × (分区对口 1.4 : 0.6)</code> × 家具与共鸣（上限 1.6）× 饱食系数 × 心情系数。在线每 10s 结算；离线按 2h（山风 +2h）× 60% 效率结算。</div></div>
+    <div class="card"><b>虫不是数字</b><div style="font-size:12.5px;color:var(--sub);margin-top:6px">每只虫有饱食 / 心情 / 亲近三条状态与 4 种互动：喂食(2露, 饱食+35)、喷水(1露, 心情+25)、轻抚(亲近+8)、陪玩(亲近+15)。亲近满 100 解锁该虫「虫语」并写入图鉴。</div></div>
+  </div>
+</section>
+
+<section id="s7">
+  <h2><span class="num">7</span>12 章手账：把「开始到结束」铺完整</h2>
+  <p class="lead">每章 2–3 句剧情 + 3–5 个具体目标 + 章节结算（纪念家具 / 虫 / 称号 / 新地点）。第 12 章给「夏末虫事展」总结页，之后自由经营。</p>
+  <table>
+    <thead><tr><th style="width:40px">章</th><th style="width:130px">标题</th><th>剧情与目标</th><th style="width:190px">解锁 / 奖励</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>午后桑田</td><td>外婆把竹网递给你「别追，等它落」· 抓 1 只蝶 / 收进虫院 / 轻抚 / 收露水</td><td>桑叶床 f1、溪边</td></tr>
+      <tr><td>2</td><td>灯下溪边</td><td>傍晚点起灯，虫子自己会来 · 溪边抓 2 只 / 连击 2 / 摆家具 / 交 1 单委托</td><td>蜜露碟 f2、浅水盘 f3</td></tr>
+      <tr><td>3</td><td>街坊的托付</td><td>王婶想给孙女找会唱的蟋蟀 · 交 2 单 / 放生 2 只 / 声望 3</td><td>老屋听声、听声石 p3</td></tr>
+      <tr><td>4</td><td>老屋的石缝</td><td>石头下有细小的歌声，一高一低 · 抓 2 只夜甲 / 养满 4 只 / 触发 1 次共鸣</td><td>浮萍石 f4、夜灯 f5</td></tr>
+      <tr><td>5</td><td>初次虫会</td><td>村口摆起竹匾 · 参评 1 场 / 获胜 1 场 / 亲近 1 只到 50</td><td>夜市挑卵、晒虫匾 f9</td></tr>
+      <tr><td>6</td><td>竹影摇下来</td><td>竹丛一晃，整片绿都动了 · 抓 3 只 / 单局 A 以上 / 图鉴 12</td><td>竹编架 f7、竹筛 p7</td></tr>
+      <tr><td>7</td><td>一枚会晃的卵</td><td>夜市阿婆说纹路是虫留下的字 · 孵化 2 次 / 新收录 3 / 交 3 单</td><td>配育功能、陶罐 p5</td></tr>
+      <tr><td>8</td><td>雨后的翅膀</td><td>雨停时翅上的粉最亮 · 雨天抓 3 只 / 配育 1 次 / 虫会胜 2 场</td><td>花露瓶 p2、灯罩 p4</td></tr>
+      <tr><td>9</td><td>院子热闹起来</td><td>三张床住满，风铃一响全飞起来 · 养满 8 只 / 3 组共鸣 / 亲近 3 只到 100</td><td>风铃 f8、草帽 p8</td></tr>
+      <tr><td>10</td><td>山野来的亲戚</td><td>同一只虫原来有不同模样 · 收齐 3 种变异 / 图鉴 24 / 单局 S</td><td>提灯 p6、布背包 p9</td></tr>
+      <tr><td>11</td><td>夏末的评比</td><td>老熟人全来了 · 虫会连胜 2 场 / 图鉴 30 / 完成 9 单委托</td><td>枯木桩 f6、晒虫匾升级</td></tr>
+      <tr><td>12</td><td>虫事手账 · 夏</td><td>把每一只虫的名字再念一遍 · 图鉴 36 / 6 变异全收 / 章节全通</td><td>夏末虫事展＋称号「虫事先生/娘子」</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s8">
+  <h2><span class="num">8</span>虫会 · 委托 · 图鉴 · 日/周循环</h2>
+  <div class="grid g2">
+    <div class="card"><b>虫会：可备赛的主题赛</b><ul>
+      <li>每周换题：雨夜的翅 / 桑田三色 / 守夜人 / 溪畔微光</li>
+      <li>赛前公开对手三只虫，玩家选 3 只出战并可喂食调状态</li>
+      <li>逐只上场逐项亮分，输了给「差 X 分，下场可换 XX」</li>
+      <li>同周只首胜给奖，后续练习赛防刷</li>
+    </ul></div>
+    <div class="card"><b>街坊委托：常驻 3 单不中断</b><ul>
+      <li>5 类模板：指定虫 / 指定品级参评 / 交露水 / 孵化配育 / 放生积德</li>
+      <li>显示进度、奖励、剩余时间，达标「交付」，未达标「去完成」直达</li>
+      <li>超时自动换新单不惩罚；20 铜钱可主动换</li>
+    </ul></div>
+    <div class="card"><b>图鉴：线索可解，不是纯运气</b><ul>
+      <li>每种绑定「天气 × 地点 × 诱饵」，线索公开，点线索一键设好出发条件</li>
+      <li>取消 v4「25% 无视条件」的随机放行，改为满足条件权重 ×4</li>
+      <li>36 条虫语故事 + 集齐一页奖励；6 变异仅配育产出</li>
+    </ul></div>
+    <div class="card"><b>每日 / 每周回访钩子</b><ul>
+      <li>每日虫事 3 件：1 局 B 以上 / 互动 3 次 / 交 1 单或放生 1 只</li>
+      <li>全完成盖印章，连 3 天 +60 铜钱、连 7 天给纪念家具</li>
+      <li>每周主题虫会 + 段位；离线 ≥5 分钟回来弹「你不在时……」</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s9">
+  <h2><span class="num">9</span>首次 10 分钟体验脚本</h2>
+  <p class="lead">每一步都知道该点哪、为什么点、点了得到什么——解决「从开始到结束没内容」。</p>
+  <div class="timeline">
+    <div class="tl"><b>0:00</b> 封面「外婆把竹网递给你」→ 翻页 → 目标条「抓 1 只蝶」</div>
+    <div class="tl"><b>0:20</b> 点「开始这一局」→ 手把手气泡「等叶影亮起再罩」</div>
+    <div class="tl"><b>0:40</b> 第一次抛网（即使空了）→「差一点，看它下一跳」＋叶影加亮，不挫败</div>
+    <div class="tl"><b>1:00</b> 抓到第一只蝶 → 品级弹字＋新收录金卡＋虫语一句（第一次惊喜）</div>
+    <div class="tl"><b>1:30</b> 5 网用完 → 结算卡「B 级 · 抓到 1 只」＋手账目标 <code>1/4</code> 打勾</div>
+    <div class="tl"><b>2:00</b> 收进虫院 → 虫出现在桑叶床格内，露水条开始跳</div>
+    <div class="tl"><b>2:30</b> 轻抚 → 心形小泡＋亲近 +8 → 目标 <code>2/4</code></div>
+    <div class="tl"><b>3:00</b> 收第一次露水 → 铜钱 +N → 目标 <code>3/4</code>，经营闭环成立</div>
+    <div class="tl"><b>3:30</b><span class="good"> 目标条 → 领取章节奖励 → 章节结算卡 → 解锁「溪边」＋蜜露碟（第 1 章明确完成）</span></div>
+    <div class="tl"><b>4:00–10:00</b> 溪边灯诱 → 交第 1 单委托 → 摆家具触发「蝶舞」→ 第 1 次虫会备赛：≥3 次新收录、2 个系统开启、明天有每日虫事等我</div>
+  </div>
+</section>
+
+<section id="s10">
+  <h2><span class="num">10</span>待你拍板 &amp; 下一步</h2>
+  <div class="warn"><b>先说实话：</b>我自己觉得 v4 不好玩，这份 v5 才是我愿意玩下去的版本。但它还没进代码——先请您过一遍，指出哪块不对你就改，别再让我闷头搬工程。</div>
+  <table>
+    <thead><tr><th style="width:40px">#</th><th style="width:280px">需要你拍板的取舍</th><th>我的建议</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>12 章节奏：7–10 天自然游玩 vs 3 天速通</td><td>建议 7–10 天，贴合休闲小游戏留存</td></tr>
+      <tr><td>Q2</td><td>采集失误惩罚：只扣本局网次 vs 扣铜钱/诱饵</td><td>建议宽松，只扣网次，避免挫败</td></tr>
+      <tr><td>Q3</td><td>是否保留「放生积德」接入每日虫事与章节</td><td>建议保留，给收集之外的温度</td></tr>
+      <tr><td>Q4</td><td>存档：v4 老玩家是否迁移到 <code>yangchongji_v5</code></td><td>建议新键 + 一次性读取 v4 虫院/图鉴做转换</td></tr>
+    </tbody>
+  </table>
+  <div class="note" style="margin-top:18px"><b>BMAD 路径：</b>John（已产出 <code>product-brief-v5.md</code>）→ Sally（已产出 <code>ux-flow-spec-v5.md</code>）→ <b>你评审拍板</b> → Sofia 拆新 epic/story（E4 采集与手账 / E5 虫院家具与配育 / E6 虫会委托与回访）→ Amelia 施工 → 双端回归与审查。<br>Kept：E2 工程骨架、平台门面、36 虫 + 18 道具素材、主包 ≤1.5 MB 与分包策略全部不动。</div>
+</section>
+
+<footer>《养虫记》v5 玩法策划案 · BMAD John × Sally · 2026-12-24 · 配套规格见 _bmad-output/game-design-v5/</footer>
+</main>
+</div>
+<script>
+document.querySelectorAll('nav a').forEach(function(a){a.onclick=function(){document.querySelectorAll('nav a').forEach(function(x){x.classList.remove('on')});a.classList.add('on')}});
+</script>
+</body>
+</html>
