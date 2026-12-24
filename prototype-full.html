@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>养虫记 · 玩法丰富度原型 v4</title>
+<style>
+:root{--ink:#3B3028;--sub:#6E6254;--paper:#F6F0E2;--paper2:#EDE4CF;--sage:#5E7A5B;--sageD:#456047;--sageL:#E7EFE3;--gold:#C6923A;--goldL:#F8EEDC;--red:#B85B46;--blue:#5C7696;--line:#D9CEB8;--card:rgba(252,249,241,.95)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#E9E2D2;color:var(--ink);font:14px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#app{position:relative;width:min(100vw,430px);height:min(100vh,860px);margin:auto;overflow:hidden;background:#EAE2CE;box-shadow:0 12px 40px rgba(59,48,40,.16)}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:saturate(.85) brightness(1.05)}
+.veil{position:absolute;inset:0;background:rgba(246,240,226,.64)}
+.layer{position:absolute;inset:0;display:none;flex-direction:column}
+.layer.on{display:flex}
+.hud{position:relative;z-index:5;padding:12px 14px 0;display:flex;align-items:center;justify-content:space-between}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;display:flex;align-items:center;gap:9px;box-shadow:0 2px 8px rgba(59,48,40,.06)}
+.pill b{font-weight:600}
+.iconBtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12px;cursor:pointer;display:grid;place-items:center}
+.stage{position:relative;z-index:4;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 14px 14px;overflow:hidden}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 16px rgba(59,48,40,.07)}
+#spotBar{width:100%;display:flex;gap:5px;margin-bottom:8px}
+.spotBtn{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 2px;font-size:11px;color:var(--sub);cursor:pointer;text-align:center;line-height:1.3}
+.spotBtn.on{background:var(--sageD);color:#fff;border-color:var(--sageD);font-weight:600}
+.spotBtn.lock{opacity:.6;background:#EFE9DC}
+.spotBtn small{display:block;font-size:9px;opacity:.85}
+#playCard{width:100%;padding:10px 12px 12px;margin-bottom:8px}
+.playHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.playHead b{font-size:14px}
+.playHead span{font-size:11px;color:var(--sub)}
+#playHint{font-size:12px;color:var(--sageD);background:var(--sageL);border-radius:8px;padding:6px 9px;margin-bottom:6px}
+#arena{position:relative;width:100%;height:225px;background:#F2F3E6;border:1px solid #D9DFC9;border-radius:12px;overflow:hidden;cursor:crosshair}
+#arena .deco{position:absolute;inset:0;pointer-events:none;opacity:.45}
+#status{text-align:center;font-size:13px;font-weight:600;color:var(--ink);min-height:24px;margin-top:7px}
+#status.go{color:var(--sageD)}
+#gearRow{width:100%;display:flex;gap:6px;margin-top:8px}
+.gearBox{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:11px}
+.gearBox b{display:block;font-size:11px;color:var(--sageD);margin-bottom:4px}
+.chips{display:flex;gap:4px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 5px;font-size:10px;color:var(--sub);cursor:pointer;flex:1;text-align:center}
+.chip.on{background:var(--sage);color:#fff;border-color:var(--sage);font-weight:600}
+.chip.lock{opacity:.45}
+.bigBtn{width:100%;border:0;border-radius:12px;background:var(--sageD);color:#fff;font-size:15px;font-weight:600;padding:12px;cursor:pointer;margin-top:8px;box-shadow:0 4px 12px rgba(69,96,71,.22)}
+.bigBtn:disabled{opacity:.45;cursor:default}
+.bigBtn.gold{background:var(--gold)}
+.bigBtn.sm{padding:8px;font-size:12px;width:auto;margin:0}
+.tabs{position:relative;z-index:12;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:7px 4px 11px}
+.tab{border:0;background:transparent;color:var(--sub);font-size:11px;padding:6px 2px;cursor:pointer;border-radius:8px}
+.tab.on{color:var(--sageD);font-weight:600;background:var(--sageL)}
+.panel{position:absolute;left:0;right:0;top:0;bottom:52px;z-index:8;background:var(--paper);display:none;flex-direction:column;overflow:hidden}
+.panel.on{display:flex}
+.phead{padding:14px 16px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.phead h2{margin:0;font-size:17px}
+.pbody{flex:1;overflow-y:auto;padding:12px 16px 26px}
+.intro{background:var(--sageL);border:1px solid #CFDDC8;border-radius:10px;padding:9px 12px;font-size:12px;color:var(--sageD);line-height:1.6;margin-bottom:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.muted{color:var(--sub);font-size:11px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 11px;font-size:12px;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--sageD);color:#fff;border:0;font-weight:600}
+.btn.gold{background:var(--gold);color:#fff;border:0;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;align-items:center;gap:10px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;background:var(--sageL);color:var(--sageD);font-weight:600}
+.badge.g{background:var(--goldL);color:#8A601D}
+.bugIco{width:38px;height:38px;border-radius:50%;background:var(--paper2);display:grid;place-items:center;flex:0 0 38px}
+.bugIco svg{width:30px;height:30px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 4px;text-align:center;font-size:10px;color:var(--sub);min-height:58px}
+.cell.got{border-color:var(--sage);color:var(--ink)}
+.cell .n{display:block;font-size:11px;font-weight:600;margin-top:3px}
+.zoneItem{position:absolute;border-radius:50%;display:grid;place-items:center;cursor:pointer;user-select:none}
+.zoneItem svg{width:44px;height:44px;pointer-events:none}
+.rock{position:absolute;width:62px;height:50px;border-radius:44% 56% 50% 50%;background:linear-gradient(160deg,#BFB6A6,#8E8678);border:2px solid #756E62;display:grid;place-items:center;cursor:pointer;font-size:19px;color:#5C554A;user-select:none}
+.rock.lift{background:#E9E1CE;transform:scale(.94)}
+.rock.active{box-shadow:0 0 0 4px rgba(198,146,58,.5)}
+#crosshair{position:absolute;width:52px;height:52px;border:2px dashed var(--gold);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0}
+#lamp{position:absolute;left:50%;top:46%;width:44px;height:44px;border-radius:50%;background:var(--goldL);border:2px solid var(--gold);transform:translate(-50%,-50%);display:grid;place-items:center;font-size:20px;pointer-events:none;box-shadow:0 0 26px rgba(198,146,58,.45)}
+#tutorial,#modal{position:absolute;inset:0;z-index:40;background:rgba(59,48,40,.5);display:none;align-items:center;justify-content:center;padding:20px}
+#tutorial.on,#modal.on{display:flex}
+.tutCard{width:100%;max-width:350px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;max-height:90%;overflow-y:auto;box-shadow:0 18px 50px rgba(59,48,40,.3)}
+.tutCard h2{margin:0 0 4px;font-size:20px}
+.tutCard h3{margin:0 0 10px;font-size:15px;color:var(--sageD)}
+.tutStep{display:flex;gap:9px;align-items:flex-start;margin-bottom:9px;font-size:12.5px;line-height:1.55}
+.tutNum{flex:0 0 20px;height:20px;border-radius:50%;background:var(--sageD);color:#fff;font-size:11px;display:grid;place-items:center;font-weight:600}
+.toast{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--paper);padding:8px 15px;border-radius:999px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1}
+.tierRow{display:flex;gap:4px;justify-content:center;margin:6px 0}
+.tierRow i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.tierRow i.f{background:var(--gold)}
+.divider{height:1px;background:var(--line);margin:10px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <img id="bg" src="assets/v4/concept-courtyard.png" alt=""><div class="veil"></div>
+
+  <!-- 抓虫主界面 -->
+  <div class="layer on" id="layerCatch">
+    <div class="hud">
+      <div class="pill"><span>铜钱 <b id="hCoin">0</b></span><span>露水 <b id="hDew">0</b></span><span>声望 <b id="hRep">0</b></span></div>
+      <button class="iconBtn" id="helpBtn">?</button>
+    </div>
+    <div class="stage">
+      <div id="spotBar"></div>
+      <div class="card" id="playCard">
+        <div class="playHead"><b id="spotName">桑田</b><span id="spotMeta">晴 · 剩 5 网</span></div>
+        <div id="playHint">拖动/点击选择落点，虫跳到那里时抛网</div>
+        <div id="arena">
+          <svg class="deco" viewBox="0 0 360 225" preserveAspectRatio="none"><path d="M0 195 Q90 175 180 193 T360 188 L360 225 L0 225Z" fill="#DCE5CF"/><circle cx="42" cy="40" r="18" fill="#E8E2C8"/><circle cx="318" cy="52" r="22" fill="#E8E2C8"/></svg>
+          <div id="crosshair"></div>
+          <div id="lamp" style="display:none">🏮</div>
+          <div id="actors"></div>
+        </div>
+        <div id="status">选好网具与诱饵，点「开始这一局」</div>
+      </div>
+      <div id="gearRow">
+        <div class="gearBox"><b>网具</b><div class="chips" id="netChips"></div></div>
+        <div class="gearBox"><b>诱饵</b><div class="chips" id="baitChips"></div></div>
+      </div>
+      <button class="bigBtn" id="startBtn">开始这一局（5 网）</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-tab="catch">抓虫</button>
+      <button class="tab" data-tab="yard">虫院</button>
+      <button class="tab" data-tab="show">虫会</button>
+      <button class="tab" data-tab="quest">委托</button>
+      <button class="tab" data-tab="codex">虫谱</button>
+    </div>
+  </div>
+
+  <!-- 虫院 -->
+  <div class="panel" id="panelYard">
+    <div class="phead"><h2>我的虫院</h2><button class="btn" data-close>返回抓虫</button></div>
+    <div class="pbody">
+      <div class="intro">虫子按「桑舍／水舍／夜舍」分区住，<b>环境对口产露水更多</b>。喂不同饲料走不同成长；两只虫还能配育出更高品级的下一代。</div>
+      <div class="box"><div class="row" style="justify-content:space-between"><div><b>露水</b><div class="muted" id="dewRate">当前产出速率</div></div><b id="yardDew" style="font-size:20px;color:var(--sageD)">0</b></div>
+        <div class="row" style="margin-top:9px"><button class="btn primary" id="harvestBtn">收下露水（换铜钱）</button><button class="btn gold" id="adBtn">看视频双倍</button></div>
+      </div>
+      <div class="box"><b>配育孵化</b><div class="muted" style="margin:3px 0 8px">勾选两只虫 → 产蛋 → 孵化，子代可能比父母高 1 档；双亲放归山林。</div><div id="breedPick" class="muted">尚未选择</div>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="breedBtn" disabled>开始配育</button><button class="btn gold" id="hatchBtn" style="display:none">孵化虫蛋</button></div>
+      </div>
+      <div id="zonesBox"></div>
+    </div>
+  </div>
+
+  <!-- 虫会 -->
+  <div class="panel" id="panelShow">
+    <div class="phead"><h2>虫会评比</h2><button class="btn" data-close>返回抓虫</button></div>
+    <div class="pbody">
+      <div class="intro">不打架，按<b>品相（品级）＋ 稀有（星数）＋ 天气地域加成</b>打分，三局两胜。排「初展／中展／压轴」有讲究，赢了得铜钱和声望，还能解锁新地点。</div>
+      <div class="box"><b id="showTitle">本周虫会 · 乡野初展</b><div class="muted" id="showWeather">今日天气：晴</div>
+        <div style="margin-top:8px" id="lineup"></div>
+        <button class="btn primary" id="showStart" style="width:100%;margin-top:10px">带入这 3 只参评</button>
+        <div id="showResult" style="margin-top:10px"></div>
+      </div>
+      <div class="box"><b>可从虫院选虫入列</b><div class="muted">点「入列」依次填入初展、中展、压轴；再点已入列的虫可移除。</div><div id="showPool" style="margin-top:8px"></div></div>
+    </div>
+  </div>
+
+  <!-- 委托 -->
+  <div class="panel" id="panelQuest">
+    <div class="phead"><h2>街坊委托</h2><button class="btn" data-close>返回抓虫</button></div>
+    <div class="pbody">
+      <div class="intro">茶楼、药铺、绣娘会定期要特定虫子，按需求去对应地点抓，交付换铜钱和声望。</div>
+      <div id="questList"></div>
+    </div>
+  </div>
+
+  <!-- 虫谱 -->
+  <div class="panel" id="panelCodex">
+    <div class="phead"><h2>虫谱图鉴</h2><button class="btn" data-close>返回抓虫</button></div>
+    <div class="pbody"><div class="intro">36 种虫 × 7 档品级，灰色的是还没抓到的，提示它的偏好天气与地点。</div><div class="muted" style="margin-bottom:9px">已发现 <b id="codexCount">0</b> / 36 种</div><div class="grid" id="codexGrid"></div></div>
+  </div>
+
+  <!-- 开场引导 -->
+  <div id="tutorial" class="on"><div class="tutCard">
+    <h2>欢迎来到《养虫记》</h2>
+    <h3>这不是点一下就完事的游戏</h3>
+    <div class="tutStep"><span class="tutNum">1</span><span><b>5 个地方 5 种抓法</b>：预判抛网、灯诱连击、听声翻石、摇枝接虫、开卵换虫。</span></div>
+    <div class="tutStep"><span class="tutNum">2</span><span><b>每次出门有取舍</b>：选网具、带诱饵、一局只有 5 网；抓到不满意的可以<b>放生</b>换声望。</span></div>
+    <div class="tutStep"><span class="tutNum">3</span><span><b>养虫、参评、接委托</b>：回虫院分区喂养配育，挑 3 只去虫会评比赢声望，解锁新地点。</span></div>
+    <button class="btn primary" id="tutOk" style="width:100%;padding:11px;font-size:14px">开始第一局</button>
+  </div></div>
+
+  <!-- 通用弹窗（抓捕结果 / 结算等） -->
+  <div id="modal"><div class="tutCard" id="modalBody"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var GRADES=['凡品','良品','上品','珍品','极品','异品','神品'];
+var WEATHERS=['晴','多云','雾','雨','夜'];
+var NETS=[{id:0,name:'竹网',cap:2,cost:0},{id:1,name:'藤网',cap:4,cost:60},{id:2,name:'大师网',cap:6,cost:180}];
+var BAITS=[{id:0,name:'蜜露',cat:'蝶',hint:'蝶蛾更易现身'},{id:1,name:'灯油',cat:'夜水蜓',hint:'夜行与水虫更易现身'},{id:2,name:'桑叶',cat:'甲',hint:'甲虫与草虫更易现身'}];
+var ZONES=[{id:'mulberry',name:'桑舍',cat:'蝶',hint:'蝶蛾舒适'},{id:'water',name:'水舍',cat:'水蜓',hint:'水虫舒适'},{id:'night',name:'夜舍',cat:'夜甲',hint:'夜行与甲虫舒适'}];
+var SPOTS=[
+  {id:'field',name:'桑田',way:'网捕',need:'初始开放',hint:'点或拖到虫要跳去的位置抛网，预判落点才抓得住。'},
+  {id:'stream',name:'溪边',way:'灯诱',need:'声望 2',hint:'点灯后虫会扑向灯，趁它们聚拢连续点虫，连击越高品级越高。'},
+  {id:'oldhouse',name:'老屋',way:'听声',need:'交付 1 单委托',hint:'鸣声从某块石头下传来，听波纹辨位置，翻对才出虫，翻错扣网。'},
+  {id:'bamboo',name:'竹丛',way:'摇枝',need:'虫会胜 1 场',hint:'点「摇竹」把虫抖下来，趁它落地前点住接好，漏掉就跑了。'},
+  {id:'market',name:'夜市',way:'开卵',need:'声望 6',hint:'买虫卵开盲盒，或用铜钱与虫友换地域限定虫。'}
+];
+var RAW=[
+ ['菜粉蝶','晴',1],['金凤蝶','多云',2],['红蜻蜓','晴',2],['碧伟蜓','晴',2],['豆娘','多云',2],['玉带凤蝶','雾',3],['水黾','晴',1],['龙虱','雨',2],['蜉蝣','雨',2],['萤火虫','夜',3],['斑衣蜡蝉','雾',2],['绿翅蜻蜓','晴',1],
+ ['独角仙','晴',2],['锹甲','雨',2],['红珠绢蝶','雾',3],['金步甲','晴',1],['枯叶蛾','雾',2],['天牛','晴',2],['竹节虫','夜',3],['叩头虫','雨',1],['中华虎凤蝶','多云',3],
+ ['东亚豆粉蝶','晴',2],['柑橘凤蝶','多云',2],['美凤蝶','雾',3],['七星瓢虫','晴',1],['蟋蟀','夜',2],['螳螂','晴',2],['稻蝗','雨',1],['菜蛾','雾',1],['斑缘豆粉蝶','多云',2],
+ ['菜粉蝶·水乡型','晴',1],['菜粉蝶·山野型','晴',1],['菜粉蝶·田野型','晴',1],['金凤蝶·水乡型','多云',2],['金凤蝶·山野型','多云',2],['金凤蝶·田野型','多云',2]
+];
+function catOf(n){
+  if(n.indexOf('蝶')>=0||n.indexOf('蛾')>=0)return '蝶';
+  if(n.indexOf('蜓')>=0||n.indexOf('豆娘')>=0)return '水蜓';
+  if(n.indexOf('黾')>=0||n.indexOf('龙虱')>=0||n.indexOf('蜉蝣')>=0)return '水蜓';
+  if(n.indexOf('萤')>=0||n.indexOf('竹节虫')>=0||n.indexOf('蟋蟀')>=0)return '夜甲';
+  return '夜甲';
+}
+function zoneOf(cat){return cat==='蝶'?'mulberry':(cat==='水蜓'?'water':'night');}
+function spotOf(cat){
+  if(cat==='蝶')return 'field';
+  if(cat==='水蜓')return 'stream';
+  return 'oldhouse';
+}
+var CODEX=RAW.map(function(s,i){return {id:i+1,name:s[0],weather:s[1],star:s[2],cat:catOf(s[0]),zone:zoneOf(catOf(s[0])),spot:spotOf(catOf(s[0]))};});
+
+var KEY='yangchongji_v4_full_proto';
+var S=load();
+function load(){
+  try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.yard)return d;}catch(e){}
+  return {coin:40,dew:0,rep:0,net:0,baits:[3,2,3],bait:0,spot:'field',weather:'晴',weatherAt:Date.now(),
+    yard:[],caught:{},egg:null,lineup:[],quests:[{t:'catchButterfly',n:'抓 2 只蝶类入虫院',p:0,g:2,coin:35,rep:2},{t:'release',n:'放生 2 只虫积德',p:0,g:2,coin:25,rep:1},{t:'showWin',n:'虫会获胜 1 场',p:0,g:1,coin:45,rep:2}],
+    questDone:0,showWin:0,tutorial:false};
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function $(id){return document.getElementById(id);}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('on');},1900);}
+function bugSVG(idx,grade){
+  var pal=[['#C9B87A','#9B8A55'],['#7CA98A','#4F7C60'],['#D7A36B','#A87242'],['#8FA7C4','#5C7696'],['#C88E82','#9A5E54']][idx%5];
+  var cat=CODEX[idx]?CODEX[idx].cat:'蝶';
+  var wing = cat==='蝶'
+    ? '<ellipse cx="22" cy="20" rx="12" ry="14" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><ellipse cx="42" cy="20" rx="12" ry="14" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><path d="M32 16v30" stroke="#3B3028" stroke-width="1.8"/>'
+    : cat==='水蜓'
+    ? '<ellipse cx="32" cy="30" rx="7" ry="20" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><ellipse cx="20" cy="22" rx="9" ry="5" fill="#F4F0E1" stroke="#3B3028" stroke-width="1.2"/><ellipse cx="44" cy="22" rx="9" ry="5" fill="#F4F0E1" stroke="#3B3028" stroke-width="1.2"/>'
+    : '<ellipse cx="32" cy="30" rx="14" ry="17" fill="'+pal[0]+'" stroke="#3B3028" stroke-width="1.5"/><path d="M32 13v34M20 26h24" stroke="'+pal[1]+'" stroke-width="1.4"/>';
+  var glow=grade>=4?'<circle cx="32" cy="32" r="29" fill="none" stroke="#C6923A" stroke-width="2" opacity=".75"/>':'';
+  return '<svg viewBox="0 0 64 64">'+glow+wing+'<circle cx="28" cy="12" r="2" fill="#3B3028"/><circle cx="36" cy="12" r="2" fill="#3B3028"/></svg>';
+}
+function modal(html){$('modalBody').innerHTML=html;$('modal').classList.add('on');}
+function closeModal(){$('modal').classList.remove('on');}
+function unlocked(sp){
+  if(sp.id==='field')return true;
+  if(sp.id==='stream')return S.rep>=2;
+  if(sp.id==='oldhouse')return S.questDone>=1;
+  if(sp.id==='bamboo')return S.showWin>=1;
+  if(sp.id==='market')return S.rep>=6;
+  return false;
+}
+function questProgress(t){
+  if(t==='catchButterfly'||t==='release'||t==='showWin')return true;
+  return true;
+}
+function addQuest(t,n){
+  S.quests.forEach(function(q){if(q.t===t&&q.p<q.g){q.p=Math.min(q.g,q.p+n);}});
+}
+function checkQuests(){
+  S.quests.forEach(function(q){if(q.p>=q.g&&!q.ready){q.ready=true;toast('委托可交付：'+q.n);}});
+}
+function weatherTick(){
+  if(Date.now()-S.weatherAt>90000){S.weatherAt=Date.now();S.weather=WEATHERS[Math.floor(Math.random()*WEATHERS.length)];save();}
+}
+function renderHUD(){
+  $('hCoin').textContent=Math.floor(S.coin);$('hDew').textContent=Math.floor(S.dew);$('hRep').textContent=S.rep;
+  $('yardDew').textContent=Math.floor(S.dew);
+  var rate=S.yard.reduce(function(a,it){var sp=CODEX[it.id-1];var bonus=(sp.zone===it.zone?1.4:0.6);return a+(1+it.grade*.5)*bonus;},0);
+  $('dewRate').textContent='每秒约 '+rate.toFixed(1)+' 露水（放对分区产量 ×2.3）';
+  $('codexCount').textContent=Object.keys(S.caught).length;
+  renderSpots();renderGear();renderYard();renderQuests();renderCodex();renderShow();
+}
+function renderSpots(){
+  $('spotBar').innerHTML=SPOTS.map(function(s){
+    var ok=unlocked(s);
+    return '<button class="spotBtn '+(S.spot===s.id?'on':'')+(ok?'':' lock')+'" data-spot="'+s.id+'">'+s.name+'<small>'+(ok?s.way:s.need)+'</small></button>';
+  }).join('');
+  Array.prototype.forEach.call($('spotBar').children,function(b){
+    b.onclick=function(){
+      var sp=SPOTS.filter(function(x){return x.id===b.dataset.spot;})[0];
+      if(!unlocked(sp)){toast('未解锁：需要'+sp.need);return;}
+      S.spot=sp.id;save();stopPlay();renderSpots();setupSpot();
+    };
+  });
+}
+function renderGear(){
+  $('netChips').innerHTML=NETS.map(function(n){
+    var lock=S.net<n.id;
+    return '<div class="chip '+(S.net===n.id?'on':'')+(lock?' lock':'')+'" data-net="'+n.id+'">'+n.name+'</div>';
+  }).join('');
+  Array.prototype.forEach.call($('netChips').children,function(c){
+    c.onclick=function(){
+      var id=+c.dataset.net;
+      if(S.net<id){if(S.coin<NETS[id].cost){toast('铜钱不够，需 '+NETS[id].cost);return;}S.coin-=NETS[id].cost;S.net=id;toast('换上'+NETS[id].name+'，可捕至'+GRADES[NETS[id].cap]);}
+      else S.net=id;
+      save();renderHUD();
+    };
+  });
+  $('baitChips').innerHTML=BAITS.map(function(b){
+    return '<div class="chip '+(S.bait===b.id?'on':'')+'" data-bait="'+b.id+'">'+b.name+' '+S.baits[b.id]+'</div>';
+  }).join('')+'<div class="chip" id="refillBtn" style="flex:0 0 auto;color:var(--gold)">+补</div>';
+  Array.prototype.forEach.call($('baitChips').querySelectorAll('[data-bait]'),function(c){
+    c.onclick=function(){var id=+c.dataset.bait;S.bait=id;save();renderGear();};
+  });
+  $('refillBtn').onclick=function(){
+    if(S.coin<10){toast('铜钱不够，补货需 10 铜钱');return;}
+    S.coin-=10;S.baits[S.bait]+=3;save();renderHUD();toast('补了 3 个'+BAITS[S.bait].name);
+  };
+}
+function poolForSpot(){
+  var sp=S.spot,b=BAITS[S.bait],arr=[];
+  CODEX.forEach(function(c){
+    if(!(c.weather===S.weather||Math.random()<.25)){
+      if(!(sp==='market'||(sp==='field'&&c.cat==='蝶')||(sp==='stream'&&c.cat==='水蜓')||(sp==='oldhouse'&&c.cat==='夜甲')||(sp==='bamboo'&&(c.name.indexOf('竹')>=0||c.cat==='夜甲'))))return;
+    }
+    var w=1;
+    if(sp==='field'&&c.cat==='蝶')w+=2;
+    if(sp==='stream'&&c.cat==='水蜓')w+=2;
+    if(sp==='oldhouse'&&c.cat==='夜甲')w+=2;
+    if(sp==='bamboo'&&(c.name.indexOf('竹')>=0||c.cat==='夜甲'))w+=2;
+    if(b.cat.indexOf(c.cat)>=0)w+=3;
+    for(var i=0;i<w;i++)arr.push(c);
+  });
+  return arr.length?arr:CODEX;
+}
+function rollGrade(){
+  var cap=NETS[S.net].cap;
+  var g=Math.floor(Math.random()*(Math.min(cap,3)+1));
+  if(Math.random()<.12)g=Math.min(cap,g+2);
+  return Math.min(cap,g);
+}
+function newBug(customGrade){
+  var p=poolForSpot(),sp=p[Math.floor(Math.random()*p.length)];
+  return {id:sp.id,name:sp.name,grade:customGrade!==undefined?customGrade:rollGrade(),star:sp.star,cat:sp.cat,zone:sp.zone,spot:sp.spot,uid:'u'+Date.now()+Math.floor(Math.random()*999)};
+}
+var play={active:false,nets:5,combo:0,raf:0,timer:0,spawnT:0,seed:0,target:null,bugs:[],rocks:[]};
+function stopPlay(){
+  cancelAnimationFrame(play.raf);clearInterval(play.timer);clearTimeout(play.spawnT);
+  play.active=false;play.onArena=null;$('actors').innerHTML='';$('lamp').style.display='none';$('crosshair').style.opacity='0';
+  $('startBtn').disabled=false;$('startBtn').textContent='开始这一局（5 网）';
+}
+function msg(t,go){var e=$('status');e.textContent=t;e.classList.toggle('go',!!go);}
+function setupSpot(){
+  var sp=SPOTS.filter(function(x){return x.id===S.spot;})[0];
+  $('spotName').textContent=sp.name+' · '+sp.way;
+  $('spotMeta').textContent=S.weather+' · 剩 '+play.nets+' 网';
+  $('playHint').textContent=sp.hint;
+  msg('选好网具与诱饵，点「开始这一局」',false);
+  stopPlay();
+}
+function useNet(){
+  play.nets--;save();
+  $('spotMeta').textContent=S.weather+' · 剩 '+play.nets+' 网';
+  renderGear();
+  if(play.nets<=0&&!play.active){setTimeout(function(){toast('这一局的网用完了，可重新开始');},300);}
+}
+function showCatch(bug,extra){
+  if(extra)extra(bug);
+  S.caught[bug.id]=Math.max(S.caught[bug.id]||0,bug.grade);
+  save();renderHUD();
+  var isNew=Object.keys(S.caught).length===1;
+  var dots='';for(var i=0;i<=bug.grade;i++)dots+='<i class="f"></i>';for(;i<6;i++)dots+='<i></i>';
+  modal('<h2>抓到啦！</h2><div class="muted">'+(isNew?'第一次抓到，已记进虫谱':(play.combo>=2?('连击 ×'+play.combo+'，品级加成'):'这一网没白出'))+'</div>'+
+    '<div style="width:88px;height:88px;margin:8px auto;border-radius:50%;background:var(--paper2);display:grid;place-items:center">'+bugSVG(bug.id-1,bug.grade)+'</div>'+
+    '<div class="badge g">'+GRADES[bug.grade]+'</div><h3 style="margin:6px 0 2px;font-size:20px">'+bug.name+'</h3>'+
+    '<div class="tierRow">'+dots+'</div><div class="muted">稀有度 '+'★'.repeat(bug.star)+' · 适合 '+ZONES.filter(function(z){return z.id===bug.zone;})[0].name+'</div>'+
+    '<div style="display:flex;gap:7px;margin-top:14px"><button class="btn primary" id="mKeep" style="flex:1">收进虫院</button><button class="btn" id="mRelease" style="flex:1">放生（+声望）</button><button class="btn" id="mSell">卖出</button></div>'+
+    '<button class="btn" id="mClose" style="width:100%;margin-top:7px">先放一放</button>');
+  var price=6+bug.grade*9+bug.star*3;
+  $('mKeep').onclick=function(){closeModal();S.yard.unshift(bug);if(S.yard.length>10)S.yard.length=10;if(bug.cat==='蝶')addQuest('catchButterfly',1);save();checkQuests();renderHUD();toast(bug.name+' 住进虫院了');nextRound();};
+  $('mRelease').onclick=function(){closeModal();S.rep+=1;addQuest('release',1);save();checkQuests();renderHUD();toast('放生积德，声望 +1');nextRound();};
+  $('mSell').onclick=function(){closeModal();S.coin+=price;save();renderHUD();toast('卖出 '+bug.name+'，铜钱 +'+price);nextRound();};
+  $('mClose').onclick=function(){closeModal();nextRound();};
+}
+function nextRound(){
+  if(play.nets<=0){stopPlay();msg('这一局 5 网用完，点「重新开始」再来',false);return;}
+  if(S.spot==='field')startFieldRound();
+  else if(S.spot==='stream')startStreamRound();
+  else if(S.spot==='oldhouse')startOldRound();
+  else if(S.spot==='bamboo')startBambooRound();
+  else startMarketRound();
+}
+/* 1. 桑田：预判移动抛网 */
+function startFieldRound(){
+  play.active=true;
+  var bug=newBug(),left=12+Math.random()*55,dir=Math.random()<.5?1:-1,speed=32+Math.random()*26;
+  var el=document.createElement('div');el.className='zoneItem';el.innerHTML=bugSVG(bug.id-1,bug.grade);
+  $('actors').appendChild(el);
+  msg('虫在移动！点它将要跳到的位置抛网',false);
+  var last=performance.now(),t0=last;
+  function tick(now){
+    if(!play.active)return;
+    var dt=Math.min(.05,(now-last)/1000);last=now;
+    left+=dir*speed*dt;
+    if(left<6){left=6;dir=1;}if(left>84){left=84;dir=-1;}
+    if(Math.sin((now-t0)/520)>0.965){left+=dir*7;dir=-dir;}
+    el.style.left=left+'%';el.style.top=(44+Math.sin((now-t0)/400)*10)+'%';
+    el.style.transform='translate(-50%,-50%)';
+    play.raf=requestAnimationFrame(tick);
+  }
+  play.raf=requestAnimationFrame(tick);
+  play.onArena=function(ev){
+    if(!play.active)return;
+    var r=$('arena').getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*100,py=(ev.clientY-r.top)/r.height*100;
+    var cx=parseFloat(el.style.left),cy=parseFloat(el.style.top);
+    useNet();
+    var d=Math.hypot(px-cx,(py-cy)*1.9);
+    if(d<13){play.combo++;stopPlay();var b=bug;if(play.combo>=2)b.grade=Math.min(6,b.grade+1);showCatch(b);}
+    else{play.combo=0;msg('网落空了，差一点！再预判一下方向',false);setTimeout(function(){if(play.nets>0&&play.active)startFieldRound();},450);}
+  };
+}
+/* 2. 溪边：灯诱连击 */
+function startStreamRound(){
+  play.active=true;play.bugs=[];play.combo=0;
+  $('lamp').style.display='grid';
+  $('actors').innerHTML='';
+  msg('点「点灯」引虫，再连续点住飞来的虫',false);
+  var btn=$('startBtn');btn.textContent='点灯引虫';btn.disabled=false;
+  btn.onclick=function(){
+    if(!play.active)return;
+    btn.disabled=true;btn.textContent='正在灯诱…';
+    for(var i=0;i<3;i++)spawnMoth(i*650);
+    msg('虫飞来了！快点虫，连击可提品级',true);
+  };
+  function spawnMoth(delay){
+    play.spawnT=setTimeout(function(){
+      if(!play.active)return;
+      var bug=newBug(),a=Math.random()*6.28,rad=42;
+      var el=document.createElement('div');el.className='zoneItem';el.innerHTML=bugSVG(bug.id-1,bug.grade);
+      el.style.transform='translate(-50%,-50%)';
+      $('actors').appendChild(el);
+      var item={bug:bug,el:el,x:50+Math.cos(a)*rad,y:46+Math.sin(a)*rad*0.6};
+      play.bugs.push(item);
+      el.onclick=function(e){
+        e.stopPropagation();if(!play.active)return;
+        useNet();play.combo++;
+        var b=item.bug;if(play.combo>=2)b.grade=Math.min(6,b.grade+1);
+        el.remove();play.bugs=play.bugs.filter(function(z){return z!==item;});
+        stopPlay();showCatch(b);
+      };
+    },delay);
+  }
+  play.raf=(function(){
+    var last=performance.now();
+    function loop(now){
+      if(!play.active)return;
+      var dt=Math.min(.05,(now-last)/1000);last=now;
+      play.bugs.forEach(function(it){
+        it.x+=(50-it.x)*dt*.85;it.y+=(46-it.y)*dt*.85;
+        it.el.style.left=it.x+'%';it.el.style.top=it.y+'%';
+      });
+      play.raf=requestAnimationFrame(loop);
+    }
+    play.raf=requestAnimationFrame(loop);
+    return play.raf;
+  })();
+}
+/* 3. 老屋：听声翻石 */
+function startOldRound(){
+  play.active=true;$('actors').innerHTML='';
+  var idx=Math.floor(Math.random()*5),bug=newBug();
+  msg('听哪块石头下面在叫（波纹最亮），翻它！',false);
+  var rocks=[];
+  for(var i=0;i<5;i++){
+    var r=document.createElement('div');r.className='rock';r.textContent='石';
+    r.style.left=(6+i*19)+'%';r.style.top=(38+(i%2)*16)+'%';
+    r.onclick=function(){
+      if(!play.active)return;
+      var k=+this.dataset.i;
+      useNet();
+      if(k===idx){play.combo++;stopPlay();showCatch(bug);}
+      else{this.classList.add('lift');this.textContent='空';msg('空的，声音来自别处…',false);
+        setTimeout(function(){if(play.nets>0&&play.active)startOldRound();},650);}
+    };
+    r.dataset.i=i;$('actors').appendChild(r);rocks.push(r);
+  }
+  var t=0;
+  function pulse(){
+    if(!play.active)return;
+    rocks.forEach(function(r,i){r.classList.toggle('active',i===idx&&(Math.floor(t/2)%2===0));});
+    t++;play.raf=requestAnimationFrame(function(){setTimeout(pulse,210);});
+  }
+  pulse();
+}
+/* 4. 竹丛：摇枝接虫 */
+function startBambooRound(){
+  play.active=true;play.combo=0;$('actors').innerHTML='';
+  msg('点「摇竹」抖下虫，趁落地前点住它',false);
+  var btn=$('startBtn');btn.textContent='摇竹';btn.disabled=false;
+  btn.onclick=function(){
+    btn.disabled=true;btn.textContent='虫掉下来了！';
+    var bug=newBug(),y=-12;
+    var el=document.createElement('div');el.className='zoneItem';el.innerHTML=bugSVG(bug.id-1,bug.grade);
+    el.style.left=(25+Math.random()*50)+'%';el.style.transform='translate(-50%,-50%)';
+    $('actors').appendChild(el);
+    msg('快接住！点住下落的虫',true);
+    function fall(){
+      if(!play.active)return;
+      y+=2.6;el.style.top=y+'%';
+      if(y>82){useNet();play.combo=0;stopPlay();msg('漏掉了，虫钻进落叶里…',false);setTimeout(function(){if(play.nets>0)nextRound();},700);return;}
+      play.raf=requestAnimationFrame(fall);
+    }
+    el.onclick=function(e){e.stopPropagation();if(!play.active)return;useNet();play.combo++;stopPlay();showCatch(bug);};
+    play.raf=requestAnimationFrame(fall);
+  };
+}
+/* 5. 夜市：开卵 / 换虫 */
+function startMarketRound(){
+  play.active=false;$('lamp').style.display='none';$('actors').innerHTML='';
+  msg('花 15 铜钱开一枚虫卵，或用 30 铜钱换地域限定虫',false);
+  var btn=$('startBtn');btn.textContent='开虫卵（15 铜钱）';btn.disabled=false;
+  btn.onclick=function(){
+    if(S.coin<15){toast('铜钱不够');return;}
+    S.coin-=15;save();useNet();
+    var g=Math.min(NETS[S.net].cap,Math.floor(Math.random()*4)+1);
+    var bug=newBug(g);
+    showCatch(bug);
+  };
+  var swap=document.createElement('button');swap.className='btn gold';swap.textContent='与虫友换地域虫（30 铜钱）';swap.style.width='100%';swap.style.marginTop='7px';
+  $('actors').appendChild(swap);
+  swap.onclick=function(){
+    if(S.coin<30){toast('铜钱不够');return;}
+    if(play.nets<=0){toast('本局网数已用完');return;}
+    S.coin-=30;useNet();
+    var region=CODEX.filter(function(c){return c.name.indexOf('型')>=0;});
+    var sp=region[Math.floor(Math.random()*region.length)];
+    var bug={id:sp.id,name:sp.name,grade:Math.min(NETS[S.net].cap,2+Math.floor(Math.random()*3)),star:sp.star,cat:sp.cat,zone:sp.zone,spot:sp.spot,uid:'u'+Date.now()};
+    showCatch(bug);
+  };
+}
+$('startBtn').onclick=function(){
+  if(S.baits[S.bait]<=0){toast('诱饵用完了，点诱饵栏「+补」补货');return;}
+  S.baits[S.bait]--;save();
+  play.nets=5;play.combo=0;play.active=true;
+  $('actors').innerHTML='';$('lamp').style.display='none';
+  $('startBtn').disabled=true;$('startBtn').textContent='进行中…';
+  $('spotMeta').textContent=S.weather+' · 剩 5 网';
+  nextRound();
+};
+$('arena').onclick=function(e){if(play.onArena&&play.active)play.onArena(e);};
+$('arena').onmousemove=function(e){
+  if(S.spot!=='field'||!play.active)return;
+  var r=$('arena').getBoundingClientRect(),ch=$('crosshair');
+  ch.style.left=(e.clientX-r.left)+'px';ch.style.top=(e.clientY-r.top)+'px';ch.style.opacity='1';
+};
+$('arena').onmouseleave=function(){$('crosshair').style.opacity='0';};
+
+/* 虫院：分区、喂养、配育 */
+var breedSel=[];
+function renderYard(){
+  var html='';
+  ZONES.forEach(function(z){
+    var list=S.yard.filter(function(it){return it.zone===z.id;});
+    html+='<div class="box"><div class="row" style="justify-content:space-between"><b>'+z.name+'</b><span class="muted">'+z.hint+' · '+list.length+' 只</span></div>';
+    if(!list.length){html+='<div class="muted" style="margin-top:6px">空着，把'+z.hint.replace('舒适','')+'的虫放进来</div>';}
+    list.forEach(function(it){
+      var food=['桑叶','蜜露','小虫'][it.food||0];
+      var rate=((1+it.grade*.5)*(CODEX[it.id-1].zone===it.zone?1.4:.6)).toFixed(1);
+      html+='<div class="divider"></div><div class="row"><div class="bugIco">'+bugSVG(it.id-1,it.grade)+'</div><div style="flex:1"><b>'+it.name+'</b> <span class="badge">'+GRADES[it.grade]+'</span><div class="muted">'+food+'喂养 · 每秒 +'+rate+' 露水</div></div>'+
+        '<div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm" data-zone="'+it.uid+'">换区</button><button class="btn sm" data-food="'+it.uid+'">换饲料</button><button class="btn sm" data-sell="'+it.uid+'">卖</button>'+
+        '<button class="btn sm '+(breedSel.indexOf(it.uid)>=0?'primary':'')+'" data-breed="'+it.uid+'">'+(breedSel.indexOf(it.uid)>=0?'已选':'配育')+'</button></div></div>';
+    });
+    html+='</div>';
+  });
+  $('zonesBox').innerHTML=html;
+  Array.prototype.forEach.call($('zonesBox').querySelectorAll('[data-zone]'),function(b){
+    b.onclick=function(){var it=S.yard.filter(function(x){return x.uid===b.dataset.zone;})[0];if(!it)return;var i=ZONES.findIndex(function(z){return z.id===it.zone;});it.zone=ZONES[(i+1)%ZONES.length].id;save();renderHUD();toast(it.name+' 搬到'+ZONES.filter(function(z){return z.id===it.zone;})[0].name);};
+  });
+  Array.prototype.forEach.call($('zonesBox').querySelectorAll('[data-food]'),function(b){
+    b.onclick=function(){var it=S.yard.filter(function(x){return x.uid===b.dataset.food;})[0];if(!it)return;it.food=((it.food||0)+1)%3;save();renderYard();toast(it.name+' 改喂'+['桑叶','蜜露','小虫'][it.food]);};
+  });
+  Array.prototype.forEach.call($('zonesBox').querySelectorAll('[data-sell]'),function(b){
+    b.onclick=function(){var i=S.yard.findIndex(function(x){return x.uid===b.dataset.sell;});if(i<0)return;var it=S.yard[i],p=6+it.grade*9+it.star*3;S.coin+=p;S.yard.splice(i,1);breedSel=breedSel.filter(function(u){return u!==it.uid;});save();renderHUD();toast('卖出 '+it.name+'，铜钱 +'+p);};
+  });
+  Array.prototype.forEach.call($('zonesBox').querySelectorAll('[data-breed]'),function(b){
+    b.onclick=function(){
+      var u=b.dataset.breed,k=breedSel.indexOf(u);
+      if(k>=0)breedSel.splice(k,1);else{if(breedSel.length>=2)breedSel.shift();breedSel.push(u);}
+      renderYard();renderBreed();
+    };
+  });
+  renderBreed();
+}
+function renderBreed(){
+  $('breedPick').textContent=breedSel.length?('已选 '+breedSel.map(function(u){var it=S.yard.filter(function(x){return x.uid===u;})[0];return it?it.name:'';}).join(' + ')):'尚未选择（点虫右侧「配育」）';
+  $('breedBtn').disabled=breedSel.length!==2||!!S.egg;
+  $('hatchBtn').style.display=S.egg?'inline-block':'none';
+}
+$('harvestBtn').onclick=function(){var v=Math.floor(S.dew);if(v<1){toast('还没攒到露水');return;}S.dew-=v;S.coin+=Math.floor(v/2);save();renderHUD();toast('收下 '+v+' 露水，换 '+Math.floor(v/2)+' 铜钱');};
+$('adBtn').onclick=function(){var v=Math.floor(S.dew);if(v<1){toast('先让虫子攒一点露水');return;}S.dew+=v;save();renderHUD();toast('演示广告：露水双倍 +'+v);};
+$('breedBtn').onclick=function(){
+  if(breedSel.length!==2)return;
+  var a=S.yard.filter(function(x){return x.uid===breedSel[0];})[0],b=S.yard.filter(function(x){return x.uid===breedSel[1];})[0];
+  if(!a||!b)return;
+  var base=Math.max(a.grade,b.grade),up=Math.random()<.45?1:0;
+  S.egg={id:Math.random()<.5?a.id:b.id,grade:Math.min(6,base+up),from:a.name+' + '+b.name};
+  S.yard=S.yard.filter(function(x){return x.uid!==a.uid&&x.uid!==b.uid;});
+  breedSel=[];save();renderHUD();toast('双亲放归山林，虫蛋已入巢，点「孵化虫蛋」');
+};
+$('hatchBtn').onclick=function(){
+  if(!S.egg)return;
+  var e=S.egg,sp=CODEX[e.id-1];
+  var bug={id:sp.id,name:sp.name,grade:e.grade,star:sp.star,cat:sp.cat,zone:sp.zone,spot:sp.spot,uid:'u'+Date.now()};
+  S.yard.unshift(bug);S.caught[sp.id]=Math.max(S.caught[sp.id]||0,e.grade);S.egg=null;
+  save();renderHUD();
+  modal('<h2>孵出来啦！</h2><div class="muted">'+e.from+' 的后代</div><div style="width:88px;height:88px;margin:8px auto;border-radius:50%;background:var(--paper2);display:grid;place-items:center">'+bugSVG(sp.id-1,e.grade)+'</div><div class="badge g">'+GRADES[e.grade]+'</div><h3>'+sp.name+'</h3><button class="btn primary" id="mHatchOk" style="width:100%;margin-top:14px">收进虫院</button>');
+  $('mHatchOk').onclick=closeModal;
+};
+
+/* 虫会：排阵与天气地域加成 */
+function scoreOf(it){
+  var sp=CODEX[it.id-1],s=(it.grade+1)*10+sp.star*5+(it.food===1?3:0);
+  if(sp.weather===S.weather)s+=9;
+  if(sp.cat==='蝶'&&it.zone==='mulberry'||sp.cat==='水蜓'&&it.zone==='water'||sp.cat==='夜甲'&&it.zone==='night')s+=6;
+  return s;
+}
+function renderShow(){
+  $('showWeather').textContent='今日天气：'+S.weather+'（同天气虫 +9 分，分区对口 +6 分）';
+  $('lineup').innerHTML=[0,1,2].map(function(i){
+    var u=S.lineup[i],it=u?S.yard.filter(function(x){return x.uid===u;})[0]:null;
+    return '<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span class="muted">'+['初展','中展','压轴'][i]+'</span>'+(it?('<b>'+it.name+' '+GRADES[it.grade]+'</b> <span class="badge">'+(scoreOf(it))+' 分</span>'):'<span class="muted">空位</span>')+'</div>';
+  }).join('');
+  $('showPool').innerHTML=S.yard.length?S.yard.map(function(it){
+    var on=S.lineup.indexOf(it.uid)>=0;
+    return '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #EAE2D2"><span>'+it.name+' <span class="badge">'+GRADES[it.grade]+'</span> <span class="muted">'+scoreOf(it)+'分</span></span><button class="btn sm '+(on?'primary':'')+'" data-line="'+it.uid+'">'+(on?'移出':'入列')+'</button></div>';
+  }).join(''):'<div class="muted">虫院还没有虫，先去抓几只</div>';
+  Array.prototype.forEach.call($('showPool').querySelectorAll('[data-line]'),function(b){
+    b.onclick=function(){
+      var u=b.dataset.line,k=S.lineup.indexOf(u);
+      if(k>=0)S.lineup.splice(k,1);else{if(S.lineup.length>=3)S.lineup.shift();S.lineup.push(u);}
+      save();renderShow();
+    };
+  });
+  $('showStart').disabled=S.lineup.length!==3;
+}
+$('showStart').onclick=function(){
+  var mine=S.lineup.map(function(u){return S.yard.filter(function(x){return x.uid===u;})[0];}).filter(Boolean);
+  if(mine.length!==3)return;
+  var base=25+S.showWin*12;
+  var opp=[base,base+7,base+15].map(function(v,i){return v+(i%2?3:0);});
+  var res='',win=0;
+  for(var i=0;i<3;i++){
+    var ms=scoreOf(mine[i]),os=opp[i]+(i===2?5:0),ok=ms>=os;
+    if(ok)win++;
+    res+='<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+['初展','中展','压轴'][i]+' · '+mine[i].name+'</span><span>'+ms+' : '+os+' <b style="color:'+(ok?'var(--sageD)':'var(--red)')+'">'+(ok?'胜':'负')+'</b></span></div>';
+  }
+  var coin=win>=2?35+win*10:8,rep=win>=2?2:0;
+  S.coin+=coin;S.rep+=rep;if(win>=2){S.showWin++;addQuest('showWin',1);}
+  save();checkQuests();renderHUD();
+  $('showResult').innerHTML='<div style="margin-top:6px"><b>'+(win>=2?'评比获胜！':'差一点，再养养虫')+'</b> <span class="muted">铜钱 +'+coin+(rep?' · 声望 +'+rep:'')+'</span>'+(S.showWin===1?'<div class="muted" style="color:var(--sageD);margin-top:4px">已解锁「竹丛 · 摇枝接虫」！</div>':'')+'</div>'+res;
+};
+
+/* 委托 */
+function renderQuests(){
+  $('questList').innerHTML=S.quests.map(function(q,i){
+    var can=q.p>=q.g;
+    return '<div class="box"><div class="row" style="justify-content:space-between"><b>'+q.n+'</b><span class="badge '+(can?'g':'')+'">'+Math.min(q.p,q.g)+'/'+q.g+'</span></div>'+
+      '<div class="muted" style="margin:5px 0 9px">奖励：铜钱 '+q.coin+' · 声望 '+q.rep+'</div>'+
+      '<button class="btn '+(can?'primary':'')+' sm" data-q="'+i+'" '+(can?'':'disabled')+'>'+(can?'交付领奖':'进行中')+'</button></div>';
+  }).join('');
+  Array.prototype.forEach.call($('questList').querySelectorAll('[data-q]'),function(b){
+    b.onclick=function(){
+      var q=S.quests[+b.dataset.q];if(q.p<q.g)return;
+      S.coin+=q.coin;S.rep+=q.rep;S.questDone++;
+      q.p=0;q.ready=false;
+      if(q.t==='catchButterfly')q.n='抓 2 只蝶类入虫院';
+      if(q.t==='release')q.n='放生 2 只虫积德';
+      if(q.t==='showWin')q.n='虫会获胜 1 场';
+      save();renderHUD();toast('交付成功！铜钱 +'+q.coin+'，声望 +'+q.rep+(S.questDone===1?'，解锁「老屋 · 听声翻石」':''));
+    };
+  });
+}
+/* 虫谱 */
+function renderCodex(){
+  $('codexGrid').innerHTML=CODEX.map(function(c){
+    var g=S.caught[c.id];
+    return '<div class="cell '+(g!==undefined?'got':'')+'">'+(g!==undefined?'<span class="badge g">'+GRADES[g]+'</span>':'<span style="opacity:.45">未发现</span>')+'<span class="n">'+(g!==undefined?c.name:'？？？')+'</span>'+(g===undefined?'<div class="muted">'+c.weather+' · '+SPOTS.filter(function(s){return s.id===c.spot;})[0].name+'</div>':'')+'</div>';
+  }).join('');
+}
+/* 诱饵补货入口（交易摊） */
+function addReplenish(){
+  var btn=document.createElement('div');btn.className='box';
+  btn.innerHTML='<b>交易摊 · 补货</b><div class="muted">诱饵每次出发消耗 1 个，10 铜钱补 3 个</div><div class="row" style="margin-top:8px;gap:6px">'+
+    BAITS.map(function(b,i){return '<button class="btn sm" data-fill="'+i+'" style="flex:1">'+b.name+' +3</button>';}).join('')+'</div>';
+  $('questList').appendChild(btn);
+  Array.prototype.forEach.call(btn.querySelectorAll('[data-fill]'),function(b){
+    b.onclick=function(){var i=+b.dataset.fill;if(S.coin<10){toast('铜钱不够');return;}S.coin-=10;S.baits[i]+=3;save();renderHUD();toast('补了 3 个'+BAITS[i].name);};
+  });
+}
+
+/* Tab 切换 */
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){
+  t.onclick=function(){
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on');});
+    t.classList.add('on');var k=t.dataset.tab;
+    ['Yard','Show','Quest','Codex'].forEach(function(n){$('panel'+n).classList.toggle('on',n.toLowerCase()===k);});
+    if(k==='catch'){stopPlay();setupSpot();}
+    else stopPlay();
+  };
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(b){
+  b.onclick=function(){document.querySelector('.tab[data-tab="catch"]').click();};
+});
+$('helpBtn').onclick=function(){$('tutorial').classList.add('on');};
+$('tutOk').onclick=function(){$('tutorial').classList.remove('on');S.tutorial=true;save();};
+
+setInterval(function(){
+  if(S.yard.length){S.dew+=S.yard.reduce(function(a,it){var sp=CODEX[it.id-1];return a+(1+it.grade*.5)*(sp.zone===it.zone?1.4:.6);},0)/2;save();renderHUD();}
+  weatherTick();
+},1000);
+weatherTick();renderHUD();setupSpot();
+if(S.tutorial)$('tutorial').classList.remove('on');
+})();
+</script>
+</body>
+</html>
