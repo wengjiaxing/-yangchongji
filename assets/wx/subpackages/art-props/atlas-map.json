@@ -1,0 +1,133 @@
+{
+  "cell": 160,
+  "cols": 6,
+  "rows": 3,
+  "items": {
+    "f1": {
+      "x": 0,
+      "y": 0,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f1.png"
+    },
+    "f2": {
+      "x": 160,
+      "y": 0,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f2.png"
+    },
+    "f3": {
+      "x": 320,
+      "y": 0,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f3.png"
+    },
+    "f4": {
+      "x": 480,
+      "y": 0,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f4.png"
+    },
+    "f5": {
+      "x": 640,
+      "y": 0,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f5.png"
+    },
+    "f6": {
+      "x": 800,
+      "y": 0,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f6.png"
+    },
+    "f7": {
+      "x": 0,
+      "y": 160,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f7.png"
+    },
+    "f8": {
+      "x": 160,
+      "y": 160,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f8.png"
+    },
+    "f9": {
+      "x": 320,
+      "y": 160,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/f9.png"
+    },
+    "p1": {
+      "x": 480,
+      "y": 160,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p1.png"
+    },
+    "p2": {
+      "x": 640,
+      "y": 160,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p2.png"
+    },
+    "p3": {
+      "x": 800,
+      "y": 160,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p3.png"
+    },
+    "p4": {
+      "x": 0,
+      "y": 320,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p4.png"
+    },
+    "p5": {
+      "x": 160,
+      "y": 320,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p5.png"
+    },
+    "p6": {
+      "x": 320,
+      "y": 320,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p6.png"
+    },
+    "p7": {
+      "x": 480,
+      "y": 320,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p7.png"
+    },
+    "p8": {
+      "x": 640,
+      "y": 320,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p8.png"
+    },
+    "p9": {
+      "x": 800,
+      "y": 320,
+      "w": 160,
+      "h": 160,
+      "src": "assets/v4/props/p9.png"
+    }
+  }
+}

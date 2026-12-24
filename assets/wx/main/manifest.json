@@ -1,0 +1,40 @@
+{
+  "main": [
+    {
+      "path": "assets/wx/main/courtyard.jpg",
+      "bytes": 426710
+    }
+  ],
+  "subpackages": {
+    "art-bugs": [
+      {
+        "path": "assets/wx/subpackages/art-bugs/atlas-map.json",
+        "bytes": 4740
+      },
+      {
+        "path": "assets/wx/subpackages/art-bugs/bugs-atlas.png",
+        "bytes": 197998
+      }
+    ],
+    "art-props": [
+      {
+        "path": "assets/wx/subpackages/art-props/atlas-map.json",
+        "bytes": 2352
+      },
+      {
+        "path": "assets/wx/subpackages/art-props/props-atlas.png",
+        "bytes": 142198
+      }
+    ]
+  },
+  "total_bytes": 773998,
+  "main_bytes": 426710,
+  "background": {
+    "width": 1536,
+    "height": 2688,
+    "quality": 82,
+    "bytes": 426710
+  },
+  "bug_atlas_bytes": 197998,
+  "prop_atlas_bytes": 142198
+}

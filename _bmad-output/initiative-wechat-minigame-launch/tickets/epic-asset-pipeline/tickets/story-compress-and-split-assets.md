@@ -62,3 +62,4 @@ Verify: 运行资源统计脚本，确认主包素材 ≤ 1.5 MB、无 WebP、36
 ## Notes
 
 - Assumption: 背景 JPEG q80–85、透明精灵 PNG-8 量化 + 图集的具体质量参数须在实机压缩后按肉眼验收微调。
+- E2 直接使用 assets/wx/main/manifest.json、两张 atlas-map.json 与 game.subpackages.draft.json；精灵渲染改为按 atlas-map 坐标裁切，不再逐张加载 PNG
