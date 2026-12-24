@@ -1,0 +1,27 @@
+# 《养虫记》v4 迁移微信小游戏 — 切片草案（待用户批准后再创建 epic 文件）
+
+[[epic]]
+id = 1
+slug = "epic-asset-pipeline"
+title = "素材压缩与分包切分"
+description = "v4 素材经白名单格式压缩与图集合并后，产出主包 ≤1.5MB 的资源清单与分包声明。"
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+
+[[epic]]
+id = 2
+slug = "epic-wx-project-shell"
+title = "微信工程骨架与平台门面"
+description = "小游戏可在微信开发者工具中编译并跑通首屏，存档与浏览器原型保持一致。"
+covers = ["CAP-2"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+after = [{ epic = 1, needs = "压缩后的主包/分包资源与 game.json 分包声明" }]
+
+[[epic]]
+id = 3
+slug = "epic-wx-runtime-launch"
+title = "运行时接入与真机交付"
+description = "抓虫与虫院在真机完整可用，激励视频按 isEnded 结算，体验版通过审核。"
+covers = ["CAP-3"]
+okrs = ["OKR-2", "OKR-3"]
+after = [{ epic = 2, needs = "可编译工程与平台门面" }]
