@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>养虫记 · S0 单屏概念验证（Art Direction v3）</title>
+<style>
+  :root{--ink:#3B3028;--paper:#F3EAD6;--card:#EFE4CC;--wood:#8C5A34;--tile:#3E7C7D;--red:#C84B3B;--gold:#E6B34A}
+  *{box-sizing:border-box}
+  body{margin:0;background:#D8CEB8;color:var(--ink);font:12px/1.6 "Microsoft YaHei",sans-serif;
+       display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:16px}
+  .head{width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;
+        background:var(--card);border:2px solid var(--ink);padding:8px 12px;margin-bottom:12px;
+        box-shadow:3px 3px 0 rgba(59,48,40,.2)}
+  .head b{font-size:14px}
+  .head span{color:#5A4A3C}
+  .bar{display:flex;gap:6px}
+  button{background:var(--paper);border:2px solid var(--ink);color:var(--ink);font:12px inherit;
+         padding:3px 10px;cursor:pointer;box-shadow:2px 2px 0 rgba(59,48,40,.2)}
+  button.on{background:var(--tile);color:var(--paper)}
+  .wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .stage{background:var(--ink);border:3px solid var(--ink);padding:2px;box-shadow:6px 6px 0 rgba(59,48,40,.22)}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+  .side{width:230px;background:var(--card);border:2px solid var(--ink);padding:12px;
+        box-shadow:3px 3px 0 rgba(59,48,40,.2)}
+  .side h3{margin:0 0 8px;font-size:13px;border-bottom:1px solid #C4B494;padding-bottom:5px}
+  .side ul{margin:0 0 12px;padding-left:16px}
+  .side li{margin:3px 0}
+  .sw{display:flex;gap:3px;flex-wrap:wrap;margin:6px 0 12px}
+  .sw i{width:18px;height:18px;border:1px solid var(--ink);display:block}
+  .note{font-size:11px;color:#5A4A3C}
+</style>
+</head>
+<body>
+<div class="head">
+  <div><b>养虫记 · S0 单屏概念验证</b> <span>｜ 360×560 原生像素 · 统一 3/4 · 1格16px · 左上45°光</span></div>
+  <div class="bar">
+    <button id="b1" class="on">2x</button><button id="b2">1x</button><button id="bg">网格</button>
+  </div>
+</div>
+<div class="wrap">
+  <div class="stage"><canvas id="cv"></canvas></div>
+  <div class="side">
+    <h3>本屏验证的硬规范</h3>
+    <ul>
+      <li>中轴对景：石桥→主角→市集井台→师门主殿</li>
+      <li>虫坊前置：虫舍/养虫缸/晒虫匾/蜂箱/捕虫架</li>
+      <li>建筑屋顶占 59%，带台基台阶与右下投影</li>
+      <li>主角 24px，背竹编虫篓，与场景同密度</li>
+      <li>广场缩为矩形 + 井台石碑，留白充足</li>
+      <li>60/30/10 低饱和色彩脚本，地面安静</li>
+    </ul>
+    <h3>v3 色板</h3>
+    <div class="sw" id="sw"></div>
+    <div class="note">S0 通过后，才按同一规范进入 S1 地面系统、S2 建筑模块库、S3 全量资产、S4 主城重排、S5 UI 像素化。</div>
+  </div>
+</div>
+<script src="assets/v3/palette.js"></script>
+<script src="assets/v3/s0-scene.js"></script>
+<script>
+  var src = window.V3_S0.getCanvas(), scale = 2, showGrid = false;
+  var cv = document.getElementById('cv'), g = cv.getContext('2d');
+  function draw(){
+    cv.width = src.width * scale; cv.height = src.height * scale;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0, cv.width, cv.height);
+    if (showGrid) {
+      g.strokeStyle = 'rgba(59,48,40,.18)'; g.lineWidth = 1;
+      for (var x=0;x<=src.width;x+=16){g.beginPath();g.moveTo(x*scale+.5,0);g.lineTo(x*scale+.5,cv.height);g.stroke();}
+      for (var y=0;y<=src.height;y+=16){g.beginPath();g.moveTo(0,y*scale+.5);g.lineTo(cv.width,y*scale+.5);g.stroke();}
+    }
+  }
+  document.getElementById('b1').onclick=function(){scale=2;draw();toggle();};
+  document.getElementById('b2').onclick=function(){scale=1;draw();toggle();};
+  document.getElementById('bg').onclick=function(){showGrid=!showGrid;this.classList.toggle('on',showGrid);draw();};
+  function toggle(){document.getElementById('b1').classList.toggle('on',scale===2);document.getElementById('b2').classList.toggle('on',scale===1);}
+  var C = window.V3.C;
+  ['#C4B584','#D8CBA0','#B5A07C','#C7BCA4','#8C5A34','#3E7C7D','#EFE4CC','#C84B3B','#E6B34A','#2E6D9E','#5A92A4']
+    .forEach(function(c){var i=document.createElement('i');i.style.background=c;document.getElementById('sw').appendChild(i);});
+  draw();
+</script>
+</body>
+</html>
