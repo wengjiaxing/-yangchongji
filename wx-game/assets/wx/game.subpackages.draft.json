@@ -1,0 +1,12 @@
+{
+  "subpackages": [
+    {
+      "name": "art-bugs",
+      "root": "assets/wx/subpackages/art-bugs/"
+    },
+    {
+      "name": "art-props",
+      "root": "assets/wx/subpackages/art-props/"
+    }
+  ]
+}

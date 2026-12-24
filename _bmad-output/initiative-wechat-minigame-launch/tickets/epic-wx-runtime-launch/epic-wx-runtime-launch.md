@@ -9,6 +9,7 @@ invariants: ["INV-3", "INV-4", "INV-5"]
 sources:
   - "_bmad-output/initiative-wechat-minigame-launch/initiative-wechat-minigame-launch.md"
   - "_bmad-output/solution-design-wechat-minigame/solution-design-wechat-minigame.md"
+  - "docs/decisions/adr-001-wx-canvas-runtime.md"
 companions: []
 after: ["epic-wx-project-shell"]
 refined: false
@@ -40,7 +41,7 @@ risk: medium
 
 ## Done when
 
-- 首屏后立即预下载美术分包，进入抓虫/虫院前完成加载；加载失败有占位与重试，不阻塞主流程（OKR-2、INV-4）。
+- 首屏后立即通过 `wx.loadSubpackage` 加载美术分包（依据 ADR-001：`wx.preDownloadSubpackage` 不支持普通分包），进入抓虫/虫院前完成加载；加载失败有占位与重试，不阻塞主流程（OKR-2、INV-4）。
 - 激励视频仅 `res.isEnded === true` 发放双倍露水，重复结算被幂等拦截，拉取失败时核心循环不受影响（INV-3）。
 - 真机抓虫、虫院、虫会、委托、虫谱全链路通过，存档读写正常（OKR-3、INV-4、INV-5）。
 - 体验版提交微信审核通过。

@@ -6,6 +6,7 @@ category: decisions
 description: "将已验证的 v4 抓捕/虫院原型迁移为可上传、可广告变现的微信小游戏工程的技术方案"
 agents: [bmad-agent-architect]
 status: final
+superseded_by: "../../docs/decisions/adr-001-wx-canvas-runtime.md"
 created: "2026-12-24"
 updated: "2026-12-24"
 sources:
@@ -45,6 +46,8 @@ sources:
 **成本与风险**：约 3–4 人日 [ASSUMPTION: 单人开发、不含微信账号资质与审核等待]，零服务器成本；最大风险是素材压缩后画质损失与真机分包加载时机，均通过阶段验收控制。
 
 **签署结论（2026-12-24）**：用户已确认采用「原生小游戏工程 + 美术分包」路线，并将 **主包 ≤ 1.5 MB** 锁定为硬目标、**首版不做云同步／仅本地存档**锁定为范围边界；进入 Sofia 任务切片与 Amelia 施工。
+
+> **架构修订（2026-12-24）**：E2 开工前按微信开放文档核对，发现「沿用 DOM + CSS」与「`wx.preDownloadSubpackage` 预下载普通美术分包」两项不成立。以 `docs/decisions/adr-001-wx-canvas-runtime.md` 取代本文件 §Proposed solution 第 1、2、5 条：UI 改 Canvas 2D，普通分包改 `wx.loadSubpackage`。其余约束不变。
 
 ## Problem and constraints
 

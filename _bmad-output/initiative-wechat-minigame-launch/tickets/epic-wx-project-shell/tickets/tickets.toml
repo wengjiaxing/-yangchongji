@@ -1,0 +1,13 @@
+[[entry]]
+id = 1
+type = "story"
+title = "搭建微信小游戏工程骨架、平台门面与 Canvas 2D 运行时"
+description = "建立 game.js/game.json/project.config.json 与平台门面，按 ADR-001 用 Canvas 2D 承载冻结的 v4 玩法，浏览器与微信同源回归。"
+verify = "浏览器 canvas 回归脚本 + 主包字节与后缀白名单断言，确认存档键与抓捕/虫院/虫会/委托/虫谱行为一致。"
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06", "E02-REQ-07", "E02-REQ-08"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+after = ["1.1"]
+hitl = false
+risk = "high"
+refine = true

@@ -1,0 +1,22 @@
+{
+  "description": "养虫记 · 微信小游戏工程（原生 Canvas 2D + 美术分包）",
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": "index.html" },
+      { "type": "folder", "value": "browser-only" }
+    ]
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": false,
+    "postcss": false,
+    "minified": true,
+    "enhance": true,
+    "bigPackageSizeSupport": false
+  },
+  "compileType": "game",
+  "libVersion": "3.5.0",
+  "appid": "touristappid",
+  "projectname": "yangchongji",
+  "condition": {}
+}

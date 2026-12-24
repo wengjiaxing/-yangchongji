@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>养虫记 · 微信小游戏同源 Canvas 预览</title>
+<style>
+html,body{margin:0;height:100%;background:#E9E2D2;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script src="browser-only/json-shim.js"></script>
+<script src="src/platform/browser.js"></script>
+<script src="src/platform/index.js"></script>
+<script src="src/core/rules.js"></script>
+<script src="src/core/state.js"></script>
+<script src="src/ui/canvas.js"></script>
+<script src="src/ui/sprites.js"></script>
+<script src="src/ui/game.js"></script>
+<script src="src/ui/bootstrap.js"></script>
+<script>
+YCJ_Boot.boot(YCJ_Platform, {
+  rules: YCJ_Rules, state: YCJ_State, UI: YCJ_UI, Sprites: YCJ_Sprites, Game: YCJ_Game
+}, document.getElementById('game'));
+</script>
+</body>
+</html>
