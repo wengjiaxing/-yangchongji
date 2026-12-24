@@ -824,3 +824,9 @@
 - 生成 `Q版代表虫6只_2.png`（2×3 网格：玉带凤蝶 / 七星瓢虫 / 螳螂 / 锹甲 / 天牛 / 稻蝗），与 2a 同调。
 - `tools/build-q-bugs.js` 改为多批合并导出；`assets/characters/q-bug-sprites.js` 扩至 12 张 ≤32px 同步解码 RGBA 精灵，`keyOf(sp)` 按 rarity + shape + id 细分映射；36 种虫实际使用全部 12 种不同精灵，无 emoji 回退。
 - `tools/verify-q-bugs.js` 扩为 8/8 PASS；重建 `index.html`（5.67 MB），全量回归全绿。
+
+### 地面小物件与自然环境（第 3 批，15 精灵）
+- 生成 `Q版地面小物件9件.png`（3×3）与 `Q版树木与水体变体6件.png`（2×3）。
+- 新增 `tools/build-q-nature.js` 与 `assets/characters/q-nature-sprites.js`：去白底、分格裁边、石岸/荷叶扣亮蓝水底、按 `SCALE.world` 缩放到世界单位，产出 15 张同步解码 RGBA 精灵。
+- `scene2d-pixel.js` 混入 71 棵 Q 版树变体、散布 107 件地面小物件；石岸/荷叶绘于池塘背景层；修正池塘避让范围，避免树长入水面。
+- 新增 `tools/verify-q-nature.js` 9/9 PASS；重建 `index.html`（5.71 MB）。

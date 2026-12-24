@@ -137,6 +137,19 @@
     if (o.type === 'road') return { x: (o.x1 + o.x2) / 2 + dx, y: (o.y1 + o.y2) / 2 + dy };
     return { x: o.x + (o.w ? o.w / 2 : 0) + dx, y: o.y + (o.h ? o.h / 2 : 0) + dy };
   }
+  // Q 版自然精灵（第 3 批）与按 SCALE.world 等比缩放
+  function qn(key) {
+    var Q = window.Q_NATURE_SPRITES;
+    return (Q && Q.get) ? Q.get(key) : null;
+  }
+  function scaleToH(c, targetH) {
+    if (!c) return null;
+    if (Math.abs(c.height - targetH) < .5) return c;
+    var o = ART.canvas(Math.max(2, Math.round(c.width * targetH / c.height)), Math.max(2, Math.round(targetH)));
+    o.x.imageSmoothingEnabled = false;
+    o.x.drawImage(c, 0, 0, o.c.width, o.c.height);
+    return o.c;
+  }
 
   /* ---------------- tile 平铺辅助 ---------------- */
   function fillTileRect(x, name, a, b, w, h) {
@@ -189,6 +202,21 @@
     ART.px(x, P.glow, pond.x - 14, pond.z - 8, 7, 1);
     ART.px(x, P.glow, pond.x + 10, pond.z - 11, 5, 1);
     ART.px(x, P.waterLight, pond.x - 6, pond.z + 9, 8, 1);
+    // Q 版石岸与荷叶浮萍（已扣水底，叠在真实水面上，不参与 Y 排序遮挡）
+    var bank = qn('stoneBank'), lotus = qn('lotus');
+    if (bank) {
+      for (var bi = 0; bi < 8; bi++) {
+        var ang = bi * 6.2832 / 8 + .3;
+        x.drawImage(bank, Math.round(pond.x + Math.cos(ang) * (pond.rx + 1) - bank.width / 2),
+          Math.round(pond.z + Math.sin(ang) * (pond.ry + 1) - bank.height / 2), bank.width, bank.height);
+      }
+    }
+    if (lotus) {
+      [[-16, -4], [12, 6], [-4, 10], [22, -8]].forEach(function (p) {
+        x.drawImage(lotus, Math.round(pond.x + p[0] - lotus.width / 2),
+          Math.round(pond.z + p[1] - lotus.height / 2), lotus.width, lotus.height);
+      });
+    }
     // 南侧河流
     var ry = PZ(1150);
     ART.px(x, P.stoneDark, 0, ry - 22, WPX, 46);
@@ -279,7 +307,7 @@
       if (Math.abs(x - PLAZA_C[0]) < PLAZA_R + 8 && Math.abs(z - PLAZA_C[1]) < PLAZA_R + 8) return true;
       if (Math.abs(x - PX(900)) < 32 && z > WALL_T && z < WALL_B) return true;
       if (Math.abs(z - PZ(680)) < 32 && x > WALL_L && x < WALL_R) return true;
-      if (x > PX(1270) && x < PX(1400) && z > PZ(320) && z < PZ(440)) return true; // 池塘
+      if (Math.abs(x - PX(1335)) < 52 && Math.abs(z - PZ(380)) < 36) return true; // 池塘（按实际水面范围避让）
       if (x > PX(60) && x < PX(210) && z > PZ(1060) && z < PZ(1260)) return true;  // 农田
       // 已有建筑/城墙附近留白
       for (var i = 0; i < list.length; i++) {
@@ -296,28 +324,41 @@
       });
     }
     var nature = [
-      ['treeRound', W.tree, 'treeRound'], ['treePine', W.tree * .92, 'treePine'],
-      ['osmanthus', W.tree * 1.04, 'osmanthus'], ['bamboo', W.bamboo, 'bamboo']
+      ['treeRound', W.tree, 'treeRound', 'treeRound2'], ['treePine', W.tree * .92, 'treePine', 'treePine2'],
+      ['osmanthus', W.tree * 1.04, 'osmanthus', 'osmanthus2'], ['bamboo', W.bamboo, 'bamboo', 'bamboo2']
     ];
+    var extras = [['leaves', W.grassTuft], ['mushroom', W.flower], ['reed', W.bush],
+                  ['gravel', W.flower], ['ridge', W.rock], ['wildflower', W.flower]];
     for (var i = 0; i < 980; i++) {
       var nx = 20 + r() * (WPX - 40), nz = 20 + r() * (HPX - 40);
       if (blocked(nx, nz) || nearNpc(nx, nz)) continue;
       var pick = r();
       if (pick < .40) {
         var ni = (r() * nature.length) | 0, nh = nature[ni][1] * (1 + ((r() * 3) | 0) * VAR.treeStep);
-        add(ART.sprite(nature[ni][0], nh, i + 7), nx, nz, nh, billboards, { natureKey: nature[ni][2] });
+        var qTree = r() < .5 ? scaleToH(qn(nature[ni][3]), nh) : null;
+        add(qTree || ART.sprite(nature[ni][0], nh, i + 7), nx, nz, nh, billboards,
+          { natureKey: nature[ni][2], qKey: qTree ? nature[ni][3] : null });
       } else if (pick < .60) {
         var bh = W.bush * (1 + r() * VAR.bushRand);
         add(ART.sprite('bush', bh, i + 3), nx, nz, bh, billboards, { natureKey: 'bush' });
       } else if (pick < .76) {
         var gh = W.grassTuft * (1 + r() * VAR.grassTuftRand);
-        add(ART.sprite('grassTuft', gh, i + 5), nx, nz, gh, decor, { decorKey: 'grassTuft' });
+        var qg = r() < .55 ? scaleToH(qn('grassTuft2'), gh) : null;
+        add(qg || ART.sprite('grassTuft', gh, i + 5), nx, nz, gh, decor,
+          { decorKey: 'grassTuft', qKey: qg ? 'grassTuft2' : null });
       } else if (pick < .88) {
         var rh = W.rock * (1 + ((r() * 3) | 0) * VAR.rockStep);
-        add(ART.sprite('rock', rh, i + 11), nx, nz, rh, decor, { decorKey: 'rock' });
+        var qr = r() < .55 ? scaleToH(qn('rock2'), rh) : null;
+        add(qr || ART.sprite('rock', rh, i + 11), nx, nz, rh, decor,
+          { decorKey: 'rock', qKey: qr ? 'rock2' : null });
       } else if (pick < .94) {
         var sh = W.rock * 1.2;
-        add(ART.sprite('stump', sh), nx, nz, sh, decor, { decorKey: 'stump' });
+        var qs = r() < .55 ? scaleToH(qn('stump'), sh) : null;
+        add(qs || ART.sprite('stump', sh), nx, nz, sh, decor,
+          { decorKey: 'stump', qKey: qs ? 'stump' : null });
+      } else {
+        var ex = extras[(r() * extras.length) | 0], qe = qn(ex[0]);
+        if (qe) add(qe, nx, nz, ex[1], decor, { decorKey: ex[0], qKey: ex[0] });
       }
     }
     // 飞虫（比例契约同源：SCALE.world.bug）
