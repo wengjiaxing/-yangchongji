@@ -836,3 +836,11 @@
 - 新增 `tools/build-q-buildings.js` 与 `assets/characters/q-building-sprites.js`：12 张按 `SCALE.world` 精确缩放的同步解码 RGBA 精灵，石桥扣亮蓝水底，高清透明切图存 `q-buildings/`。
 - `scene2d-pixel.js` 按规划 id/label 分发 10 类建筑/构件，28 栋建筑、60 段城墙、4 座城门、5 个摊位全部统一青瓦朱漆原木；`q.roof` 不再参与引擎着色，高度 100% 守 `SCALE.world` 标准表。
 - 新增 `tools/verify-q-buildings.js` 10/10 PASS；加固 `verify-player-system` 实战用例（避开安全区随机野怪），重建 `index.html`（5.81 MB）。
+
+### 地图构成与氛围升级（v2.26，全量美术诊断后第一批）
+- 用户反馈「整个地图都很丑」，以专业美术完成 9 大类 30 条缺口诊断，并确认三项方向：先修地面/路缘/水体/阴影、扩秋色并降蓝饱和、主题道具与信息收敛同步做。
+- `assets/pixel2d-art.js`：色板 24→40 色（新增秋草 4 色、秋叶 5 色、温润水色 3 色）；新增 `grassGold/grassDry/grassMoss/dirtPath` 分区 tile 与 `fillZonedGround()`（低频连续场 + 阈值散点混合带）；`grassTuft` 改暖色；`leafyCrown/treeRound` 支持秋叶色板；新增 `themeSprite()` 7 类养虫主题道具。
+- `scene2d-pixel.js`：大尺度分区地面 + 全道路/广场/庭院路缘石与草沿过渡（两遍绘制避免十字路口边框横穿）；广场同心地纹；起伏自然河岸/浅滩/芦苇/石桥栏杆；水面滚动波纹；统一左上 45° 硬边接触阴影；640 次地形关联分区散布（近水芦苇/近路矮草/野外秋色树林，秋树 33 棵）；19 件养虫主题道具落地；夜间灯火与萤火虫；采集点与边缘距离标签改暖纸墨边像素风。
+- `rpg.js`：普通野怪平时只留细血条，登录/受击 5 秒内与 BOSS/精英才显示名字，地图不再被名字糊满。
+- 新增 `tools/verify-map-art.js` 9/9 PASS、`tools/shot-map-art.js` 五视角实机截图；更新 `verify-pixel-tiles.js` 色板与水色契约；全量回归 38 个脚本全绿、零页面错误；重建 `index.html`（5.83 MB）。
+- 下一批待讨论：建筑贴脸与院落重排、广场中心地标、完整 HUD 像素化（第 5 批）、旧素材归档与锚点几何统一。

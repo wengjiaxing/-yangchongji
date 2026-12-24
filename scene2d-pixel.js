@@ -20,6 +20,15 @@
   var PLAZA_C = [PX(900), PZ(680)], PLAZA_R = 236 * PLAN_S;
   var WALL_L = PX(270), WALL_R = PX(1530), WALL_T = PZ(240), WALL_B = PZ(1090);
   var GATE_HALF = 92 * PLAN_S;
+  var RIVER_Y = PZ(1150), POND = { x: PX(1335), z: PZ(380), rx: 42, ry: 26 };
+  // 起伏河岸：用叠加低频正弦做像素阶梯，取代原来的直线蓝色矩形带
+  function riverTop(x) { return RIVER_Y - 20 + Math.round(Math.sin(x * .025) * 3 + Math.sin(x * .071 + 1.2) * 2); }
+  function riverBot(x) { return RIVER_Y + 20 + Math.round(Math.sin(x * .021 + 2.1) * 3 + Math.sin(x * .063) * 2); }
+  function inWater(wx, wz) {
+    if (wz > riverTop(wx) && wz < riverBot(wx)) return true;
+    var dx = (wx - POND.x) / POND.rx, dy = (wz - POND.z) / POND.ry;
+    return dx * dx + dy * dy < 1;
+  }
   var CITY_ZONES = [
     { id: 'plaza', name: '中心广场', x: PLAZA_C[0], z: PLAZA_C[1], r: PLAZA_R, shape: 'circle', tile: 'plaza' },
     { id: 'sect', name: '师门院落', x: PX(690), z: PZ(268), w: 420 * PLAN_S, d: 186 * PLAN_S },
@@ -60,23 +69,25 @@
     '.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;',
     '  display:flex;flex-direction:column;align-items:center;gap:3px;user-select:none;transition:transform .12s}',
     '.pin:active{transform:translate(-50%,-100%) scale(.92)}',
-    '.pin .dot{width:36px;height:36px;border-radius:50%;background:#fff;position:relative;',
-    '  display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;',
-    '  box-shadow:0 3px 0 rgba(120,100,60,.35),0 6px 14px rgba(20,40,25,.25)}',
-    '.pin .dot::before{content:"";position:absolute;inset:-5px;border-radius:50%;',
-    '  border:2px solid rgba(255,255,255,.75);animation:pinPulse 2.4s ease-out infinite}',
-    '.pin b{font-size:10px;font-weight:800;color:#26361f;background:rgba(255,255,255,.94);',
-    '  padding:1px 8px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 5px rgba(20,40,25,.18)}',
+    '.pin .dot{width:30px;height:30px;border-radius:4px;background:#F4EFE3;border:2px solid #2F2A28;position:relative;',
+    '  display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;',
+    '  box-shadow:2px 2px 0 rgba(47,42,40,.28)}',
+    '.pin .dot::before{content:"";position:absolute;inset:-4px;border-radius:6px;',
+    '  border:2px solid rgba(244,239,227,.7);animation:pinPulse 2.4s ease-out infinite}',
+    '.pin b{font-size:9px;font-weight:800;color:#2F2A28;background:#F4EFE3;border:1px solid #2F2A28;',
+    '  padding:1px 7px;border-radius:2px;white-space:nowrap;box-shadow:2px 2px 0 rgba(47,42,40,.2)}',
     '.pin.locked{opacity:.72}',
-    '@keyframes pinPulse{0%{transform:scale(.86);opacity:.9}70%{transform:scale(1.32);opacity:0}100%{opacity:0}}',
+    '@keyframes pinPulse{0%{transform:scale(.86);opacity:.9}70%{transform:scale(1.28);opacity:0}100%{opacity:0}}',
     '.scene.isNight .pin b{background:rgba(38,52,42,.92);color:#e8f2e2}',
     '.edgePin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;',
-    '  display:flex;align-items:center;gap:5px;user-select:none;z-index:8;',
-    '  padding:3px 9px 3px 7px;border-radius:15px;background:rgba(255,255,255,.92);',
-    '  box-shadow:0 2px 9px rgba(20,40,25,.3);-webkit-tap-highlight-color:transparent}',
-    '.edgePin .arw{font-size:13px;line-height:1;color:#e07b39;display:block}',
-    '.edgePin .ic{font-size:15px;line-height:1}',
-    '.edgePin .nm{font-size:10px;font-weight:800;color:#26361f;white-space:nowrap}',
+    '  display:flex;align-items:center;gap:4px;user-select:none;z-index:8;opacity:.8;',
+    '  padding:2px 7px 2px 5px;border-radius:3px;background:rgba(244,239,227,.82);border:1px solid #4A4038;',
+    '  box-shadow:2px 2px 0 rgba(47,42,40,.16);-webkit-tap-highlight-color:transparent}',
+    '.edgePin:hover,.edgePin:active{opacity:1;background:#F4EFE3}',
+    '.edgePin .arw{font-size:11px;line-height:1;color:#9E3F35;display:block}',
+    '.edgePin .ic{font-size:12px;line-height:1}',
+    '.edgePin .nm{font-size:9px;font-weight:800;color:#2F2A28;white-space:nowrap}',
+    '.edgePin .dst{font-size:9px;color:#6b5a3e}',
     '.scene.in-dungeon #hotLayer{display:none}',
     '.scene.in-dungeon .areaNav{display:none}'
   ].join('');
@@ -173,82 +184,144 @@
   /* ---------------- 主城静态地面（预渲染一次，视口裁剪绘制） ---------------- */
   function buildMainBg(plan) {
     var o = ART.canvas(WPX, HPX), x = o.x;
-    fillTileRect(x, 'grass', 0, 0, WPX, HPX);
     var objs = (plan && plan.objects) || [];
-    // 道路
-    objs.filter(function (q) { return q.type === 'road'; }).forEach(function (q) {
+    // 大尺度分区秋草：低频色块 + 近水苔痕，取代单 tile 平铺麻子感
+    ART.fillZonedGround(x, WPX, HPX, {
+      waterNear: function (wx, wz) {
+        return Math.abs(wz - RIVER_Y) < 44 ||
+          (Math.abs(wx - POND.x) < POND.rx + 30 && Math.abs(wz - POND.z) < POND.ry + 26);
+      }
+    });
+
+    function curbRect(ax, ay, bw, bh) {
+      var curb = 2, verge = 4;
+      ART.px(x, P.goldDark, ax - verge, ay - verge, bw + verge * 2, bh + verge * 2);
+      ART.px(x, P.stoneDark, ax - curb, ay - curb, bw + curb * 2, bh + curb * 2);
+      ART.px(x, P.stoneLight, ax - curb + 1, ay - curb + 1, bw + curb * 2 - 2, 1);
+    }
+    function paveOnly(ax, ay, bw, bh, horiz, tileName) {
+      fillTileRect(x, tileName || 'stone', ax, ay, bw, bh);
+      if (horiz) {
+        for (var cx = ax + 4; cx < ax + bw - 4; cx += 16) {
+          ART.px(x, P.stoneDark, cx, ay - 1, 1, 2);
+          ART.px(x, P.stoneDark, cx + 8, ay + bh - 1, 1, 2);
+        }
+      } else {
+        for (var cy = ay + 4; cy < ay + bh - 4; cy += 16) {
+          ART.px(x, P.stoneDark, ax - 1, cy, 2, 1);
+          ART.px(x, P.stoneDark, ax + bw - 1, cy + 8, 2, 1);
+        }
+      }
+    }
+    // 先画全部道路的路缘，再统一铺石砖，避免十字路口出现边框横穿主路
+    var roads = objs.filter(function (q) { return q.type === 'road'; }).map(function (q) {
       var x1 = PX(q.x1 + (q.dx || 0)), y1 = PZ(q.y1 + (q.dy || 0));
       var x2 = PX(q.x2 + (q.dx || 0)), y2 = PZ(q.y2 + (q.dy || 0));
       var ww = q.w * PLAN_S;
       var ax = Math.min(x1, x2), ay = Math.min(y1, y2);
       var bw = Math.abs(x2 - x1), bh = Math.abs(y2 - y1);
-      if (bw > bh) {
-        ART.px(x, P.stoneDark, ax, ay - ww / 2 - 1, bw, ww + 2);
-        fillTileRect(x, 'stone', ax, ay - ww / 2, bw, ww);
-      } else {
-        ART.px(x, P.stoneDark, ax - ww / 2 - 1, ay, ww + 2, bh);
-        fillTileRect(x, 'stone', ax - ww / 2, ay, ww, bh);
-      }
+      return bw > bh ? { ax: ax, ay: ay - ww / 2, bw: bw, bh: ww, horiz: true }
+                     : { ax: ax - ww / 2, ay: ay, bw: ww, bh: bh, horiz: false };
     });
+    roads.forEach(function (rd) { curbRect(rd.ax, rd.ay, rd.bw, rd.bh); });
+    roads.forEach(function (rd) { paveOnly(rd.ax, rd.ay, rd.bw, rd.bh, rd.horiz, 'stone'); });
     // 师门庭院
     objs.filter(function (q) { return q.type === 'sect_yard'; }).forEach(function (q) {
       var a = anchorOf(q), w = q.w * PLAN_S, h = q.h * PLAN_S;
-      ART.px(x, P.stoneDark, PX(a.x) - w / 2 - 1, PZ(a.y) - h / 2 - 1, w + 2, h + 2);
-      fillTileRect(x, 'plaza', PX(a.x) - w / 2, PZ(a.y) - h / 2, w, h);
+      curbRect(PX(a.x) - w / 2, PZ(a.y) - h / 2, w, h);
+      paveOnly(PX(a.x) - w / 2, PZ(a.y) - h / 2, w, h, true, 'plaza');
     });
-    // 中央圆形广场
+    // 中央圆形广场：草沿 + 石缘 + 同心地纹，填掉大片空白石砖
+    ART.ellipse(x, P.goldDark, PLAZA_C[0], PLAZA_C[1], PLAZA_R + 6, PLAZA_R + 6);
+    ART.ellipse(x, P.stoneDark, PLAZA_C[0], PLAZA_C[1], PLAZA_R + 2, PLAZA_R + 2);
     x.save();
-    ART.ellipse(x, P.stoneDark, PLAZA_C[0], PLAZA_C[1], PLAZA_R + 1, PLAZA_R + 1);
+    ART.ellipse(x, P.stoneLight, PLAZA_C[0], PLAZA_C[1], PLAZA_R, PLAZA_R);
     x.clip();
     fillTileRect(x, 'plaza', PLAZA_C[0] - PLAZA_R, PLAZA_C[1] - PLAZA_R, PLAZA_R * 2, PLAZA_R * 2);
     x.restore();
-    ART.outline(x, P.stoneDark, PLAZA_C[0] - PLAZA_R, PLAZA_C[1] - PLAZA_R, PLAZA_R * 2, PLAZA_R * 2);
-    // 西南农田
-    fillTileRect(x, 'farm', PX(80), PZ(1070), 120 * PLAN_S, 180 * PLAN_S);
-    // 东北园林池塘：浅蓝岸 + 石边 + 亮蓝水面 + 白高光
-    var pond = { x: PX(1335), z: PZ(380), rx: 42, ry: 26 };
-    ART.ellipse(x, P.stoneDark, pond.x, pond.z, pond.rx + 5, pond.ry + 4);
-    ART.ellipse(x, P.waterLight, pond.x, pond.z, pond.rx + 2, pond.ry + 2);
-    ART.ellipse(x, P.water, pond.x, pond.z, pond.rx, pond.ry);
-    ART.ellipse(x, P.waterDeep, pond.x, pond.z + 2, pond.rx * .72, pond.ry * .62);
-    ART.px(x, P.glow, pond.x - 14, pond.z - 8, 7, 1);
-    ART.px(x, P.glow, pond.x + 10, pond.z - 11, 5, 1);
-    ART.px(x, P.waterLight, pond.x - 6, pond.z + 9, 8, 1);
+    x.save();
+    x.strokeStyle = P.stoneDark; x.lineWidth = 2;
+    x.beginPath(); x.ellipse(PLAZA_C[0], PLAZA_C[1], PLAZA_R * .78, PLAZA_R * .78, 0, 0, 6.2832); x.stroke();
+    x.strokeStyle = P.stoneLight; x.lineWidth = 2;
+    x.beginPath(); x.ellipse(PLAZA_C[0], PLAZA_C[1], PLAZA_R * .74, PLAZA_R * .74, 0, 0, 6.2832); x.stroke();
+    x.strokeStyle = P.stoneDark; x.lineWidth = 1;
+    x.beginPath(); x.ellipse(PLAZA_C[0], PLAZA_C[1], PLAZA_R * .46, PLAZA_R * .46, 0, 0, 6.2832); x.stroke();
+    for (var k = 0; k < 8; k++) {
+      var ang = k * 6.2832 / 8;
+      x.beginPath();
+      x.moveTo(PLAZA_C[0] + Math.cos(ang) * PLAZA_R * .48, PLAZA_C[1] + Math.sin(ang) * PLAZA_R * .48);
+      x.lineTo(PLAZA_C[0] + Math.cos(ang) * PLAZA_R * .74, PLAZA_C[1] + Math.sin(ang) * PLAZA_R * .74);
+      x.stroke();
+    }
+    x.restore();
+    // 西南农田：田埂木框与垄沟
+    var fx = PX(80), fy = PZ(1070), fw = 120 * PLAN_S, fh = 180 * PLAN_S;
+    ART.px(x, P.woodDark, fx - 2, fy - 2, fw + 4, fh + 4);
+    fillTileRect(x, 'farm', fx, fy, fw, fh);
+    for (var fy2 = fy + 12; fy2 < fy + fh - 4; fy2 += 20) ART.px(x, P.woodDark, fx, fy2, fw, 1);
+    // 东北园林池塘：暖石岸 + 浅滩 + 温润水色 + 深水
+    ART.ellipse(x, P.goldDark, POND.x, POND.z, POND.rx + 8, POND.ry + 6);
+    ART.ellipse(x, P.stoneDark, POND.x, POND.z, POND.rx + 4, POND.ry + 3);
+    ART.ellipse(x, P.stone, POND.x, POND.z, POND.rx + 2, POND.ry + 2);
+    ART.ellipse(x, P.waterLight, POND.x, POND.z, POND.rx, POND.ry);
+    ART.ellipse(x, P.water, POND.x, POND.z, POND.rx - 3, POND.ry - 3);
+    ART.ellipse(x, P.waterDeep, POND.x, POND.z + 2, POND.rx * .68, POND.ry * .58);
+    ART.px(x, P.glow, POND.x - 14, POND.z - 8, 6, 1);
+    ART.px(x, P.glow, POND.x + 10, POND.z - 11, 5, 1);
+    ART.px(x, P.waterLight, POND.x - 6, POND.z + 9, 7, 1);
     // Q 版石岸与荷叶浮萍（已扣水底，叠在真实水面上，不参与 Y 排序遮挡）
     var bank = qn('stoneBank'), lotus = qn('lotus');
     if (bank) {
       for (var bi = 0; bi < 8; bi++) {
-        var ang = bi * 6.2832 / 8 + .3;
-        x.drawImage(bank, Math.round(pond.x + Math.cos(ang) * (pond.rx + 1) - bank.width / 2),
-          Math.round(pond.z + Math.sin(ang) * (pond.ry + 1) - bank.height / 2), bank.width, bank.height);
+        var bang = bi * 6.2832 / 8 + .3;
+        x.drawImage(bank, Math.round(POND.x + Math.cos(bang) * (POND.rx + 1) - bank.width / 2),
+          Math.round(POND.z + Math.sin(bang) * (POND.ry + 1) - bank.height / 2), bank.width, bank.height);
       }
     }
     if (lotus) {
       [[-16, -4], [12, 6], [-4, 10], [22, -8]].forEach(function (p) {
-        x.drawImage(lotus, Math.round(pond.x + p[0] - lotus.width / 2),
-          Math.round(pond.z + p[1] - lotus.height / 2), lotus.width, lotus.height);
+        x.drawImage(lotus, Math.round(POND.x + p[0] - lotus.width / 2),
+          Math.round(POND.z + p[1] - lotus.height / 2), lotus.width, lotus.height);
       });
     }
-    // 南侧河流
-    var ry = PZ(1150);
-    ART.px(x, P.stoneDark, 0, ry - 22, WPX, 46);
-    fillTileRect(x, 'water', 0, ry - 20, WPX, 42);
-    // 石桥
-    ART.px(x, P.stoneDark, PX(900) - 24, ry - 26, 48, 54);
-    fillTileRect(x, 'stone', PX(900) - 22, ry - 24, 44, 50);
-    // 确定性地面点缀：参考图里秋草地上散落的小草簇/石子/落叶
+    // 南侧河流：起伏自然岸线 + 泥沙浅滩 + 浅水 / 主水 / 深水带
+    var bridgeX = PX(900);
+    for (var wx = 0; wx < WPX; wx += 2) {
+      var yt = riverTop(wx), yb = riverBot(wx);
+      ART.px(x, P.goldDark, wx, yt - 4, 2, yb - yt + 8);
+      ART.px(x, P.stoneDark, wx, yt - 2, 2, yb - yt + 4);
+      ART.px(x, P.waterLight, wx, yt, 2, yb - yt);
+      ART.px(x, P.water, wx, yt + 2, 2, Math.max(2, yb - yt - 4));
+      var deepTop = yt + 6 + Math.round(Math.sin(wx * .04) * 2);
+      ART.px(x, P.waterDeep, wx, deepTop, 2, Math.max(2, yb - deepTop - 5));
+    }
+    // 石桥：引桥石阶 + 两侧石栏杆
+    var bTop = riverTop(bridgeX), bBot = riverBot(bridgeX);
+    ART.px(x, P.stoneDark, bridgeX - 26, bTop - 8, 52, bBot - bTop + 16);
+    ART.px(x, P.stone, bridgeX - 24, bTop - 7, 48, bBot - bTop + 14);
+    fillTileRect(x, 'plaza', bridgeX - 22, bTop - 6, 44, bBot - bTop + 12);
+    for (var sy = bTop - 6; sy <= bBot + 6; sy += 8) {
+      ART.px(x, P.stoneDark, bridgeX - 25, sy, 4, 4);
+      ART.px(x, P.stoneLight, bridgeX - 24, sy, 2, 2);
+      ART.px(x, P.stoneDark, bridgeX + 21, sy, 4, 4);
+      ART.px(x, P.stoneLight, bridgeX + 22, sy, 2, 2);
+    }
+    ART.px(x, P.woodDark, bridgeX - 25, bTop - 7, 4, bBot - bTop + 14);
+    ART.px(x, P.woodDark, bridgeX + 21, bTop - 7, 4, bBot - bTop + 14);
+    // 确定性暖色地面点缀：降密度、避水避路，不再有刺眼红绿点
     var r = ART.rand(20261222);
-    for (var i = 0; i < 900; i++) {
+    for (var i = 0; i < 280; i++) {
       var gx = (r() * WPX) | 0, gy = (r() * HPX) | 0;
+      if (inWater(gx, gy)) continue;
       var t = r();
-      if (t < .52) {
-        ART.px(x, P.grassDark, gx, gy, 2, 1); ART.px(x, P.grassLight, gx, gy - 1, 1, 1);
+      if (t < .48) {
+        ART.px(x, P.tuftDark, gx, gy, 2, 1); ART.px(x, P.tuftLight, gx, gy - 1);
       } else if (t < .72) {
-        ART.px(x, P.stoneDark, gx, gy, 2, 1); ART.px(x, P.stoneLight, gx, gy - 1, 1, 1);
-      } else if (t < .88) {
         ART.px(x, P.goldLight, gx, gy, 2, 1);
+      } else if (t < .88) {
+        ART.px(x, P.autumnOrange, gx, gy);
       } else {
-        ART.px(x, P.redDark, gx, gy);
+        ART.px(x, P.stoneDark, gx, gy, 2, 1); ART.px(x, P.stoneLight, gx, gy - 1);
       }
     }
     return o.c;
@@ -317,14 +390,31 @@
     ART.px(pv, P.ink, 2, 8, 42, 10); ART.px(pv, P.tealDark, 3, 9, 40, 8); ART.px(pv, P.goldLight, 21, 4, 4, 5);
     add(qb('pavilion') || pav.c, PLAZA_C[0], PLAZA_C[1], W.hall, houses3d, { cityZone: 'plaza', qSprite: 'pavilion' });
 
-    // 参考图式密林与自然物：避开道路/广场/建筑密集区
+    // 地形关联分区散布：近水芦苇 / 近路矮草 / 野外秋色树林，制造疏密节奏
+    var roadRects = objs.filter(function (q) { return q.type === 'road'; }).map(function (q) {
+      var x1 = PX(q.x1 + (q.dx || 0)), y1 = PZ(q.y1 + (q.dy || 0));
+      var x2 = PX(q.x2 + (q.dx || 0)), y2 = PZ(q.y2 + (q.dy || 0));
+      var ww = q.w * PLAN_S;
+      return Math.abs(x2 - x1) > Math.abs(y2 - y1)
+        ? { x: Math.min(x1, x2), y: Math.min(y1, y2) - ww / 2, w: Math.abs(x2 - x1), h: ww }
+        : { x: Math.min(x1, x2) - ww / 2, y: Math.min(y1, y2), w: ww, h: Math.abs(y2 - y1) };
+    });
+    function nearRoad(x, z, pad) {
+      pad = pad || 12;
+      for (var k = 0; k < roadRects.length; k++) {
+        var rd = roadRects[k];
+        if (x > rd.x - pad && x < rd.x + rd.w + pad && z > rd.y - pad && z < rd.y + rd.h + pad) return true;
+      }
+      return false;
+    }
     function blocked(x, z) {
+      if (inWater(x, z)) return true;
+      if (Math.abs(z - RIVER_Y) < 25) return true;
       if (Math.abs(x - PLAZA_C[0]) < PLAZA_R + 8 && Math.abs(z - PLAZA_C[1]) < PLAZA_R + 8) return true;
       if (Math.abs(x - PX(900)) < 32 && z > WALL_T && z < WALL_B) return true;
       if (Math.abs(z - PZ(680)) < 32 && x > WALL_L && x < WALL_R) return true;
-      if (Math.abs(x - PX(1335)) < 52 && Math.abs(z - PZ(380)) < 36) return true; // 池塘（按实际水面范围避让）
+      if (Math.abs(x - PX(1335)) < 52 && Math.abs(z - PZ(380)) < 36) return true; // 池塘
       if (x > PX(60) && x < PX(210) && z > PZ(1060) && z < PZ(1260)) return true;  // 农田
-      // 已有建筑/城墙附近留白
       for (var i = 0; i < list.length; i++) {
         var b = list[i];
         if (Math.abs(b.x - x) < 26 && Math.abs(b.z - z) < 24) return true;
@@ -338,44 +428,109 @@
         return Math.abs(PX(a.x) - x) < 26 && Math.abs(PZ(a.y) - z) < 26;
       });
     }
+    // 秋色树与绿树共用同一套点状分层画法；qKey 非空时优先用第 3 批 Q 版精灵
     var nature = [
-      ['treeRound', W.tree, 'treeRound', 'treeRound2'], ['treePine', W.tree * .92, 'treePine', 'treePine2'],
-      ['osmanthus', W.tree * 1.04, 'osmanthus', 'osmanthus2'], ['bamboo', W.bamboo, 'bamboo', 'bamboo2']
+      ['treeRound',  W.tree,        'treeRound',  'treeRound2'],
+      ['treeGold',   W.tree,        'treeGold',   null],
+      ['treeOrange', W.tree * 1.02, 'treeOrange', null],
+      ['treeRed',    W.tree * .96,  'treeRed',    null],
+      ['osmanthus',  W.tree * 1.04, 'osmanthus',  'osmanthus2'],
+      ['bamboo',     W.bamboo,      'bamboo',     'bamboo2'],
+      ['treePine',   W.tree * .92,  'treePine',   'treePine2']
     ];
     var extras = [['leaves', W.grassTuft], ['mushroom', W.flower], ['reed', W.bush],
                   ['gravel', W.flower], ['ridge', W.rock], ['wildflower', W.flower]];
-    for (var i = 0; i < 980; i++) {
+    for (var i = 0; i < 640; i++) {
       var nx = 20 + r() * (WPX - 40), nz = 20 + r() * (HPX - 40);
       if (blocked(nx, nz) || nearNpc(nx, nz)) continue;
-      var pick = r();
-      if (pick < .40) {
+      var waterside = Math.abs(nz - RIVER_Y) < 46 ||
+        (Math.abs(nx - POND.x) < POND.rx + 32 && Math.abs(nz - POND.z) < POND.ry + 28);
+      var roadside = nearRoad(nx, nz, 12);
+      var pick = r(), sp, h;
+      if (waterside) {
+        if (pick < .55 && (sp = qn('reed'))) add(sp, nx, nz, W.bush, decor, { decorKey: 'reed', qKey: 'reed' });
+        else if (pick < .85 && (sp = qn('grassTuft2'))) add(sp, nx, nz, W.grassTuft, decor, { decorKey: 'grassTuft', qKey: 'grassTuft2' });
+        else if ((sp = qn('rock2'))) add(sp, nx, nz, W.rock, decor, { decorKey: 'rock', qKey: 'rock2' });
+        continue;
+      }
+      if (roadside) {
+        // 路肩只放低矮物，保持视线通透与道路可读性
+        if (pick < .50 && (sp = qn('grassTuft2'))) add(sp, nx, nz, W.grassTuft, decor, { decorKey: 'grassTuft', qKey: 'grassTuft2' });
+        else if (pick < .74 && (sp = qn('wildflower'))) add(sp, nx, nz, W.flower, decor, { decorKey: 'wildflower', qKey: 'wildflower' });
+        else if (pick < .90 && (sp = qn('leaves'))) add(sp, nx, nz, W.grassTuft, decor, { decorKey: 'leaves', qKey: 'leaves' });
+        else if ((sp = qn('gravel'))) add(sp, nx, nz, W.flower, decor, { decorKey: 'gravel', qKey: 'gravel' });
+        continue;
+      }
+      if (pick < .34) {
         var ni = (r() * nature.length) | 0, nh = nature[ni][1] * (1 + ((r() * 3) | 0) * VAR.treeStep);
-        var qTree = r() < .5 ? scaleToH(qn(nature[ni][3]), nh) : null;
+        var qTree = nature[ni][3] && r() < .65 ? scaleToH(qn(nature[ni][3]), nh) : null;
         add(qTree || ART.sprite(nature[ni][0], nh, i + 7), nx, nz, nh, billboards,
           { natureKey: nature[ni][2], qKey: qTree ? nature[ni][3] : null });
-      } else if (pick < .60) {
+      } else if (pick < .44) {
         var bh = W.bush * (1 + r() * VAR.bushRand);
         add(ART.sprite('bush', bh, i + 3), nx, nz, bh, billboards, { natureKey: 'bush' });
-      } else if (pick < .76) {
+      } else if (pick < .66) {
         var gh = W.grassTuft * (1 + r() * VAR.grassTuftRand);
-        var qg = r() < .55 ? scaleToH(qn('grassTuft2'), gh) : null;
-        add(qg || ART.sprite('grassTuft', gh, i + 5), nx, nz, gh, decor,
-          { decorKey: 'grassTuft', qKey: qg ? 'grassTuft2' : null });
-      } else if (pick < .88) {
+        sp = scaleToH(qn('grassTuft2'), gh);
+        if (sp) add(sp, nx, nz, gh, decor, { decorKey: 'grassTuft', qKey: 'grassTuft2' });
+      } else if (pick < .80) {
         var rh = W.rock * (1 + ((r() * 3) | 0) * VAR.rockStep);
-        var qr = r() < .55 ? scaleToH(qn('rock2'), rh) : null;
-        add(qr || ART.sprite('rock', rh, i + 11), nx, nz, rh, decor,
-          { decorKey: 'rock', qKey: qr ? 'rock2' : null });
-      } else if (pick < .94) {
+        sp = scaleToH(qn('rock2'), rh);
+        if (sp) add(sp, nx, nz, rh, decor, { decorKey: 'rock', qKey: 'rock2' });
+      } else if (pick < .88) {
         var sh = W.rock * 1.2;
-        var qs = r() < .55 ? scaleToH(qn('stump'), sh) : null;
-        add(qs || ART.sprite('stump', sh), nx, nz, sh, decor,
-          { decorKey: 'stump', qKey: qs ? 'stump' : null });
+        sp = scaleToH(qn('stump'), sh);
+        if (sp) add(sp, nx, nz, sh, decor, { decorKey: 'stump', qKey: 'stump' });
       } else {
         var ex = extras[(r() * extras.length) | 0], qe = qn(ex[0]);
         if (qe) add(qe, nx, nz, ex[1], decor, { decorKey: ex[0], qKey: ex[0] });
       }
     }
+    // 河岸芦苇与岸石：沿起伏岸线成带，不随机撒进水里
+    var reedSp = qn('reed'), bankRock = qn('rock2');
+    for (var rx = 28; rx < WPX - 28; rx += 24) {
+      if (Math.abs(rx - PX(900)) < 34) continue; // 石桥引桥留白
+      var side = r() < .5 ? -1 : 1;
+      var rz = side < 0 ? riverTop(rx) - 2 : riverBot(rx) + 1;
+      if (reedSp) add(reedSp, rx + (r() * 8 - 4), rz, W.bush, decor, { decorKey: 'reed', qKey: 'reed' });
+      if (r() < .38 && bankRock) add(bankRock, rx + 11, side < 0 ? riverTop(rx) - 5 : riverBot(rx) + 4, W.rock, decor, { decorKey: 'rock', qKey: 'rock2' });
+    }
+    // 《养虫记》主题道具：桑田虫舍、蜂箱、晒虫匾、捕虫网架、养虫缸、石灯柱
+    var THEME_H = {
+      bugHouse: W.house * .55, beehive: W.human * .8, dryingTray: W.human * .6,
+      netRack: W.human * 1.1, bugJar: W.human * .45, mulberry: W.tree * .7,
+      lanternPost: W.human * 1.2
+    };
+    var TH = [
+      ['mulberry', PX(140), PZ(1040)], ['mulberry', PX(230), PZ(1040)], ['mulberry', PX(190), PZ(1000)],
+      ['bugHouse', PX(165), PZ(975)], ['bugJar', PX(250), PZ(1025)], ['netRack', PX(110), PZ(995)],
+      ['beehive', PX(1180), PZ(1020)], ['beehive', PX(1240), PZ(1030)], ['bugHouse', PX(1290), PZ(1000)],
+      ['dryingTray', PX(1140), PZ(960)], ['dryingTray', PX(1340), PZ(950)],
+      ['bugJar', POND.x - POND.rx - 12, POND.z + 8], ['netRack', POND.x + POND.rx + 14, POND.z - 6],
+      ['lanternPost', PLAZA_C[0] - PLAZA_R - 10, PLAZA_C[1] - PLAZA_R - 10],
+      ['lanternPost', PLAZA_C[0] + PLAZA_R + 10, PLAZA_C[1] - PLAZA_R - 10],
+      ['lanternPost', PLAZA_C[0] - PLAZA_R - 10, PLAZA_C[1] + PLAZA_R + 10],
+      ['lanternPost', PLAZA_C[0] + PLAZA_R + 10, PLAZA_C[1] + PLAZA_R + 10],
+      ['lanternPost', PX(640), PZ(780)], ['lanternPost', PX(1160), PZ(780)],
+      ['lanternPost', PX(620), PZ(1040)], ['lanternPost', PX(1180), PZ(1040)]
+    ];
+    // 道具比树木小，采用更贴合的避让半径，避免被大范围留白规则全部挡掉
+    function blockedProp(x, z) {
+      if (inWater(x, z) || Math.abs(z - RIVER_Y) < 16) return true;
+      if (nearRoad(x, z, 4)) return true;
+      if (Math.hypot(x - PLAZA_C[0], z - PLAZA_C[1]) < PLAZA_R + 4) return true;
+      for (var i = 0; i < houses3d.length; i++) {
+        var b = houses3d[i];
+        if (Math.abs(b.x - x) < 18 && Math.abs(b.z - z) < 16) return true;
+      }
+      return false;
+    }
+    TH.forEach(function (t) {
+      if (blockedProp(t[1], t[2])) return;
+      var h = THEME_H[t[0]];
+      add(ART.themeSprite(t[0], h), t[1], t[2], h, decor, { decorKey: t[0], themeKey: t[0] });
+    });
+
     // 飞虫（比例契约同源：SCALE.world.bug）
     bugs = [];
     for (i = 0; i < 14; i++) {
@@ -571,6 +726,63 @@
     x.restore();
   }
 
+  /* ---------------- 水面流动 / 接触阴影 / 夜间灯火 ---------------- */
+  function drawWaterMotion(s) {
+    var i, wx, wy, sx, sy, span;
+    ctx.save(); ctx.globalAlpha = .55;
+    for (i = 0; i < 22; i++) {
+      wx = (i * 97 + time * 18) % WPX;
+      span = Math.max(4, riverBot(wx) - riverTop(wx) - 8);
+      wy = riverTop(wx) + 4 + ((i * 23) % span);
+      sx = Math.round((wx - cam.x) * s); sy = Math.round((wy - cam.y) * s);
+      ART.px(ctx, P.waterLight, sx, sy, Math.max(3, Math.round((5 + (i % 4) * 2) * s)), Math.max(1, Math.round(s)));
+      if (i % 3 === 0) ART.px(ctx, P.glow, sx + Math.round(2 * s), sy - Math.round(s), Math.max(1, Math.round(s)), Math.max(1, Math.round(s)));
+    }
+    for (i = 0; i < 6; i++) {
+      var a = i * 1.047 + time * .25;
+      wx = POND.x + Math.cos(a) * POND.rx * .55;
+      wy = POND.z + Math.sin(a) * POND.ry * .55;
+      sx = Math.round((wx - cam.x) * s); sy = Math.round((wy - cam.y) * s);
+      ART.px(ctx, P.waterLight, sx, sy, Math.max(3, Math.round(5 * s)), Math.max(1, Math.round(s)));
+    }
+    ctx.restore();
+  }
+  // 统一左上 45° 主光：所有实体共用同一方向的硬边接触影，消除「贴纸浮空感」
+  function contactShadow(cx, cy, w, s, strength) {
+    var rx = Math.max(2, w * .34) * s, ry = Math.max(1.2, Math.min(5, w * .08)) * s;
+    ctx.save(); ctx.globalAlpha = strength === undefined ? .22 : strength;
+    ctx.fillStyle = P.ink;
+    ctx.beginPath(); ctx.ellipse(cx + rx * .32, cy + ry * .28, rx, ry, 0, 0, 6.2832); ctx.fill();
+    ctx.restore();
+  }
+  function drawNightLights(s) {
+    var lights = houses3d.concat(decor.filter(function (e) {
+      var dk = e.userData.decorKey;
+      return dk === 'stall' || dk === 'gate' || dk === 'lanternPost';
+    }));
+    for (var i = 0; i < lights.length; i++) {
+      var e = lights[i], h = e.userData.worldH || 0;
+      if (h < 4) continue;
+      var lyPos = e.userData.decorKey === 'lanternPost' ? h * .82 : h * .5;
+      var lx = Math.round((e.x - cam.x) * s), ly = Math.round((e.z - lyPos - cam.y) * s);
+      if (lx < -20 || lx > ctx.canvas.width + 20 || ly < -20 || ly > ctx.canvas.height + 20) continue;
+      ctx.save(); ctx.globalAlpha = .16 * wxNow.night; ctx.fillStyle = P.glow;
+      ctx.beginPath(); ctx.ellipse(lx, ly, 11 * s, 9 * s, 0, 0, 6.2832); ctx.fill(); ctx.restore();
+      ART.px(ctx, P.redDark, lx - Math.round(2 * s), ly - Math.round(3 * s), Math.max(2, Math.round(4 * s)), Math.max(3, Math.round(5 * s)));
+      ART.px(ctx, P.glow, lx - Math.round(s), ly - Math.round(2 * s), Math.max(1, Math.round(2 * s)), Math.max(2, Math.round(3 * s)));
+    }
+    // 入夜萤火虫
+    ctx.save();
+    for (i = 0; i < 22; i++) {
+      var fx = 40 + ((i * 173 + Math.sin(time * .5 + i) * 26) % (WPX - 80));
+      var fz = 40 + ((i * 251 + Math.cos(time * .4 + i * 1.7) * 22) % (HPX - 80));
+      var sx = Math.round((fx - cam.x) * s), sy = Math.round((fz - cam.y) * s);
+      ctx.globalAlpha = (.35 + .55 * Math.abs(Math.sin(time * 1.8 + i))) * wxNow.night;
+      ART.px(ctx, P.glow, sx, sy, Math.max(1, Math.round(2 * s)), Math.max(1, Math.round(2 * s)));
+    }
+    ctx.restore();
+  }
+
   /* ---------------- 主绘制 ---------------- */
   function renderWorld() {
     var r = sceneEl.getBoundingClientRect();
@@ -585,6 +797,7 @@
       list = dg.list;
     } else if (mainBg) {
       ctx.drawImage(mainBg, Math.round(-cam.x * s), Math.round(-cam.y * s), Math.round(WPX * s), Math.round(HPX * s));
+      drawWaterMotion(s);
       list = mainStatics;
     }
     // 采集点光环
@@ -622,22 +835,27 @@
       var it = all[i];
       if (it.kind === 'entry') {
         var e = it.ref, c = e.canvas;
+        if (e.userData.worldH > 1 && e.userData.decorKey !== 'portal')
+          contactShadow((e.x - cam.x) * s, (e.z - cam.y) * s, c.width, s);
         var dx = Math.round((e.x - cam.x) * s - c.width * s / 2);
         var dy = Math.round((e.z - cam.y) * s - c.height * s);
         ctx.drawImage(c, dx, dy, Math.round(c.width * s), Math.round(c.height * s));
       } else if (it.kind === 'npc') {
+        contactShadow((it.x - cam.x) * s, (it.z - cam.y) * s, (it.h || 12) * .9, s, .18);
         drawNpc(it, ctx, s);
       } else if (it.canvas) {
+        if (it.kind !== 'bug') contactShadow((it.x - cam.x) * s, (it.z - cam.y) * s, (it.h || 12) * .8, s, .2);
         var hw = Math.round(it.canvas.width * s), hh = Math.round(it.canvas.height * s);
         ctx.drawImage(it.canvas, Math.round((it.x - cam.x) * s - hw / 2), Math.round((it.z - cam.y) * s - hh), hw, hh);
       } else if (it.node) {
         drawShim(it, ctx, s);
       }
     }
-    // 夜色与雨
+    // 夜色与雨（灯火在夜色之上绘制，夜晚从「调暗」变成「入夜」）
     if (wxNow.night > 0) {
       ctx.fillStyle = 'rgba(24,34,60,' + (0.42 * wxNow.night) + ')';
       ctx.fillRect(0, 0, vw, vh);
+      drawNightLights(s);
     }
     if (wxNow.rain > 0) {
       ctx.strokeStyle = 'rgba(180,220,255,' + (0.45 * wxNow.rain) + ')';

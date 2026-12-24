@@ -2024,6 +2024,10 @@
       } else if (v.z > 1) { ent.bar.el.style.display = 'none'; return; }
       var el = ent.bar.el;
       el.style.display = 'block';
+      // 普通野怪平时只留细血条，登录/受击 5 秒内才亮名字与数值，避免地图被名字糊满
+      var quiet = ent.__barKind === 'wild' && now > Math.max(labelGlobalUntil, ent.labelUntil || 0);
+      ent.bar.label.style.display = quiet ? 'none' : 'block';
+      ent.bar.hpText.style.display = quiet ? 'none' : 'block';
       ent.bar.fill.style.width = Math.max(0, Math.round(hp / maxHp * 100)) + '%';
       ent.bar.fill.style.background = color;
       // 一个五角星按星级拆角填充 + 名字 + 等级
@@ -2040,7 +2044,7 @@
     }
     bosses.forEach(function (b) {
       var bh = 34 + b.star * 2;
-      b.__barKind = 'boss';
+      b.__barKind = (b.tier === 'boss' || b.tier === 'elite') ? 'boss' : 'wild';
       // 头顶标签带分级前缀：小怪/精英/BOSS/野怪，一眼分辨；BOSS 金色高亮
       var tcfg = MOB_TIERS[b.tier] || MOB_TIERS.wild;
       var tag = (b.tier === 'boss' ? '👑' : b.tier === 'elite' ? '✦' : b.tier === 'minion' ? '·' : '') +

@@ -16,8 +16,15 @@
     wood: '#8A4B18', woodDark: '#5C2F10', woodLight: '#B87333',
     red: '#D9533F', redDark: '#9E3F35', redLight: '#E08B76',
     grass: '#E8A81C', grassDark: '#156B34', grassLight: '#4EC83B', grassMid: '#C48210',
+    // 秋草色系：草簇与地面点缀改用暖调，避免亮绿点与金黄底互补打架
+    grassWarm: '#D99528', grassPale: '#F2C65A', grassDry: '#B8802A',
+    tuftDark: '#A87018', tuftLight: '#D9A13B',
+    // 秋叶色系：金黄 / 橙红 / 赭红 / 亮金，仅用于秋树冠
+    autumnGold: '#E5A02C', autumnOrange: '#D9712B', autumnRed: '#B9472E',
+    autumnRust: '#8F4A22', autumnHi: '#F5C85A',
     treeDark: '#0D5C2E', treeMid: '#18763A', treeLight: '#39A34A', treeHi: '#7FE05A',
-    water: '#0D8ED6', waterLight: '#6FE0EA', waterDeep: '#0A5FA8',
+    // 降饱和温润水色：与秋日暖金基调同调，不再使用高饱和荧光蓝
+    water: '#3A8FB2', waterLight: '#88D0D8', waterDeep: '#216382',
     gold: '#E0BE72', goldDark: '#B8802A', goldLight: '#F0BD3A',
     teal: '#2AA6A0', tealDark: '#1A6E6C', night: '#2C3A4E'
   };
@@ -54,14 +61,33 @@
   }
   makeTile('grass', function (x, p, r) {
     px(x, p.grass, 0, 0, 16, 16);
-    for (var i = 0; i < 18; i++) px(x, r() < .55 ? p.grassMid : p.goldLight, (r() * 16) | 0, (r() * 16) | 0);
-    for (i = 0; i < 3; i++) {
-      var a = 2 + ((r() * 11) | 0), b = 3 + ((r() * 10) | 0);
-      px(x, p.grassDark, a, b, 2, 2); px(x, p.grassDark, a + 1, b - 1);
-      px(x, p.grassLight, a, b - 1);
+    for (var i = 0; i < 8; i++) px(x, r() < .6 ? p.grassMid : p.goldLight, 1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0));
+    for (i = 0; i < 2; i++) {
+      var a = 2 + ((r() * 10) | 0), b = 3 + ((r() * 9) | 0);
+      px(x, p.tuftDark, a, b, 2, 1); px(x, p.tuftLight, a, b - 1);
     }
-    px(x, p.red, 4, 12); px(x, p.paper, 11, 5);
-    px(x, p.goldLight, 8, 13, 2, 1); px(x, p.stoneDark, 13, 11);
+    px(x, p.goldLight, 4, 12, 2, 1); px(x, p.stoneDark, 13, 11);
+  });
+  // 大尺度分区地面变体：同像素密度，仅替换主色与稀疏颗粒，消除单 tile 麻子感
+  makeTile('grassGold', function (x, p, r) {
+    px(x, p.grassPale, 0, 0, 16, 16);
+    for (var i = 0; i < 7; i++) px(x, r() < .5 ? p.goldLight : p.grassWarm, 1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0));
+    px(x, p.tuftDark, 5, 9, 2, 1); px(x, p.tuftLight, 5, 8);
+  });
+  makeTile('grassDry', function (x, p, r) {
+    px(x, p.grassWarm, 0, 0, 16, 16);
+    for (var i = 0; i < 7; i++) px(x, r() < .55 ? p.grassMid : p.autumnOrange, 1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0));
+    px(x, p.stoneDark, 10, 4, 2, 1);
+  });
+  makeTile('grassMoss', function (x, p, r) {
+    px(x, p.gold, 0, 0, 16, 16);
+    for (var i = 0; i < 6; i++) px(x, r() < .5 ? p.tuftDark : p.grassMid, 1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0));
+    px(x, p.treeDark, 4, 11); px(x, p.stone, 12, 6);
+  });
+  makeTile('dirtPath', function (x, p, r) {
+    px(x, p.goldDark, 0, 0, 16, 16);
+    for (var i = 0; i < 10; i++) px(x, r() < .55 ? p.wood : p.stoneDark, 1 + ((r() * 14) | 0), 1 + ((r() * 14) | 0));
+    px(x, p.stoneLight, 3, 5, 2, 1); px(x, p.tuftDark, 11, 12, 2, 1);
   });
   makeTile('stone', function (x, p, r) {
     px(x, p.stone, 0, 0, 16, 16);
@@ -103,29 +129,65 @@
     for (var i = 0; i < 3; i++) px(x, p.night, (r() * 16) | 0, (r() * 16) | 0);
   });
 
+  /* ---------------- 大尺度地面分区 ---------------- */
+  // 用低频连续场划分浅金 / 秋草 / 枯草 / 近水苔痕，避免逐 tile 花斑
+  var patterns = {};
+  function patternOf(name, x) {
+    if (!patterns[name]) patterns[name] = x.createPattern(tiles[name], 'repeat');
+    return patterns[name];
+  }
+  function zoneTile(tx, ty, opt) {
+    var v = Math.sin(tx * .17 + 1.1) * Math.cos(ty * .21 - .6)
+          + .42 * Math.sin((tx + ty) * .09 + 2.3)
+          + .16 * (((tx * 73856093) ^ (ty * 19349663)) & 255) / 255;
+    var jitter = (((tx * 1103515245 + ty * 12345) ^ (tx * 7919)) & 255) / 255;
+    if (opt && opt.waterNear && opt.waterNear(tx * SC.tile.px, ty * SC.tile.px) && v > -.35) return 'grassMoss';
+    // 阈值附近做散点式混合带，避免低频色块形成硬直马赛克边
+    if (v > .52 || (v > .36 && jitter < (v - .36) / .16)) return 'grassGold';
+    if (v < -.52 || (v < -.36 && jitter < (-v - .36) / .16)) return 'grassDry';
+    return 'grass';
+  }
+  function fillZonedGround(x, w, h, opt) {
+    var sz = SC.tile.px;
+    for (var ty = 0; ty < Math.ceil(h / sz); ty++) {
+      for (var tx = 0; tx < Math.ceil(w / sz); tx++) {
+        x.fillStyle = patternOf(zoneTile(tx, ty, opt), x);
+        x.fillRect(tx * sz, ty * sz, sz, sz);
+      }
+    }
+  }
+
   /* ---------------- 精灵缓存 ---------------- */
   var cache = {};
   function cached(key, build) { return cache[key] || (cache[key] = build()); }
 
+  // 秋叶色板：与绿树冠共用同一套点状分层画法，保证像素密度与描边完全一致
+  var AUTUMN_PALETTES = {
+    gold:   { dark: P.autumnRust, mid: P.autumnGold,   light: P.autumnHi,     hi: P.glow },
+    orange: { dark: P.autumnRed,  mid: P.autumnOrange, light: P.autumnGold,   hi: P.autumnHi },
+    red:    { dark: P.autumnRust, mid: P.autumnRed,    light: P.autumnOrange, hi: P.autumnGold }
+  };
   // 点状分层树冠：参考图最核心的视觉特征
-  function leafyCrown(x, cx, cy, rx, ry, seed, flower) {
+  function leafyCrown(x, cx, cy, rx, ry, seed, flower, pal) {
     var r = rand(seed), ix, iy;
+    var cDark = (pal && pal.dark) || P.treeDark, cMid = (pal && pal.mid) || P.treeMid;
+    var cLight = (pal && pal.light) || P.treeLight, cHi = (pal && pal.hi) || P.treeHi;
     ellipse(x, P.ink, cx, cy + 1, rx + 1, ry + 1);          // 1px 暗描边
-    ellipse(x, P.treeDark, cx, cy, rx, ry);
+    ellipse(x, cDark, cx, cy, rx, ry);
     // 分层点状叶簇：深→中→亮，随机错落 2x2 像素块
     for (var i = 0; i < Math.round(rx * ry * 0.42); i++) {
       var ang = r() * 6.2832, rad = Math.sqrt(r()) * 0.92;
       ix = Math.round(cx + Math.cos(ang) * rx * rad);
       iy = Math.round(cy + Math.sin(ang) * ry * rad);
-      var col = (iy < cy - ry * 0.28) ? (r() < .5 ? P.treeLight : P.treeHi)
-              : (r() < .45 ? P.treeMid : P.treeDark);
+      var col = (iy < cy - ry * 0.28) ? (r() < .5 ? cLight : cHi)
+              : (r() < .45 ? cMid : cDark);
       px(x, col, ix, iy, r() < .35 ? 2 : 1, r() < .35 ? 2 : 1);
     }
     // 顶部高光点
     for (i = 0; i < 10; i++) {
       ix = Math.round(cx + (r() - .5) * rx * 1.1);
       iy = Math.round(cy - ry * (.35 + r() * .55));
-      px(x, P.treeHi, ix, iy);
+      px(x, cHi, ix, iy);
     }
     if (flower) {
       for (i = 0; i < 16; i++) {
@@ -140,7 +202,7 @@
   }
 
   // 圆冠阔叶树（h 来自 SCALE.world.tree）
-  function treeRound(h, seed, isOsmanthus) {
+  function treeRound(h, seed, isOsmanthus, pal) {
     var w = Math.round(h * 1.05), o = canvas(w, h), x = o.x;
     var trunkW = Math.max(4, Math.round(h * .16)), cx = w >> 1;
     shadow(x, cx, h - 2, w * .34, Math.max(2, h * .06));
@@ -150,7 +212,7 @@
     px(x, P.woodLight, cx - (trunkW >> 1) + 1, h - h * .45, 1, h * .4);
     px(x, P.woodDark, cx + (trunkW >> 1) - 1, h - h * .45, 1, h * .4);
     px(x, P.woodDark, cx - trunkW, h - 3, 2, 2); px(x, P.woodDark, cx + trunkW - 2, h - 3, 2, 2);
-    leafyCrown(x, cx, Math.round(h * .36), Math.round(w * .46), Math.round(h * .38), seed, isOsmanthus);
+    leafyCrown(x, cx, Math.round(h * .36), Math.round(w * .46), Math.round(h * .38), seed, isOsmanthus, pal);
     return o.c;
   }
 
@@ -209,7 +271,7 @@
     for (var i = 0; i < 7; i++) {
       var gx = 1 + ((r() * (w - 3)) | 0), gh = 2 + ((r() * (h - 2)) | 0);
       px(x, P.ink2, gx, h - gh, 1, gh);
-      px(x, r() < .5 ? P.grassDark : P.grassLight, gx, h - gh - 1, 1, gh);
+      px(x, r() < .5 ? P.tuftDark : P.tuftLight, gx, h - gh - 1, 1, gh);
     }
     return o.c;
   }
@@ -374,6 +436,91 @@
     return o.c;
   }
 
+  // 养虫记主题道具：竹编虫舍 / 蜂箱 / 晒虫匾 / 捕虫网架 / 养虫缸 / 桑树 / 石灯柱
+  // 全部沿用色板、1px 墨黑描边与点状分层叶簇画法，高度由 SCALE.world 派生
+  function themeSprite(key, h) {
+    var ck = 'theme:' + key + ':' + Math.round(h);
+    if (cache[ck]) return cache[ck];
+    var w = Math.max(10, Math.round(h * .95)), o = canvas(w, h), x = o.x, cx = w >> 1;
+    shadow(x, cx, h - 1, w * .38, 2);
+    if (key === 'bugHouse') {
+      var bw = Math.round(w * .7), bx = cx - (bw >> 1), by = Math.round(h * .42), bh = h - by - 2;
+      px(x, P.ink, bx - 1, by, bw + 2, bh);
+      px(x, P.wood, bx, by, bw, bh);
+      px(x, P.gold, bx + 2, by + 2, bw - 4, Math.round(bh * .58));
+      for (var i = 0; i < 4; i++) px(x, P.stoneDark, bx + 3 + i * 3, by + 2, 1, Math.round(bh * .58));
+      px(x, P.woodDark, bx, by + Math.round(bh * .62), bw, 1);
+      px(x, P.ink, bx - 3, by - 6, bw + 6, 7);
+      px(x, P.teal, bx - 2, by - 5, bw + 4, 5);
+      px(x, P.tealDark, bx - 2, by - 1, bw + 4, 1);
+      px(x, P.ink, bx + bw - 1, by + 3, 5, 7);
+      px(x, P.goldLight, bx + bw, by + 4, 3, 5);
+    } else if (key === 'beehive') {
+      var hw = Math.round(w * .64), hx = cx - (hw >> 1), top = Math.max(2, Math.round(h * .16));
+      for (var t = 0; t < 3; t++) {
+        var ty = top + Math.round((h - top - 2) * t / 3), th = Math.round((h - top - 2) / 3);
+        px(x, P.ink, hx - 1, ty, hw + 2, th);
+        px(x, P.wood, hx, ty + 1, hw, th - 1);
+        px(x, P.woodLight, hx + 1, ty + 1, hw - 2, 1);
+        px(x, P.woodDark, hx, ty + th - 1, hw, 1);
+      }
+      px(x, P.ink, hx - 2, top - 3, hw + 4, 4);
+      px(x, P.stone, hx - 1, top - 2, hw + 2, 2);
+      px(x, P.ink, cx - 2, h - 4, 4, 3);
+      px(x, P.goldLight, hx - 4, top + 2, 2, 2); px(x, P.goldLight, hx + hw + 2, top + 5, 2, 2);
+    } else if (key === 'dryingTray') {
+      var legH = Math.round(h * .55);
+      px(x, P.ink, cx - Math.round(w * .28), legH - 2, 2, h - legH);
+      px(x, P.ink, cx + Math.round(w * .28) - 2, legH - 2, 2, h - legH);
+      px(x, P.woodDark, cx - Math.round(w * .28), legH - 2, 2, h - legH);
+      px(x, P.woodDark, cx + Math.round(w * .28) - 2, legH - 2, 2, h - legH);
+      ellipse(x, P.ink, cx, legH - 2, w * .44, Math.max(3, h * .17));
+      ellipse(x, P.woodDark, cx, legH - 3, w * .40, Math.max(2, h * .14));
+      ellipse(x, P.gold, cx, legH - 3, w * .34, Math.max(2, h * .11));
+      for (i = 0; i < 5; i++) px(x, P.autumnOrange, cx - Math.round(w * .22) + i * 3, legH - 4 + (i % 2), 2, 1);
+    } else if (key === 'netRack') {
+      var poleY = Math.round(h * .14), footY = h - 2;
+      px(x, P.ink, cx - 4, poleY, 3, footY - poleY);
+      px(x, P.wood, cx - 3, poleY, 2, footY - poleY);
+      px(x, P.ink, cx + 7, poleY + 3, 3, footY - poleY - 3);
+      px(x, P.wood, cx + 8, poleY + 3, 2, footY - poleY - 3);
+      px(x, P.ink, cx - 5, poleY, 16, 2);
+      px(x, P.woodLight, cx - 4, poleY, 14, 1);
+      // 纱网兜
+      px(x, P.ink, cx - 1, poleY + 1, 9, 2); px(x, P.ink, cx + 1, poleY + 3, 6, 5);
+      px(x, P.paper, cx, poleY + 2, 7, 1); px(x, P.paper, cx + 2, poleY + 4, 4, 3);
+      px(x, P.goldLight, cx + 3, poleY + 5, 2, 1);
+    } else if (key === 'bugJar') {
+      var jw = Math.round(w * .58), jx = cx - (jw >> 1), jy = Math.round(h * .34);
+      px(x, P.ink, jx - 1, jy, jw + 2, h - jy - 1);
+      px(x, P.redDark, jx, jy, jw, h - jy - 2);
+      px(x, P.red, jx + 1, jy + 1, Math.max(2, jw - 3), 2);
+      px(x, P.ink, jx - 2, jy - 3, jw + 4, 4);
+      px(x, P.gold, jx - 1, jy - 2, jw + 2, 2);
+      px(x, P.glow, cx - 2, jy + Math.round((h - jy) * .45), 2, 2);
+    } else if (key === 'mulberry') {
+      var tw = Math.max(3, Math.round(h * .12));
+      px(x, P.ink, cx - (tw >> 1) - 1, Math.round(h * .48), tw + 2, Math.round(h * .52));
+      px(x, P.wood, cx - (tw >> 1), Math.round(h * .48), tw, Math.round(h * .52));
+      leafyCrown(x, cx, Math.round(h * .36), Math.round(w * .42), Math.round(h * .32), 771);
+      px(x, P.redDark, cx - 5, Math.round(h * .42), 2, 2);
+      px(x, P.red, cx + 4, Math.round(h * .34), 2, 2);
+      px(x, P.redDark, cx + 1, Math.round(h * .5), 2, 2);
+    } else if (key === 'lanternPost') {
+      var py = Math.round(h * .2);
+      px(x, P.ink, cx - 3, py, 5, h - py - 1);
+      px(x, P.stone, cx - 2, py, 3, h - py - 2);
+      px(x, P.stoneDark, cx - 2, h - 5, 3, 1);
+      px(x, P.ink, cx - 3, py - 1, 11, 3);
+      px(x, P.woodDark, cx - 2, py, 9, 1);
+      px(x, P.ink, cx + 4, py + 2, 6, 9);
+      px(x, P.red, cx + 5, py + 3, 4, 7);
+      px(x, P.glow, cx + 6, py + 4, 2, 4);
+      px(x, P.redDark, cx + 5, py + 9, 4, 1);
+    }
+    return (cache[ck] = o.c);
+  }
+
   function sprite(key, h, seed, extra) {
     var k = key + ':' + Math.round(h) + ':' + (seed || 0) + ':' + (extra || '');
     if (cache[k]) return cache[k];
@@ -381,6 +528,9 @@
     switch (key) {
       case 'treeRound': c = treeRound(h, seed || 1, false); break;
       case 'osmanthus': c = treeRound(h, seed || 1, true); break;
+      case 'treeGold':   c = treeRound(h, seed || 1, false, AUTUMN_PALETTES.gold); break;
+      case 'treeOrange': c = treeRound(h, seed || 1, false, AUTUMN_PALETTES.orange); break;
+      case 'treeRed':    c = treeRound(h, seed || 1, false, AUTUMN_PALETTES.red); break;
       case 'treePine':  c = treePine(h, seed || 1); break;
       case 'bamboo':    c = bamboo(h, seed || 1); break;
       case 'bush':      c = bush(h || SC.world.bush, seed || 1); break;
@@ -402,5 +552,8 @@
 
   global.PIXEL2D = { P: P, tiles: tiles, sprite: sprite, rand: rand,
                      canvas: canvas, px: px, outline: outline, ellipse: ellipse, shadow: shadow,
-                     leafyCrown: leafyCrown, human: human };
+                     leafyCrown: leafyCrown, human: human,
+                     fillZonedGround: fillZonedGround, zoneTile: zoneTile,
+                     patternOf: patternOf, AUTUMN_PALETTES: AUTUMN_PALETTES,
+                     themeSprite: themeSprite };
 })(window);

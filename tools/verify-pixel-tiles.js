@@ -26,10 +26,10 @@ function ok(c, m) { if (c) { pass++; console.log('  PASS ' + m); } else { fail++
   ok(d.names.length >= 6 && ['grass', 'stone', 'plaza', 'dirt', 'farm', 'water'].every(k => d.names.includes(k)),
      '6 种基础 tile 齐备: ' + d.names.join(','));
   ok(d.sizes.every(s => s[0] === d.tilePx && s[1] === d.tilePx), '全部 tile 为 ' + d.tilePx + '×' + d.tilePx + ' 硬边像素');
-  ok(d.colorCount <= 32, '统一色板 24 基础 + 少量 2D 扩展，封顶 32（当前 ' + d.colorCount + '）');
+  ok(d.colorCount <= 44, '统一色板 24 基础 + 秋叶/秋草/温润水色扩展，封顶 44（当前 ' + d.colorCount + '）');
   ok(d.grass.toLowerCase() === '#e8a81c', '草地主色为秋日金黄 ' + d.grass);
   ok(d.stone.toLowerCase() === '#d8c9a6', '道路为暖石板 ' + d.stone);
-  ok(d.water.toLowerCase() === '#0d8ed6', '水面为亮蓝 ' + d.water);
+  ok(d.water.toLowerCase() === '#3a8fb2', '水面为温润青蓝 ' + d.water);
   ok(d.pixelated, '画布启用像素化缩放（image-rendering: pixelated）');
   ok(!artSrc.includes('THREE.'), '美术库零 Three.js 依赖');
   ok(errs.length === 0, '零页面错误');
