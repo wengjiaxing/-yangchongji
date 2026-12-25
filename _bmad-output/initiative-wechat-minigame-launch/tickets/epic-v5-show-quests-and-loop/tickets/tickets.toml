@@ -1,0 +1,27 @@
+[[entry]]
+id = 1
+type = "story"
+title = "主题虫会、虫事板委托与每日每周回访闭环"
+description = "实现公开对手与赛前备赛的 4 主题虫会、常驻 3 单 5 类委托、每周赛题轮换、每日 1 次改天气与回访联动。"
+verify = "tools/verify-wx-shell.js 扩展断言：虫会逐项亮分与首胜发奖/练习赛防刷、委托 5 类模板与超时替换、每周轮换、每日虫事与章节联动。"
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-4", "INV-5", "INV-6"]
+after = ["5.2"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "v5 全链路双端回归、体积白名单断言与独立审查"
+description = "扩展回归脚本覆盖 v5 全部 10 屏与 4 弹窗、无 DOM wx 烟测、主包 ≤1.5MB 与 0 WebP，完成独立两遍 medium 审查并写结果回执。"
+verify = "tools/verify-wx-shell.js 全绿 + 独立 fresh reviewer 两遍审查 clean 0 findings + result 文件与 tickets.py mark 6.2 built。"
+covers = ["E06-REQ-05"]
+okrs = ["OKR-1", "OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+after = ["6.1"]
+hitl = false
+risk = "medium"
+refine = true

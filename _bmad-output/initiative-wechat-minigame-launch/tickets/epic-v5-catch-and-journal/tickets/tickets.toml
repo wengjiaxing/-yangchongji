@@ -1,0 +1,27 @@
+[[entry]]
+id = 1
+type = "story"
+title = "v5 规则内核、五套采集判定、露珠瓶与局末结算"
+description = "重写 src/core 规则与存档（含 v4 迁移），实现五地点独立判定、品级手感公式、露珠瓶体力与 S2 局末结算卡。"
+verify = "tools/verify-wx-shell.js 扩展断言：五套判定与品级公式、体力耗尽与恢复、S/A/B/C 评级、v4 存档一次性迁移、主包 ≤1.5MB。"
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-08"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5", "INV-6"]
+after = ["2.1"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "开场手账、常驻目标条、12 章手账与每日虫事历"
+description = "实现 S0 开场、顶部目标条、12 章剧情/目标/章节结算与每日虫事历（含放生积德），完成首次 10 分钟脚本回归。"
+verify = "tools/verify-wx-shell.js 首 10 分钟脚本：S0→首局→S2→虫院→第 1 章结算，12 章目标全可触发，0 page errors。"
+covers = ["E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-09"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-4", "INV-5", "INV-6"]
+after = ["4.1"]
+hitl = false
+risk = "high"
+refine = true
