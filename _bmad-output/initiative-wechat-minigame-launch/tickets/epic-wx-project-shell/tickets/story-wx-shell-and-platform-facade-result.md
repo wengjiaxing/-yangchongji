@@ -1,7 +1,7 @@
 ---
 title: "搭建微信小游戏工程骨架、平台门面与 Canvas 2D 运行时"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "5cb0296cabf00839a13bb99cc1093e8cde2428d2"

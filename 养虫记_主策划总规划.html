@@ -80,13 +80,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:v
 <main>
 
 <header class="hero" id="p0">
-  <span class="tag">MASTER DESIGN PLAN · v5.0</span>
-  <h1>主策划就位：先验证好玩，再送上线</h1>
-  <p>之前的两份是「产品定位」和「交互规格」，缺的是把它们统起来的顶层路线。这一份定清楚：现在在哪、先做什么后做什么、每道门禁怎么验、谁接哪一棒。</p>
-  <div class="meta"><span class="chip">E1 / E2 已完工</span><span class="chip">E4 / E5 / E6 工单已落地</span><span class="chip">E3 上线后置</span><span class="chip">7 个故事可施工</span></div>
+  <span class="tag">MASTER DESIGN PLAN · v5.0 · ACTIVE</span>
+  <h1>主策划就位：G0 已批准，下一棒是 4.1 开工</h1>
+  <p>这一份把已批准的 v5 策划、四项拍板、E4/E5/E6 工单树与五道门禁统成一张执行总览：现在在哪、先做什么后做什么、每道门禁怎么验。</p>
+  <div class="meta"><span class="chip">G0 已于 12-25 批准</span><span class="chip">E1 / E2 已完工</span><span class="chip">E4 / E5 / E6 已切片</span><span class="chip">E3 上线后置</span><span class="chip">6 个故事可施工</span></div>
 </header>
 
-<div class="warn" style="margin-top:24px"><b>主策划的第一条裁决：先做 v5 玩法，再接微信上线。</b><br>按原顺序直接做 E3，等于把已确认「不好玩」的 v4 玩法接上 AppID、激励视频送审。v5 全部跑在已完工的 E2 Canvas 运行时上，不依赖 AppID，可先在浏览器同源验证、试玩确认手感，再上微信。</div>
+<div class="warn" style="margin-top:24px"><b>主策划总路线：先验证好玩，再接微信上线。</b><br>按原顺序直接做 E3，等于把已确认「不好玩」的 v4 玩法接上 AppID、激励视频送审。v5 全部跑在已完工的 E2 Canvas 运行时上，不依赖 AppID，可先在浏览器同源验证、试玩确认手感，再上微信。<br><b>同步说明：</b>远端 12-25 已存在用户批准的 v5 策划与 Sofia 工单树（含 Q1–Q4 拍板）；本轮已安全合并并以批准版为准对齐口径，未覆盖任何已批准内容。</div>
 
 <section id="p1">
   <h2><span class="num">1</span>现状盘点</h2>
@@ -96,17 +96,18 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:v
       <tr><td>美术资产</td><td><span class="pill">完成</span></td><td>36 虫逐只手绘 + 18 件道具 + 庭院背景，已压到 0.74 MB</td></tr>
       <tr><td>E1 素材压缩与分包</td><td><span class="pill">built</span></td><td>主包 0.41 MB，PNG-8 图集 + <code>atlas-map.json</code></td></tr>
       <tr><td>E2 工程骨架与门面</td><td><span class="pill">built</span></td><td>33 项双端回归全绿，主包 0.48 MB ≤1.5 MB，独立审查 clean</td></tr>
-      <tr><td>v5 定位 / 交互 / 总规划</td><td><span class="pill">完成</span></td><td>John 定位 + Sally 逐屏规格 + 本总规划</td></tr>
-      <tr><td>v5 工单树</td><td><span class="pill">完成</span></td><td>Sofia 落地 E4/E5/E6 三个 epic + 7 个 Refined Story，追溯 clean</td></tr>
+      <tr><td>G0 策划批准</td><td><span class="pill">已通过</span></td><td>2026-12-25 用户批准 John 定位 + Sally 交互规格 + Q1–Q4 四项拍板（INV-4/5/6）</td></tr>
+      <tr><td>v5 工单树</td><td><span class="pill">已落地</span></td><td>Sofia 切片 E4/E5/E6 三个 epic + 6 个 Refined Story，E3 后置，依赖无环</td></tr>
       <tr><td>v5 可玩实现</td><td><span class="pill r">未开始</span></td><td><code>wx-game/src/core</code> 仍是 v4 规则，下一棒从 4.1 开始</td></tr>
-      <tr><td>微信 AppID / adUnitId</td><td><span class="pill g">待提供</span></td><td>仅 G4 需要，不阻塞 G1–G3</td></tr>
+      <tr><td>微信 AppID / adUnitId</td><td><span class="pill g">待提供</span></td><td>仅 E3 / G4 需要，不阻塞 E4/E5/E6</td></tr>
+      <tr><td>GitHub 同步</td><td><span class="pill">已同步</span></td><td>已合并远端已批准版本并推送</td></tr>
     </tbody>
   </table>
 </section>
 
 <section id="p2">
-  <h2><span class="num">2</span>四个悬而未决问题的主策划裁决</h2>
-  <p class="lead">上一轮留给你的 Q1–Q4 未收到回复。主策划按「不阻塞推进、可随时推翻」给默认裁决，已写进工单约束。</p>
+  <h2><span class="num">2</span>四项已拍板的取舍（INV-6）</h2>
+  <p class="lead">2026-12-25 用户已批准，写入 initiative 的 INV-6 与 .memlog.md，下面按批准结果执行。</p>
   <table>
     <thead><tr><th style="width:40px">#</th><th style="width:240px">议题</th><th style="width:260px">裁决</th><th>理由 / 推翻方式</th></tr></thead>
     <tbody>
@@ -135,8 +136,8 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:v
 <section id="p4">
   <h2><span class="num">4</span>五道阶段门禁（不通过不往下走）</h2>
   <p class="lead">目的只有一个：不再用「后面堆系统」掩盖「前面不好玩」。</p>
-  <div class="gate"><div class="gt">G0 · 策划锁定 <span>本轮完成产出，待你确认路线</span></div>
-    <p>总规划 + John 定位 + Sally 交互规格；确认路线重排与 Q1–Q4 裁决后，INV-4 基准正式切换为 <code>ux-flow-spec-v5.md</code>。</p></div>
+  <div class="gate"><div class="gt">G0 · 策划锁定 <span>✅ 2026-12-25 已通过</span></div>
+    <p>John 定位 + Sally 交互规格 + Q1–Q4 拍板 + E4/E5/E6 切片；INV-4 基准已切换为 v5 规格，INV-5 改 v5 存档键，新增 INV-6 节奏与范围。</p></div>
   <div class="gate"><div class="gt">G1 · E4 可玩骨架 <span>最关键的「好不好玩」门禁</span></div>
     <ul><li>双端脚本跑通首章 0–4 分钟、5 地点判定、存档迁移与 S2 评级</li><li><b>人工试玩确认「有手感、有目标、有结算」</b>；独立两遍审查 clean</li></ul></div>
   <div class="gate"><div class="gt">G2 · E5 经营闭环 <span>「愿不愿意常回来」门禁</span></div>
@@ -148,19 +149,18 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:v
 </section>
 
 <section id="p5">
-  <h2><span class="num">5</span>工单树与下一棒</h2>
-  <p class="lead">Sofia 已把 E4/E5/E6 拆成 7 个 Refined Story 并写入 <code>tickets.toml</code>；<code>tickets.py status</code> 校验 9 条工单、依赖链无环、追溯 0 未覆盖。</p>
-  <h3>E4 · 采集手感与手账主线（G1）</h3>
-  <div class="story"><span class="sid next">4.1</span><div><b>重写 v5 核心规则、露珠瓶体力与存档迁移</b><small>src/core 重写 + yangchongji_v5 + v4 一次性迁移 + 包体断言 · 下一棒</small></div></div>
-  <div class="story"><span class="sid">4.2</span><div><b>实现五套独立采集判定与局末结算卡</b><small>五地点精准/普通/失误 + 品级公式 + S/A/B/C 评级</small></div></div>
-  <div class="story"><span class="sid">4.3</span><div><b>落地手账目标条、开场与 12 章主线</b><small>S0 / S5 + 12 章剧情目标奖励 + 首次 10 分钟脚本（含人工试玩）</small></div></div>
-  <h3>E5 · 虫院经营与配育（G2）</h3>
-  <div class="story"><span class="sid">5.1</span><div><b>实现 18 件家具摆放、相邻共鸣与露水离线结算</b><small>3×3 格 + 9 组共鸣 + 在线/离线公式</small></div></div>
-  <div class="story"><span class="sid">5.2</span><div><b>实现虫状态互动、虫语与挑卵配育</b><small>四互动 + 亲近满解锁虫语 + 31–36 地域变异</small></div></div>
-  <h3>E6 · 虫会委托图鉴与回访（G3）</h3>
-  <div class="story"><span class="sid">6.1</span><div><b>实现主题虫会与虫事板委托</b><small>公开对手 + 逐项亮分 + 同周防刷；常驻 3 单 5 类模板</small></div></div>
-  <div class="story"><span class="sid">6.2</span><div><b>实现线索图鉴、每日虫事历与夏末虫事展</b><small>线索一键设条件 + 印章连续奖励 + 第 12 章总结页（含人工试玩）</small></div></div>
-  <div class="note"><b>4.1 的解锁条件：</b>E2 的 2.1 当前状态为 <code>built</code>（已构建、待门禁验收）。G0 确认后把 2.1 推进至 <code>done</code>，4.1 即成为 <code>ready_to_start</code>，Amelia 可直接开工。</div>
+  <h2><span class="num">5</span>已批准工单树与下一棒</h2>
+  <p class="lead">Sofia 2026-12-25 切片为 E4/E5/E6 三个 epic + 6 个 Refined Story，E3 后置；<code>tickets.py status</code> 校验 8 条工单、依赖链无环、追溯 0 未覆盖。</p>
+  <h3>E4 · 采集手感与虫事手账（G1）</h3>
+  <div class="story"><span class="sid next">4.1</span><div><b>v5 规则内核、五套采集判定、露珠瓶与局末结算</b><small>src/core 重写 + yangchongji_v5 迁移 + 五地点独立判定 + S/A/B/C 评级 · 下一棒</small></div></div>
+  <div class="story"><span class="sid">4.2</span><div><b>开场手账、常驻目标条、12 章手账与每日虫事历</b><small>S0 / S5 + 12 章剧情目标奖励 + 首次 10 分钟脚本</small></div></div>
+  <h3>E5 · 虫院家具、互动与配育（G2）</h3>
+  <div class="story"><span class="sid">5.1</span><div><b>虫院家具摆放、18 件功能与共鸣、虫状态互动与离线结算</b><small>3×3 格 + 9 组共鸣 + 四互动 + 在线/离线公式</small></div></div>
+  <div class="story"><span class="sid">5.2</span><div><b>图鉴线索、虫语、夜市挑卵与地域变异配育</b><small>线索一键设条件 + 亲近满解锁虫语 + 31–36 变异</small></div></div>
+  <h3>E6 · 主题虫会、委托与回访闭环（G3）</h3>
+  <div class="story"><span class="sid">6.1</span><div><b>主题虫会、虫事板委托与每日每周回访闭环</b><small>公开对手 + 逐项亮分 + 常驻 3 单 5 类模板</small></div></div>
+  <div class="story"><span class="sid">6.2</span><div><b>v5 全链路双端回归、体积白名单断言与独立审查</b><small>12 章连续通关 + 主包 ≤1.5 MB、0 WebP + 两遍审查 clean</small></div></div>
+  <div class="note"><b>4.1 的解锁条件：</b>E2 的 2.1 当前状态为 <code>built</code>（已构建并通过 33 项回归 + clean 审查）。按门禁把 2.1 推进至 <code>done</code>，4.1 即成为 <code>ready_to_start</code>，Amelia 可直接开工。</div>
 </section>
 
 <section id="p6">
@@ -181,15 +181,15 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:v
 <section id="p7">
   <h2><span class="num">7</span>立即执行清单</h2>
   <div class="grid g2">
-    <div class="card"><b>① G0 评审（等你一句话）</b><div style="color:var(--sub);margin-top:6px">确认路线重排（v5 先行、E3 后置）与 Q1–Q4 裁决；有异议直接指出哪条改，没问题我就把 2.1 推进 done 解锁 4.1。</div></div>
-    <div class="card"><b>② 补推 GitHub</b><div style="color:var(--sub);margin-top:6px">上次 <code>8433ffd</code>（v5 策划）遇 SSL 中断，本轮连同总规划与工单一起推送。</div></div>
-    <div class="card"><b>③ Amelia 开工 4.1</b><div style="color:var(--sub);margin-top:6px">按 <code>ux-flow-spec-v5.md</code> §1.3 / §4.2 / §5 重写 <code>src/core</code>，加双端回归脚本断言。</div></div>
-    <div class="card"><b>④ 每过一道门禁就试玩</b><div style="color:var(--sub);margin-top:6px">不要等全部做完再验证「到底好不好玩」，G1 就先拿手感说话。</div></div>
+    <div class="card"><b>① 解锁 4.1</b><div style="color:var(--sub);margin-top:6px">G0 已批准；按门禁把 E2 的 <code>2.1</code> 从 <code>built</code> 推进至 <code>done</code>，<code>4.1</code> 即成为可执行故事。</div></div>
+    <div class="card"><b>② Amelia 开工 4.1</b><div style="color:var(--sub);margin-top:6px">按已批准 <code>ux-flow-spec-v5.md</code> §1.3 / §3 / §4.2 重写 <code>src/core</code> 与五套判定，加 <code>tools/verify-wx-v5.js</code> 双端断言。</div></div>
+    <div class="card"><b>③ 每过一道门禁就试玩</b><div style="color:var(--sub);margin-top:6px">G1 先拿手感说话，不等全部做完再验证「到底好不好玩」。</div></div>
+    <div class="card"><b>④ E3 前置准备</b><div style="color:var(--sub);margin-top:6px">提前提供微信小游戏 AppID 与流量主激励视频 adUnitId；缺失不阻塞 E4/E5/E6 施工。</div></div>
   </div>
   <div class="note" style="margin-top:18px"><b>角色分工：</b>John（主策划：路线、裁决、门禁、验收信号）→ Sally（逐屏交互规格）→ Sofia（E4/E5/E6 工单与追溯）→ Amelia（按故事施工、验证与审查）→ Winston（仅在触及架构变更时介入，ADR-001 仍有效）。</div>
 </section>
 
-<footer>《养虫记》主策划总规划 · BMAD John × Sofia · 2026-12-28 · 配套：master-design-plan.md / ux-flow-spec-v5.md / tickets/epic-v5-*/</footer>
+<footer>《养虫记》主策划总规划 · BMAD John × Sofia · 2026-12-28（对齐 12-25 已批准版本）· 配套：master-design-plan.md / ux-flow-spec-v5.md / tickets/epic-v5-*/</footer>
 </main>
 </div>
 <script>

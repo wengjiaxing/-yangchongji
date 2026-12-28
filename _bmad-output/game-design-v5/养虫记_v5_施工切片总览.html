@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《养虫记》v5 施工切片总览 · E4 / E5 / E6</title>
+<style>
+:root{--bg:#FBF9F4;--paper:#FFFDF8;--sage:#6E8B6F;--sageD:#557359;--sageL:#EAF1E6;--gold:#C79A4B;--goldL:#FBF3DF;--ink:#3B3028;--sub:#7E7469;--line:#E7E0D2;--shadow:0 4px 18px rgba(78,66,48,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:14px}
+main{max-width:1080px;margin:0 auto;padding:36px 36px 80px}
+.hero{background:linear-gradient(135deg,#EAF1E6,#FBF3DF);border:1px solid var(--line);border-radius:20px;padding:30px 36px}
+.hero .tag{background:var(--sageD);color:#fff;font-size:11px;padding:3px 10px;border-radius:99px;letter-spacing:1px}
+.hero h1{margin:10px 0 6px;font-size:28px}.hero p{margin:0;color:var(--sub)}
+.chips{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}.chip{background:var(--paper);border:1px solid var(--line);padding:4px 12px;border-radius:99px;font-size:12px;color:var(--sageD)}
+h2{font-size:20px;margin:38px 0 14px;display:flex;align-items:center;gap:10px}
+h2 .n{background:var(--sage);color:#fff;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.chain{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:14px 0}
+.node{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;flex:1;min-width:118px;box-shadow:var(--shadow)}
+.node.done{border-color:#BFD3BC;background:var(--sageL)}
+.node b{display:block;color:var(--sageD);font-size:13px}.node span{font-size:12px;color:var(--sub)}
+.node small{display:block;font-size:11px;color:var(--gold);margin-top:4px}
+.arr{align-self:center;color:var(--gold);font-weight:700;font-size:18px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 22px;box-shadow:var(--shadow);margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:17px;color:var(--sageD);display:flex;align-items:center;gap:8px}
+.card h3 .id{background:var(--gold);color:#fff;font-size:11px;padding:2px 8px;border-radius:7px}
+.meta{font-size:12px;color:var(--sub);margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th{background:var(--sageL);color:var(--sageD);text-align:left;padding:9px 11px}td{padding:9px 11px;border-top:1px solid var(--line);vertical-align:top}
+.story{border-left:3px solid var(--sage);padding:8px 0 8px 14px;margin:10px 0}
+.story b{color:var(--ink)}.story .req{font-size:12px;color:var(--sub)}
+.pill{display:inline-block;background:var(--goldL);color:#9A7128;font-size:11px;padding:2px 9px;border-radius:99px;margin:2px 4px 2px 0}
+.pill.g{background:var(--sageL);color:var(--sageD)}
+.note{background:var(--goldL);border-left:4px solid var(--gold);padding:12px 16px;border-radius:0 10px 10px 0;color:#6E5423;margin-top:16px}
+code{background:#F1EEE6;padding:1px 5px;border-radius:4px;font-size:12px;color:#6A533F}
+footer{margin-top:50px;border-top:1px solid var(--line);padding-top:16px;color:var(--sub);font-size:12px}
+</style>
+</head>
+<body><main>
+<div class="hero"><span class="tag">BMAD · SOFIA SLICING</span>
+<h1>E4 / E5 / E6 已拆完，E3 提审排到最后</h1>
+<p>2026-12-25 用户拍板 Q1–Q4 后，Sofia 把已批准的 v5 策划拆成 3 个 epic、6 条可施工故事，并更新 initiative 不变量与验收门禁。</p>
+<div class="chips"><span class="chip">6 个 Epic</span><span class="chip">8 条 Story（含已完工 1.1 / 2.1）</span><span class="chip">INV-4 基准改 v5</span><span class="chip">INV-5 存档改 v5 + 迁移</span><span class="chip">主包仍 ≤1.5 MB</span></div>
+</div>
+
+<h2><span class="n">1</span>依赖链</h2>
+<div class="chain">
+<div class="node done"><b>E1 素材压缩</b><span>built · 0.74 MB</span><small>已完成</small></div><div class="arr">→</div>
+<div class="node done"><b>E2 工程骨架</b><span>built · 2.1</span><small>已完成</small></div><div class="arr">→</div>
+<div class="node"><b>E4 采集与手账</b><span>4.1 / 4.2</span><small>待施工</small></div><div class="arr">→</div>
+<div class="node"><b>E5 虫院与配育</b><span>5.1 / 5.2</span><small>待施工</small></div><div class="arr">→</div>
+<div class="node"><b>E6 虫会与回归</b><span>6.1 / 6.2</span><small>待施工</small></div><div class="arr">→</div>
+<div class="node"><b>E3 运行时提审</b><span>分包 + 激励视频</span><small>需 AppID</small></div>
+</div>
+<div class="note"><b>为什么移动 E3：</b>原本 E3 紧接 E2 做真机提审，但那样提审的是 v4 玩法。现在 E3 排到 E6 之后，确保提审的是 v5 完整玩法。</div>
+
+<h2><span class="n">2</span>用户拍板的四项（已写入 INV-6）</h2>
+<table><thead><tr><th style="width:50px">#</th><th style="width:240px">决策</th><th>落地约束</th></tr></thead><tbody>
+<tr><td>Q1</td><td>12 章节奏</td><td>7–10 天自然推进，不速通；章节目标跨天保留</td></tr>
+<tr><td>Q2</td><td>失误惩罚</td><td>只扣本局网次，严禁扣铜钱/诱饵；超时委托自动换新不扣罚</td></tr>
+<tr><td>Q3</td><td>放生积德</td><td>保留，接入每日虫事③与第 3 章目标，仍给声望</td></tr>
+<tr><td>Q4</td><td>存档策略</td><td>新键 <code>yangchongji_v5</code>，首次启动一次性转换 <code>yangchongji_v4_full_proto</code> 的虫院与图鉴，不留双份活跃存档</td></tr>
+</tbody></table>
+
+<h2><span class="n">3</span>E4 · 采集手感与虫事手账（CAP-4）</h2>
+<div class="card"><h3><span class="id">E4</span>epic-v5-catch-and-journal</h3>
+<div class="meta">OKR-3 / OKR-4 · INV-1/2/4/5/6 · after E2 · risk high</div>
+<div class="story"><b>4.1 规则内核、五套采集判定、露珠瓶与局末结算</b><div class="req">E04-REQ-01..04, 08 · after 2.1<br>图鉴「天气×地点×诱饵」权重 ×4 / 不匹配 0；四地点独立判定与品级手感公式；露珠瓶 5/8、12 分钟回 1；S/A/B/C 局末结算卡；v5 存档与 v4 一次性迁移。</div></div>
+<div class="story"><b>4.2 开场手账、常驻目标条、12 章手账与每日虫事历</b><div class="req">E04-REQ-05..07, 09 · after 4.1<br>S0 封面、顶部目标条「下一步」直达；12 章剧情/目标/章节结算与「夏末虫事展」；每日 3 事 + 印章连 3/7 天；首次 10 分钟脚本回归。</div></div>
+</div>
+
+<h2><span class="n">4</span>E5 · 虫院家具、互动与配育（CAP-5）</h2>
+<div class="card"><h3><span class="id">E5</span>epic-v5-courtyard-furniture-breeding</h3>
+<div class="meta">OKR-3 / OKR-4 · INV-1/2/3/4/5 · after E4 · risk high</div>
+<div class="story"><b>5.1 虫院家具摆放、18 件功能与共鸣、虫状态互动与离线结算</b><div class="req">E05-REQ-01..04 · after 4.2<br>3×3 格 + 18 件 f1–f9 / p1–p9 逐件功能 + 9 组相邻共鸣（叠乘 ≤+60%）；饱食/心情/亲近 + 4 种互动；露水公式与离线「你不在时」卡；广告幂等契约不动。</div></div>
+<div class="story"><b>5.2 图鉴线索、虫语、夜市挑卵与地域变异配育</b><div class="req">E05-REQ-05..07 · after 5.1<br>36 条可解线索与虫语、点线索预选出发条件；3 选 1 挑卵保底未收录；双亲配育 30% 产出 31–36 地域变异，31–36 不再出现在普通抓捕池。</div></div>
+</div>
+
+<h2><span class="n">5</span>E6 · 主题虫会、委托与回访闭环（CAP-6）</h2>
+<div class="card"><h3><span class="id">E6</span>epic-v5-show-quests-and-loop</h3>
+<div class="meta">OKR-1 / OKR-3 / OKR-4 · INV-1/2/4/5/6 · after E5 · risk high</div>
+<div class="story"><b>6.1 主题虫会、虫事板委托与每日每周回访闭环</b><div class="req">E06-REQ-01..04 · after 5.2<br>4 主题轮换 + 公开对手三只虫 + 赛前备赛 + 逐项亮分 + 首胜发奖防刷；常驻 3 单 5 类委托、超时自动换新；每周赛题、每日 1 次免费改天气、离线与周赛提醒。</div></div>
+<div class="story"><b>6.2 v5 全链路双端回归、体积白名单断言与独立审查</b><div class="req">E06-REQ-05 · after 6.1<br>覆盖 S0–S10 与 4 类弹窗、无 DOM wx 烟测、主包 ≤1.5 MB / 0 WebP、v4 迁移、独立 two-pass medium 审查 clean 0 findings；<code>mark 6.2 built</code> 后放行 E3。</div></div>
+</div>
+
+<h2><span class="n">6</span>不变量更新摘要</h2>
+<table><thead><tr><th style="width:110px">ID</th><th>变化</th></tr></thead><tbody>
+<tr><td>INV-1/2/3</td><td>不变：主包 ≤1.5 MB、0 WebP、激励视频严格 <code>isEnded === true</code></td></tr>
+<tr><td>INV-4</td><td><b>改基准</b>：由 v4 原型改为 <code>product-brief-v5.md</code> + <code>ux-flow-spec-v5.md</code>；<code>prototype-full.html</code> 降为历史对照</td></tr>
+<tr><td>INV-5</td><td><b>改存档键</b>：<code>yangchongji_v5</code> + v4 一次性迁移，首版仍不做云同步</td></tr>
+<tr><td>INV-6</td><td><b>新增</b>：7–10 天节奏、失误只扣网次、放生积德、无 PVP/内购/云同步/多广告位</td></tr>
+<tr><td>OKR-4</td><td><b>新增</b>：v5 体验验收（首 10 分钟 ≥3 新收录、首日完成第 1 章、熟练品级 +1.2 档、D1 ≥35%）</td></tr>
+</tbody></table>
+
+<footer>《养虫记》v5 施工切片总览 · BMAD Sofia · 2026-12-25 · 详细规格见 _bmad-output/game-design-v5/ 与各 epic/story 文件</footer>
+</main></body></html>

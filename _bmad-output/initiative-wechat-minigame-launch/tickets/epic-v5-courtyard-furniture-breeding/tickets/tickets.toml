@@ -1,0 +1,27 @@
+[[entry]]
+id = 1
+type = "story"
+title = "虫院家具摆放、18 件功能与共鸣、虫状态互动与离线结算"
+description = "实现 3×3 摆放格、18 件家具加成与 9 组相邻共鸣、虫三条状态与 4 种互动、露水公式与离线「你不在时」结算卡。"
+verify = "tools/verify-wx-shell.js 扩展断言：18 件家具全部可放置/加成、9 组共鸣、互动数值与冷却、露水/离线公式、激励视频幂等契约不变。"
+covers = ["E05-REQ-01", "E05-REQ-02", "E05-REQ-03", "E05-REQ-04"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+after = ["4.2"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "图鉴线索、虫语、夜市挑卵与地域变异配育"
+description = "实现 36 条可解发现线索与虫语、夜市 3 选 1 挑卵孵化、双亲配育产出 31–36 地域变异，并跑虫院与配育回归。"
+verify = "tools/verify-wx-shell.js 扩展断言：线索跳转预选、36 条虫语、挑卵保证未收录、配育 6 变异可达、图集坐标越界 0、主包 ≤1.5MB。"
+covers = ["E05-REQ-05", "E05-REQ-06", "E05-REQ-07"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-4", "INV-5"]
+after = ["5.1"]
+hitl = false
+risk = "high"
+refine = true
