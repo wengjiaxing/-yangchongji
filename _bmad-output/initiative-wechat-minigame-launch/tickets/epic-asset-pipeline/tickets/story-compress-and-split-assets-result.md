@@ -1,7 +1,7 @@
 ---
 title: "压缩全部 v4 素材并产出主包/分包清单"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "c6a7a39253e6c3929a16a1e8f21fa80014717446"

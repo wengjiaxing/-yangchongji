@@ -1,0 +1,13 @@
+[[entry]]
+id = 1
+type = "story"
+title = "玩家角色图集、连续大地图底图与主包核算"
+description = "产出小采集童角色图集与 2400×1800 俯视连续大地图底图，按 JPEG q80 + PNG-8 量化并入主包，附碰撞区域清单与深色底验收图。"
+verify = "字节与后缀白名单断言：主包 ≤1.5MB、0 WebP、图集坐标 0 越界；区域坐标对照 world-and-controls-spec-v6.md §1.2，深色底截图肉眼验收。"
+covers = ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+after = ["1.1"]
+hitl = false
+risk = "medium"
+refine = true

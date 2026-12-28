@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《养虫记》v6 主策划总规划 · 玩家在场上移动</title>
+<style>
+:root{--bg:#FBF9F4;--paper:#FFFDF8;--sage:#6E8B6F;--sageD:#557359;--sageL:#EAF1E6;--gold:#C79A4B;--goldL:#FBF3DF;--ink:#3B3028;--sub:#7E7469;--line:#E7E0D2;--red:#C86A5B;--shadow:0 4px 18px rgba(78,66,48,.07)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;line-height:1.7;font-size:14px}
+.layout{display:flex;min-height:100vh}
+nav{width:200px;flex:0 0 200px;background:var(--paper);border-right:1px solid var(--line);padding:26px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+nav .brand{font-size:17px;font-weight:700;margin-bottom:4px}
+nav .brand small{display:block;font-size:11px;color:var(--sub);font-weight:400;margin-top:4px;line-height:1.6}
+nav a{display:block;padding:7px 10px;border-radius:8px;color:var(--sub);text-decoration:none;font-size:13px;margin-top:2px}
+nav a:hover,nav a.on{background:var(--sageL);color:var(--sageD);font-weight:600}
+main{flex:1;min-width:0;padding:38px 48px 90px;max-width:1180px}
+header.hero{background:linear-gradient(135deg,#EAF1E6 0%,#FBF3DF 100%);border:1px solid var(--line);border-radius:20px;padding:34px 38px;position:relative;overflow:hidden}
+header.hero:before{content:"";position:absolute;right:-40px;top:-40px;width:220px;height:220px;border-radius:50%;background:rgba(199,154,75,.12)}
+.hero .tag{display:inline-block;background:var(--sageD);color:#fff;font-size:11px;padding:3px 10px;border-radius:99px;letter-spacing:1px}
+.hero h1{margin:12px 0 8px;font-size:29px;line-height:1.3}
+.hero p{margin:0;color:var(--sub);max-width:780px}
+.hero .meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+.chip{background:var(--paper);border:1px solid var(--line);padding:4px 12px;border-radius:99px;font-size:12px;color:var(--sageD)}
+section{margin-top:48px;scroll-margin-top:24px}
+h2{font-size:22px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+h2 .num{background:var(--sage);color:#fff;font-size:12px;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+h2+.lead{color:var(--sub);margin:0 0 20px}
+h3{font-size:16px;margin:26px 0 10px;color:var(--sageD)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 22px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}nav{display:none}main{padding:24px 18px}}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+th{background:var(--sageL);color:var(--sageD);text-align:left;padding:10px 12px;font-weight:600;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#FCFBF7}
+.route{display:flex;align-items:stretch;gap:7px;flex-wrap:wrap;margin:14px 0}
+.route .n{flex:1;min-width:116px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 13px;box-shadow:var(--shadow)}
+.route .n.done{background:var(--sageL);border-color:#CFDDC8}
+.route .n.next{background:var(--goldL);border-color:var(--gold);box-shadow:0 0 0 2px rgba(199,154,75,.25)}
+.route .n b{display:block;font-size:13px;color:var(--sageD)}
+.route .n small{display:block;font-size:11px;color:var(--sub);margin-top:4px}
+.route .a{align-self:center;color:var(--gold);font-weight:700;font-size:17px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;background:var(--sageL);color:var(--sageD);margin:2px 3px 2px 0}
+.pill.g{background:var(--goldL);color:#9A7128}
+.pill.r{background:#FBEAE6;color:var(--red)}
+.gate{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--sage);border-radius:0 12px 12px 0;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:10px}
+.gate .gt{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;color:var(--sageD)}
+.gate .gt span{font-size:11px;color:var(--sub);font-weight:400}
+.gate p{margin:6px 0 0;font-size:13px}
+.note{background:var(--goldL);border-left:4px solid var(--gold);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;color:#6E5423}
+.warn{background:#FBEAE6;border-left:4px solid var(--red);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;color:#8B4438}
+code{background:#F1EEE6;padding:1px 5px;border-radius:4px;font-size:12px;color:#6A533F}
+.story{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;background:var(--paper);border:1px solid var(--line);border-radius:9px;margin-bottom:7px;font-size:13px}
+.story .sid{background:var(--sage);color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;flex:0 0 auto;margin-top:2px}
+.story .sid.next{background:var(--gold)}
+.story b{display:block}
+.story small{color:var(--sub)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:var(--sub);font-size:12px}
+svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">v6 主策划总规划<small>John · 主策划<br>Sally · 交互规格<br>2026-12-28</small></div>
+  <a href="#s0">现状与裁决</a>
+  <a href="#s1">连续大地图</a>
+  <a href="#s2">操作与手感</a>
+  <a href="#s3">五套抓法</a>
+  <a href="#s4">保留与变更</a>
+  <a href="#s5">路线与门禁</a>
+  <a href="#s6">美术与包体</a>
+  <a href="#s7">工单与下一步</a>
+</nav>
+<main>
+<header class="hero">
+  <span class="tag">MASTER DESIGN PLAN · v6.0</span>
+  <h1>不再点点点：你控制一个小人，走进一片会跑的田野</h1>
+  <p>v5 解决了「判定深度和目标链」，但没解决「我人在场里」。v6 把采集层从固定面板点击，整体升级为<b>俯视连续大地图 + 虚拟摇杆走位 + 走位接近与时机出手</b>；v5 已批准的 12 章手账、18 家具共鸣、虫会委托、图鉴配育全部保留。</p>
+  <div class="meta"><span class="chip">D1 虚拟摇杆＋动作键</span><span class="chip">D2 俯视连续大地图</span><span class="chip">D3 走位接近＋时机出手</span><span class="chip">D4 只采集移动＋补角色与场景</span></div>
+</header>
+
+<section id="s0">
+  <h2><span class="num">0</span>先回答：现在是什么样子的？</h2>
+  <p class="lead">核对了代码与已批准策划，现状确实是「点点点」。</p>
+  <table>
+    <thead><tr><th>维度</th><th>现在（v4 实现 / v5 规格）</th><th>v6 要变成</th></tr></thead>
+    <tbody>
+      <tr><td>玩家存在感</td><td>没有一个角色实体；手指直接点卡片与按钮</td><td>手绘 Q 版小采集童，4 方向行走帧，在地图上由摇杆控制</td></tr>
+      <tr><td>地点切换</td><td>点 5 个地点按钮切换同一块面板</td><td>5 地点连成 2400×1800 一张世界，玩家自己走过去</td></tr>
+      <tr><td>抓虫动作</td><td>虫在固定小游戏里动，点预判落点/光圈</td><td>虫在世界里游走，看见玩家会警觉逃跑；先走近、再等时机按动作键</td></tr>
+      <tr><td>结果与走位</td><td>与玩家位置无关</td><td>距离 + 时机共同决定完美/普通/失误与品级</td></tr>
+      <tr><td>章节解锁</td><td>解锁一个地点按钮</td><td>放下木桥 / 打开柴门 / 修好石阶，世界真实变大</td></tr>
+      <tr><td>虫院/虫会/委托</td><td>点选经营</td><td><b>保持不变</b>（按你的选择，只把采集改成移动）</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>定性：</b>这是「交互形态升级」，不是 v5 小补丁。v5 的 G0 批准在内容与目标层继续有效，在采集层由 v6 规格取代。</div>
+</section>
+
+<section id="s1">
+  <h2><span class="num">1</span>连续大地图：一张可走通的夏日田野</h2>
+  <p class="lead">世界 2400×1800，逻辑视口 430×710，摄像机平滑跟随并夹紧边界；玩家出生在营地 (1200, 900)。</p>
+  <div class="card">
+  <svg viewBox="0 0 680 520" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="680" height="520" rx="14" fill="#F4F2E7"/>
+    <!-- 主路 -->
+    <rect x="0" y="238" width="680" height="34" fill="#E9DEC4"/>
+    <rect x="323" y="0" width="34" height="520" fill="#E9DEC4"/>
+    <!-- 支路 -->
+    <rect x="130" y="215" width="28" height="40" fill="#E9DEC4"/>
+    <rect x="522" y="215" width="28" height="40" fill="#E9DEC4"/>
+    <rect x="130" y="265" width="28" height="40" fill="#E9DEC4"/>
+    <rect x="522" y="265" width="28" height="40" fill="#E9DEC4"/>
+    <rect x="278" y="272" width="34" height="90" fill="#E9DEC4"/>
+    <!-- 北桥（第1章解锁） -->
+    <rect x="255" y="113" width="170" height="34" rx="6" fill="#FBF3DF" stroke="#C79A4B" stroke-dasharray="6 4" stroke-width="2"/>
+    <text x="340" y="135" text-anchor="middle" font-size="11" fill="#9A7128">北桥 · 第1章完成放下</text>
+    <!-- 五区域 -->
+    <rect x="51" y="45" width="181" height="170" rx="14" fill="#EAF1E6" stroke="#9DB79C" stroke-width="2"/>
+    <text x="141" y="112" text-anchor="middle" font-size="17" font-weight="700" fill="#557359">桑田</text>
+    <text x="141" y="135" text-anchor="middle" font-size="11" fill="#7E7469">网捕 · 叶影预判</text><text x="141" y="153" text-anchor="middle" font-size="10" fill="#9A7128">开局可走</text>
+    <rect x="448" y="45" width="181" height="170" rx="14" fill="#E3EFF0" stroke="#95B8BB" stroke-width="2"/>
+    <text x="538" y="112" text-anchor="middle" font-size="17" font-weight="700" fill="#4A777A">溪边</text>
+    <text x="538" y="135" text-anchor="middle" font-size="11" fill="#7E7469">灯诱 · 灯晕收缩</text><text x="538" y="153" text-anchor="middle" font-size="10" fill="#9A7128">第1章通桥</text>
+    <rect x="51" y="295" width="181" height="170" rx="14" fill="#F2E9DE" stroke="#C9AF93" stroke-width="2"/>
+    <text x="141" y="362" text-anchor="middle" font-size="17" font-weight="700" fill="#8A6245">老屋</text>
+    <text x="141" y="385" text-anchor="middle" font-size="11" fill="#7E7469">听声 · 声纹翻石</text><text x="141" y="403" text-anchor="middle" font-size="10" fill="#9A7128">第3章开柴门</text>
+    <rect x="448" y="295" width="181" height="170" rx="14" fill="#E7EFE0" stroke="#A6BD96" stroke-width="2"/>
+    <text x="538" y="362" text-anchor="middle" font-size="17" font-weight="700" fill="#5B7A4D">竹丛</text>
+    <text x="538" y="385" text-anchor="middle" font-size="11" fill="#7E7469">摇枝 · 跑动接落</text><text x="538" y="403" text-anchor="middle" font-size="10" fill="#9A7128">第5章修石阶</text>
+    <rect x="278" y="351" width="124" height="108" rx="12" fill="#FBF3DF" stroke="#C79A4B" stroke-width="2"/>
+    <text x="340" y="400" text-anchor="middle" font-size="15" font-weight="700" fill="#9A7128">夜市</text>
+    <text x="340" y="421" text-anchor="middle" font-size="10" fill="#7E7469">点摊主挑卵 · 第2章开摊</text>
+    <!-- 营地与院门 -->
+    <rect x="295" y="221" width="90" height="68" rx="12" fill="#FFFDF8" stroke="#6E8B6F" stroke-width="2"/>
+    <text x="340" y="247" text-anchor="middle" font-size="13" font-weight="700" fill="#557359">营地 · 虫院门</text>
+    <text x="340" y="265" text-anchor="middle" font-size="10" fill="#7E7469">点门牌回院经营</text>
+    <!-- 摄像机视口示意 -->
+    <rect x="279" y="155" width="122" height="201" rx="6" fill="none" stroke="#C86A5B" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="284" y="149" font-size="10" fill="#C86A5B">摄像机视口（跟随玩家）</text>
+    <!-- 玩家 -->
+    <circle cx="340" cy="255" r="10" fill="#C86A5B" stroke="#FFFDF8" stroke-width="3"/>
+    <text x="355" y="259" font-size="10" font-weight="700" fill="#8B4438">你</text>
+    <!-- 虫示意 -->
+    <circle cx="160" cy="170" r="5" fill="#557359"/><circle cx="205" cy="130" r="5" fill="#557359"/>
+    <circle cx="490" cy="120" r="5" fill="#4A777A"/><circle cx="585" cy="180" r="5" fill="#4A777A"/>
+    <circle cx="580" cy="355" r="5" fill="#5B7A4D"/><circle cx="150" cy="380" r="5" fill="#8A6245"/>
+  </svg>
+  <div class="legend">
+    <span><i style="background:#E9DEC4"></i>可走主路/支路</span>
+    <span><i style="background:#FBF3DF;border:1px dashed #C79A4B"></i>章节解锁通路</span>
+    <span><i style="background:#C86A5B;border-radius:50%"></i>玩家出生点</span>
+    <span><i style="background:#557359;border-radius:50%"></i>场上游走的虫</span>
+  </div>
+  </div>
+  <div class="note"><b>关键变化：</b>撞墙沿边滑动、树/屋/溪水不可穿越；章节「解锁溪边」变成<b>木桥真的放下来</b>，不是多亮一个按钮。右上角有小地图显示玩家点与当前目标。</div>
+</section>
+
+<section id="s2">
+  <h2><span class="num">2</span>操作与手感：双指摇杆 + 走位接近 + 时机出手</h2>
+  <p class="lead">逻辑画布 430×860，底部 5 tab 位置不变；摇杆与动作键浮在世界视口下缘，支持两指同时操作。</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>屏幕布局示意</h3>
+      <svg viewBox="0 0 300 430" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="300" height="430" rx="14" fill="#F4F2E7" stroke="#E7E0D2"/>
+        <rect x="0" y="0" width="300" height="32" fill="#EAF1E6"/><text x="12" y="21" font-size="11" fill="#557359">状态条 · 露珠瓶/铜钱/天气</text>
+        <rect x="0" y="32" width="300" height="26" fill="#FBF3DF"/><text x="12" y="49" font-size="10" fill="#9A7128">手账目标条 · 第1章 2/4 · 下一步</text>
+        <rect x="0" y="58" width="300" height="345" fill="#EAF1E6"/>
+        <text x="150" y="195" text-anchor="middle" font-size="13" fill="#7E7469">世界视口（摄像机跟随）</text>
+        <circle cx="150" cy="235" r="8" fill="#C86A5B"/><text x="163" y="239" font-size="10" fill="#8B4438">小采集童</text>
+        <circle cx="195" cy="210" r="5" fill="#557359"/><text x="205" y="214" font-size="9" fill="#557359">会跑的虫</text>
+        <!-- 摇杆 -->
+        <circle cx="64" cy="330" r="31" fill="#FFFDF8" fill-opacity=".85" stroke="#6E8B6F" stroke-width="2"/>
+        <circle cx="64" cy="330" r="13" fill="#6E8B6F"/>
+        <text x="64" y="376" text-anchor="middle" font-size="10" fill="#557359">左下摇杆（走位）</text>
+        <!-- 回院 -->
+        <circle cx="137" cy="345" r="15" fill="#FFFDF8" stroke="#6E8B6F" stroke-width="2"/>
+        <text x="137" y="349" text-anchor="middle" font-size="9" fill="#557359">院</text>
+        <!-- 动作键 -->
+        <circle cx="248" cy="326" r="24" fill="#C79A4B" stroke="#FFFDF8" stroke-width="3"/>
+        <text x="248" y="331" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">网</text>
+        <text x="248" y="376" text-anchor="middle" font-size="10" fill="#9A7128">右下动作键（出手）</text>
+        <rect x="213" y="364" width="70" height="16" rx="6" fill="#FFFDF8" stroke="#E7E0D2"/>
+        <text x="248" y="376" text-anchor="middle" font-size="9" fill="#7E7469">收网结算</text>
+        <!-- tab -->
+        <rect x="0" y="403" width="300" height="27" fill="#FFFDF8" stroke="#E7E0D2"/>
+        <text x="150" y="420" text-anchor="middle" font-size="10" fill="#7E7469">抓虫 · 虫院 · 虫会 · 委托 · 虫谱</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>手感规则</h3>
+      <ul style="padding-left:18px;margin:6px 0">
+        <li><b>移速</b> 150 px/s；出手前后摇降到 90 px/s，便于对准。</li>
+        <li><b>双指独立</b>：按 <code>identifier</code> 分别跟踪摇杆与动作键，一指走位、一指出手互不干扰。</li>
+        <li><b>虫会看见你</b>：进入 110 px 感知圈 → 头顶「！」→ 逃跑 0.8–1.4 s → 1.5 s 冷却后恢复可抓，不会永久消失。</li>
+        <li><b>有效距离</b>：网捕 100 / 灯诱 110 / 翻石 70 / 摇枝 90 px；太远按动作键只提示「再靠近些」，<b>不扣网次</b>。</li>
+        <li><b>品级公式沿用 v5</b>：<code>grade = clamp(round(rollGrade + skillBonus + comboBonus), 0, cap)</code>，完美 +1.2、普通 +0.3。</li>
+        <li><b>一局结构沿用 v5</b>：5 网 / 45 s → S2 结算卡（S/A/B/C、逐张翻卡、新收录、章节推进）。</li>
+        <li><b>宽松兜底</b>：连败 2 局感知圈缩至 80 px；0 收获给失误原因提示，不扣钱。</li>
+      </ul>
+      <div class="note" style="margin-top:8px">稀有虫（匹配天气×地点×诱饵且未收录）感知圈 140 px、逃得更快，制造「追到稀有虫」的临场惊喜。</div>
+    </div>
+  </div>
+</section>
+
+<section id="s3">
+  <h2><span class="num">3</span>五套抓法：走位 + 读信号 + 出手时机</h2>
+  <p class="lead">四种实时抓法都不是站定连点，每一套的走位任务都不同。</p>
+  <table>
+    <thead><tr><th>地点</th><th>场上信号</th><th>玩家走位与出手</th><th>完美 / 普通 / 失误</th></tr></thead>
+    <tbody>
+      <tr><td><b>桑田</b><br>网捕</td><td>虫每 1.6–2.2 s 跳一次；起跳前 0.5 s 落点亮叶影</td><td>跑到落点附近，叶影亮起时按动作键</td><td>≤24 px 且窗口内 = 完美；≤48 px = 普通；窗口外 = 空网</td></tr>
+      <tr><td><b>溪边</b><br>灯诱</td><td>灯圈 0.9 s 从 R=120 收缩到 R=18，最佳环 R=24–40</td><td>贴近虫再开灯，光圈过最佳环时再按一次确认</td><td>虫在最佳环 = 完美；R≤70 = 普通；否则灭灯</td></tr>
+      <tr><td><b>老屋</b><br>听声</td><td>石头每 1.8 s 冒声纹波纹，峰值 0.4 s</td><td>走到石头 70 px 内，波纹峰值按动作键翻石</td><td>峰值内 = 完美；翻错 2 次虫逃扣网</td></tr>
+      <tr><td><b>竹丛</b><br>摇枝</td><td>摇枝后虫下落 0.9 s，地面显示落点光圈</td><td>摇完<b>跑向落点</b>，虫进光圈时按动作键接</td><td>±28 px = 完美；±50 px = 普通；漏接 = 失误</td></tr>
+      <tr><td><b>夜市</b><br>挑卵</td><td>点摊主进入面板</td><td>沿用 v5 三选一挑卵（点选，不角色化）</td><td>15 铜钱、首日免费、保底 1 枚未收录</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s4">
+  <h2><span class="num">4</span>哪些推翻、哪些保留（v5 已批准内容不浪费）</h2>
+  <table>
+    <thead><tr><th>模块</th><th>处置</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>采集交互与五套判定触发</td><td><span class="pill r">推翻重写</span></td><td>从面板点选改为连续地图走位 + 距离/时机判定；判定公式与阈值保留</td></tr>
+      <tr><td>玩家角色与连续大地图</td><td><span class="pill g">新增美术</span></td><td>角色 4 方向×3 行走 + 5 抓法×2 动作；2400×1800 手绘底图</td></tr>
+      <tr><td>图鉴发现条件 / 31–36 配育</td><td><span class="pill">保留</span></td><td><code>weather × spot × bait</code> 权重 ×4；地点映射为地图区域</td></tr>
+      <tr><td>露珠瓶 / S2 结算卡 / 放生积德</td><td><span class="pill">保留</span></td><td>体力、评级、新收录金卡一字不改</td></tr>
+      <tr><td>12 章手账 / 每日虫事历</td><td><span class="pill g">微调</span></td><td>「解锁地点」→「放下木桥/开柴门」，「去哪」→ 地图定位 + 引导箭头</td></tr>
+      <tr><td>18 家具 / 9 共鸣 / 4 互动 / 露水离线</td><td><span class="pill">保留</span></td><td>虫院仍是点选经营，作为走累后的归处</td></tr>
+      <tr><td>虫会 / 虫事板委托 / 夏末虫事展</td><td><span class="pill">保留</span></td><td>7–10 天节奏与 Q1–Q4 裁决不变</td></tr>
+      <tr><td>E2 平台门面 / Canvas 2D</td><td><span class="pill g">扩展</span></td><td>门面不动；渲染器加实时循环、摄像机、多指输入、帧动画</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s5">
+  <h2><span class="num">5</span>路线与门禁</h2>
+  <div class="route">
+    <div class="n done"><b>E1 素材</b><small>✅ built</small></div><div class="a">→</div>
+    <div class="n done"><b>E2 工程</b><small>✅ built</small></div><div class="a">→</div>
+    <div class="n next"><b>E7 世界美术</b><small>新增 · 下一棒</small></div><div class="a">→</div>
+    <div class="n"><b>E4 v6 采集</b><small>重写 4.1</small></div><div class="a">→</div>
+    <div class="n"><b>E5 虫院</b><small>保留</small></div><div class="a">→</div>
+    <div class="n"><b>E6 回访</b><small>保留</small></div><div class="a">→</div>
+    <div class="n"><b>E3 上线</b><small>后置</small></div>
+  </div>
+  <div class="gate"><div class="gt">G0 · 策划批准 <span>等待你确认 v6 四项地基与路线</span></div><p>确认后 INV-4 采集层基准切换为 <code>world-and-controls-spec-v6.md</code>，Sofia 调整工单树，7.1 成为唯一可开工故事。</p></div>
+  <div class="gate"><div class="gt">G1 · 手感与目标感 <span>硬人工试玩门禁</span></div><p>自动回归覆盖双指、距离、时机、虫 AI、碰撞、摄像机、结算；<b>另需你实际试玩并确认</b>「我控制一个小人在田野里走过去抓虫，走位与时机真的影响结果」，不通过就不进 E5。</p></div>
+  <div class="gate"><div class="gt">G2 · 经营闭环 <span>E5</span></div><p>18 家具共鸣、虫互动、露水离线、图鉴线索地图定位、挑卵配育全绿。</p></div>
+  <div class="gate"><div class="gt">G3 · 内容完整 <span>E6</span></div><p>12 章通路解锁、虫会委托、每日虫事、夏末虫事展与全链路回归。</p></div>
+  <div class="gate"><div class="gt">G4 · 真机上线 <span>E3</span></div><p>AppID/adUnitId 接入、分包加载、激励视频 <code>isEnded === true</code>、冷启动 ≤5 s、提审通过。</p></div>
+</section>
+
+<section id="s6">
+  <h2><span class="num">6</span>美术补量与包体预算</h2>
+  <table>
+    <thead><tr><th>资产</th><th>规格</th><th>格式 / 位置</th><th>预算</th></tr></thead>
+    <tbody>
+      <tr><td>现有代码 + 庭院背景</td><td>已完工实测</td><td>JS / JPEG q82，主包</td><td>501 KB</td></tr>
+      <tr><td><b>连续大地图底图（新）</b></td><td>2400×1800，5 地点连通田野</td><td>JPEG q80，主包</td><td>420–550 KB</td></tr>
+      <tr><td><b>玩家角色图集（新）</b></td><td>4 方向×3 行走 + 5 抓法×2 动作</td><td>PNG-8 + 图集映射，主包</td><td>80–120 KB</td></tr>
+      <tr><td>路牌 / 桥 / 引导 / 叶影 / 灯晕 / 摇杆</td><td>Canvas 2D 矢量叠加</td><td>代码绘制</td><td>0 KB</td></tr>
+      <tr><td>36 虫 / 18 道具图集</td><td>沿用 E1 压缩产物</td><td><code>art-bugs</code> / <code>art-props</code> 分包</td><td>340 KB</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>主包合计约 1.00–1.17 MB ≤ 1.5 MB（INV-1）</b>，留约 300 KB 余量；全部 JPEG / PNG-8 白名单格式，0 WebP（INV-2）。延续既有治愈系手绘 Q 版画风。</div>
+</section>
+
+<section id="s7">
+  <h2><span class="num">7</span>工单调整与下一步</h2>
+  <div class="story"><span class="sid next">7.1</span><div><b>【新增】v6 世界与角色美术</b><small>玩家角色图集 + 连续大地图底图 + 主包压缩核算 · 唯一可开工故事</small></div></div>
+  <div class="story"><span class="sid">4.1</span><div><b>【重写】v6 世界内核、双指摇杆、虫 AI 与走位抓捕</b><small>实时循环、摄像机、碰撞、五套距离/时机判定、露珠瓶与 S2 结算</small></div></div>
+  <div class="story"><span class="sid">4.2</span><div><b>【微调】开场手账、常驻目标条、12 章通路解锁</b><small>「去哪」改地图定位引导；章节解锁放下木桥/开柴门</small></div></div>
+  <div class="story"><span class="sid">5.1 / 5.2 / 6.1 / 6.2</span><div><b>【保留微调】虫院配育、虫会委托、全链路回归</b><small>图鉴线索跳转改地图定位；回归脚本覆盖摇杆与双指</small></div></div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card"><b>① 请你确认 G0</b><div style="color:var(--sub);margin-top:6px">四项地基（摇杆+动作键 / 连续大地图 / 走位时机 / 只采集移动）与路线是否就按这份执行；有任何一处想改，直接指出。</div></div>
+    <div class="card"><b>② 确认后我立即推进</b><div style="color:var(--sub);margin-top:6px">Sofia 调整工单树并校验 → Amelia 开工 7.1 出角色与地图 → 4.1 可玩预览 → G1 交给你试玩手感。</div></div>
+  </div>
+  <div class="note" style="margin-top:16px"><b>角色分工：</b>John（主策划：v6 裁决、路线、门禁）→ Sally（连续世界与逐交互规格）→ Sofia（新增 E7 与重排 E4 工单）→ Amelia（美术与施工、双端回归）→ Winston（ADR-001 仍有效，仅在触及新架构决策时介入）。</div>
+</section>
+
+<footer>《养虫记》v6 主策划总规划 · BMAD John × Sally · 2026-12-28 · 配套：product-brief-v6.md / world-and-controls-spec-v6.md / master-design-plan-v6.md</footer>
+</main>
+</div>
+</body>
+</html>

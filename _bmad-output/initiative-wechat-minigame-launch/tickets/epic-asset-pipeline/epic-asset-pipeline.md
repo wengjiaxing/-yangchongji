@@ -11,6 +11,7 @@ sources:
   - "_bmad-output/solution-design-wechat-minigame/solution-design-wechat-minigame.md"
 companions: []
 after: []
+status: done
 refined: true
 risk: medium
 ---

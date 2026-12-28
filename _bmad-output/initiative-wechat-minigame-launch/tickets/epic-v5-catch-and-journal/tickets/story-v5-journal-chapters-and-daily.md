@@ -28,10 +28,10 @@ risk: high
 
 ## Requirements
 
-- **E04-REQ-05 — 开场手账 S0 与常驻目标条:** WHEN a new player boots, S0 shall show《虫事手账 · 夏》封面与「外婆把竹网递给你：去桑田看看吧」＋「翻开第一页」，点击后写 `tutorial` 并进 S1；HUD 下方（Y 52–96）shall 常驻显示当前章节名、进度 `x/y` 与一句话「下一步：…」，点整条直达 S5 手账，点「去哪」直达对应地点并预-select 诱饵。
+- **E04-REQ-05 — 开场手账 S0 与常驻目标条:** WHEN a new player boots, S0 shall show《虫事手账 · 夏》封面与「外婆把竹网递给你：去桑田看看吧」＋「翻开第一页」，点击后写 `tutorial` 并进 S1-W 连续世界；HUD 下方（Y 52–96）shall 常驻显示当前章节名、进度 `x/y` 与一句话「下一步：…」，点整条直达 S5 手账，点「去哪」关闭手账、镜头定位到目标区域入口并显示引导箭头且预选诱饵（通路未解锁则提示解锁条件）。
 - **E04-REQ-06 — 12 章手账与章节结算:** WHEN chapter goals are met by events (`onBugCaught / onRelease / onCatchGrade / onDewChanged / onUGC`…), the journal shall auto-check goals, show 2–3 lines of chapter story, offer a「领取章节奖励」button when all goals are complete, and present a chapter settlement card with reward and unlock per `ux-flow-spec-v5.md` §5 (12 chapters from「午后桑田」to「虫事手账 · 夏」). Completing chapter 12 shall present a「夏末虫事展」summary page (总收录、最佳连击、最亲近的虫、配育次数) and then return to free play. 章节目标跨天保留，奖励未领时顶部常驻提醒。
 - **E04-REQ-07 — 每日虫事历与放生积德:** WHEN the local date changes, the 3 daily tasks shall refresh: ① 完成 1 局评级 B 以上 ② 喂虫/互动 3 次 ③ 交付 1 单委托或放生 1 只；全完成盖 1 印章并 +2 露珠瓶，连续 3 天 +60 铜钱、连续 7 天给纪念家具；未领奖在当天保留。放生 shall 计入 `S.rep`、每日虫事与第 3 章目标（Q3）。
-- **E04-REQ-09 (OKR-3/4) — 首 10 分钟脚本回归:** WHEN the regression script runs, the first-10-minute script (0:00 S0 → 0:20 开局 → 1:00 首只蝶 + 新收录金卡 → 1:30 S2 结算 → 2:00 收进虫院 → 2:30 轻抚 → 3:00 收露水 → 3:30 第 1 章结算解锁溪边) shall pass with 0 page errors, and main package shall stay ≤ 1.5 MB with 0 WebP.
+- **E04-REQ-09 (OKR-3/4) — 首 10 分钟脚本回归:** WHEN the regression script runs, the first-10-minute script using simulated stick + action key (0:00 S0 → 0:15 摇杆走进桑田 → 0:30 走位时机抓到首只蝶 + 新收录金卡 → 1:30 S2 结算 → 2:00 收进虫院 → 2:30 轻抚 → 3:00 收露水 → 3:30 第 1 章结算放下北桥通向溪边) shall pass with 0 page errors, and main package shall stay ≤ 1.5 MB with 0 WebP.
 
 ## Invariants & Boundaries
 
@@ -45,8 +45,8 @@ risk: high
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
 | E04-REQ-05 | 全新存档启动 | 出现 S0 封面；点击后目标条常驻显示第 1 章与「下一步」 | 浏览器脚本 + 截图 |
-| E04-REQ-05 | 点目标条 / 点「去哪」 | 打开 S5 手账；或直接跳 S1 并预选对应地点与诱饵 | 点击链路断言 |
-| E04-REQ-06 | 依次完成第 1 章 4 个目标 | 自动打勾、章节结算卡出现、解锁溪边与桑叶床 f1、翻到第 2 章 | 浏览器脚本 + 截图 |
+| E04-REQ-05 | 点目标条 / 点「去哪」 | 打开 S5 手账；或定位到 S1-W 目标区域并预选诱饵、显示引导箭头 | 点击链路断言 |
+| E04-REQ-06 | 依次完成第 1 章 4 个目标 | 自动打勾、章节结算卡出现、放下北桥通向溪边与解锁桑叶床 f1、翻到第 2 章 | 浏览器脚本 + 截图 |
 | E04-REQ-06 | 注入全部 12 章完成条件 | 每章奖励与解锁正确，第 12 章出现「夏末虫事展」总结页，之后可自由经营 | 状态注入 + 全章遍历脚本 |
 | E04-REQ-07 | 完成 3 件每日虫事 / 放生 1 只 | 盖章 +2 露珠瓶；连续 3 天 +60 铜钱；放生计入第 3 章与每日任务 | 日期注入 + 脚本断言 |
 | E04-REQ-09 | 首次 10 分钟脚本 | 全链路通过、0 page errors、主包 ≤1.5 MB、0 WebP | `tools/verify-wx-shell.js` |
