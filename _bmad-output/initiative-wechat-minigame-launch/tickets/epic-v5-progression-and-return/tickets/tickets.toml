@@ -1,0 +1,27 @@
+[[entry]]
+id = 1
+type = "story"
+title = "实现主题虫会与虫事板委托"
+description = "落地可备赛的主题虫会（公开对手、逐项亮分、同周防刷）与常驻 3 单的 5 类虫事板委托。"
+verify = "脚本校验赛题权重/对手公开/同周防刷、委托 5 类模板与超时自动替换。"
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-07"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-4", "INV-5"]
+after = ["5.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "实现线索图鉴、每日虫事历与夏末虫事展"
+description = "落地线索可解图鉴、虫语、每日印章与连续奖励、章节结算卡与第 12 章总结页。"
+verify = "脚本校验线索一键设条件与权重 ×4、每日印章与 3/7 天奖励、12 章连续通关与总结页。"
+covers = ["E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06"]
+okrs = ["OKR-3", "OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+after = ["6.1"]
+hitl = true
+risk = "medium"
+refine = true

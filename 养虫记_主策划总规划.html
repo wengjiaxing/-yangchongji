@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《养虫记》主策划总规划 · 路线图 / 门禁 / 工单树</title>
+<style>
+:root{--bg:#FBF9F4;--paper:#FFFDF8;--sage:#6E8B6F;--sageD:#557359;--sageL:#EAF1E6;--gold:#C79A4B;--goldL:#FBF3DF;--ink:#3B3028;--sub:#7E7469;--line:#E7E0D2;--red:#C86A5B;--shadow:0 4px 18px rgba(78,66,48,.07)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;line-height:1.7;font-size:14px}
+.layout{display:flex;min-height:100vh}
+nav{width:200px;flex:0 0 200px;background:var(--paper);border-right:1px solid var(--line);padding:26px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+nav .brand{font-size:17px;font-weight:700;margin-bottom:4px}
+nav .brand small{display:block;font-size:11px;color:var(--sub);font-weight:400;margin-top:4px;line-height:1.6}
+nav a{display:block;padding:7px 10px;border-radius:8px;color:var(--sub);text-decoration:none;font-size:13px;margin-top:2px}
+nav a:hover,nav a.on{background:var(--sageL);color:var(--sageD);font-weight:600}
+main{flex:1;min-width:0;padding:38px 48px 90px;max-width:1180px}
+header.hero{background:linear-gradient(135deg,#EAF1E6 0%,#FBF3DF 100%);border:1px solid var(--line);border-radius:20px;padding:34px 38px;position:relative;overflow:hidden}
+header.hero:before{content:"";position:absolute;right:-40px;top:-40px;width:220px;height:220px;border-radius:50%;background:rgba(199,154,75,.12)}
+.hero .tag{display:inline-block;background:var(--sageD);color:#fff;font-size:11px;padding:3px 10px;border-radius:99px;letter-spacing:1px}
+.hero h1{margin:12px 0 8px;font-size:29px;line-height:1.3}
+.hero p{margin:0;color:var(--sub);max-width:760px}
+.hero .meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+.chip{background:var(--paper);border:1px solid var(--line);padding:4px 12px;border-radius:99px;font-size:12px;color:var(--sageD)}
+section{margin-top:48px;scroll-margin-top:24px}
+h2{font-size:22px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+h2 .num{background:var(--sage);color:#fff;font-size:12px;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+h2+.lead{color:var(--sub);margin:0 0 20px}
+h3{font-size:16px;margin:26px 0 10px;color:var(--sageD)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 22px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:900px){.g2,.g3,.g5{grid-template-columns:1fr}nav{display:none}main{padding:24px 18px}}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+th{background:var(--sageL);color:var(--sageD);text-align:left;padding:10px 12px;font-weight:600;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#FCFBF7}
+.route{display:flex;align-items:stretch;gap:7px;flex-wrap:wrap;margin:14px 0}
+.route .n{flex:1;min-width:116px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 13px;box-shadow:var(--shadow)}
+.route .n.done{background:var(--sageL);border-color:#CFDDC8}
+.route .n.next{background:var(--goldL);border-color:var(--gold);box-shadow:0 0 0 2px rgba(199,154,75,.25)}
+.route .n b{display:block;font-size:13px;color:var(--sageD)}
+.route .n small{display:block;font-size:11px;color:var(--sub);margin-top:4px}
+.route .a{align-self:center;color:var(--gold);font-weight:700;font-size:17px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;background:var(--sageL);color:var(--sageD);margin:2px 3px 2px 0}
+.pill.g{background:var(--goldL);color:#9A7128}
+.pill.r{background:#FBEAE6;color:var(--red)}
+.gate{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--sage);border-radius:0 12px 12px 0;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:10px}
+.gate .gt{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;color:var(--sageD)}
+.gate .gt span{font-size:11px;color:var(--sub);font-weight:400}
+.gate p{margin:6px 0 0;font-size:13px;color:var(--ink)}
+.gate ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--sub)}
+.note{background:var(--goldL);border-left:4px solid var(--gold);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;color:#6E5423}
+.warn{background:#FBEAE6;border-left:4px solid var(--red);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;color:#8B4438}
+code{background:#F1EEE6;padding:1px 5px;border-radius:4px;font-size:12px;color:#6A533F}
+.story{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;background:var(--paper);border:1px solid var(--line);border-radius:9px;margin-bottom:7px;font-size:13px}
+.story .sid{background:var(--sage);color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;flex:0 0 auto;margin-top:2px}
+.story .sid.next{background:var(--gold)}
+.story b{display:block}
+.story small{color:var(--sub)}
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">主策划总规划<small>John · 主策划 / PM<br>Sofia · PO 工单落地<br>2026-12-28</small></div>
+  <a href="#p0" class="on">0 · 第一条裁决</a>
+  <a href="#p1">1 · 现状盘点</a>
+  <a href="#p2">2 · Q1–Q4 裁决</a>
+  <a href="#p3">3 · 路线重排</a>
+  <a href="#p4">4 · 五道门禁</a>
+  <a href="#p5">5 · 工单树与下一棒</a>
+  <a href="#p6">6 · 风险兜底</a>
+  <a href="#p7">7 · 立即执行</a>
+</nav>
+<main>
+
+<header class="hero" id="p0">
+  <span class="tag">MASTER DESIGN PLAN · v5.0</span>
+  <h1>主策划就位：先验证好玩，再送上线</h1>
+  <p>之前的两份是「产品定位」和「交互规格」，缺的是把它们统起来的顶层路线。这一份定清楚：现在在哪、先做什么后做什么、每道门禁怎么验、谁接哪一棒。</p>
+  <div class="meta"><span class="chip">E1 / E2 已完工</span><span class="chip">E4 / E5 / E6 工单已落地</span><span class="chip">E3 上线后置</span><span class="chip">7 个故事可施工</span></div>
+</header>
+
+<div class="warn" style="margin-top:24px"><b>主策划的第一条裁决：先做 v5 玩法，再接微信上线。</b><br>按原顺序直接做 E3，等于把已确认「不好玩」的 v4 玩法接上 AppID、激励视频送审。v5 全部跑在已完工的 E2 Canvas 运行时上，不依赖 AppID，可先在浏览器同源验证、试玩确认手感，再上微信。</div>
+
+<section id="p1">
+  <h2><span class="num">1</span>现状盘点</h2>
+  <table>
+    <thead><tr><th style="width:180px">项</th><th style="width:100px">状态</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>美术资产</td><td><span class="pill">完成</span></td><td>36 虫逐只手绘 + 18 件道具 + 庭院背景，已压到 0.74 MB</td></tr>
+      <tr><td>E1 素材压缩与分包</td><td><span class="pill">built</span></td><td>主包 0.41 MB，PNG-8 图集 + <code>atlas-map.json</code></td></tr>
+      <tr><td>E2 工程骨架与门面</td><td><span class="pill">built</span></td><td>33 项双端回归全绿，主包 0.48 MB ≤1.5 MB，独立审查 clean</td></tr>
+      <tr><td>v5 定位 / 交互 / 总规划</td><td><span class="pill">完成</span></td><td>John 定位 + Sally 逐屏规格 + 本总规划</td></tr>
+      <tr><td>v5 工单树</td><td><span class="pill">完成</span></td><td>Sofia 落地 E4/E5/E6 三个 epic + 7 个 Refined Story，追溯 clean</td></tr>
+      <tr><td>v5 可玩实现</td><td><span class="pill r">未开始</span></td><td><code>wx-game/src/core</code> 仍是 v4 规则，下一棒从 4.1 开始</td></tr>
+      <tr><td>微信 AppID / adUnitId</td><td><span class="pill g">待提供</span></td><td>仅 G4 需要，不阻塞 G1–G3</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="p2">
+  <h2><span class="num">2</span>四个悬而未决问题的主策划裁决</h2>
+  <p class="lead">上一轮留给你的 Q1–Q4 未收到回复。主策划按「不阻塞推进、可随时推翻」给默认裁决，已写进工单约束。</p>
+  <table>
+    <thead><tr><th style="width:40px">#</th><th style="width:240px">议题</th><th style="width:260px">裁决</th><th>理由 / 推翻方式</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>12 章节奏</td><td><b>7–10 天自然推进</b>（1–3 快、4–9 中、10–12 慢）</td><td>贴合休闲小游戏回访；想速通只需调章节目标阈值</td></tr>
+      <tr><td>Q2</td><td>采集失误惩罚</td><td><b>宽松，只扣本局网次</b>，不扣铜钱/诱饵</td><td>新手挫败是流失主因，手感靠连击与评级拉开</td></tr>
+      <tr><td>Q3</td><td>放生积德</td><td><b>保留</b>，接入每日虫事与第 3 章委托</td><td>与治愈系定位一致，给收集之外的情感出口</td></tr>
+      <tr><td>Q4</td><td>存档兼容</td><td><b>新键 <code>yangchongji_v5</code> + 一次性 v4 迁移</b></td><td>保留 INV-5 精神；迁移失败隔离并回退默认，不清空目录</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="p3">
+  <h2><span class="num">3</span>路线重排</h2>
+  <p class="lead">工单树已按此顺序落地，依赖无环、无冲突。</p>
+  <div class="route">
+    <div class="n done"><b>E1 素材压缩</b><small>✅ built · 0.41 MB</small></div><div class="a">→</div>
+    <div class="n done"><b>E2 工程骨架</b><small>✅ built · 0.48 MB</small></div><div class="a">→</div>
+    <div class="n next"><b>E4 采集与手账</b><small>下一棒 · 4.1 起</small></div><div class="a">→</div>
+    <div class="n"><b>E5 虫院与配育</b><small>18 家具 + 共鸣</small></div><div class="a">→</div>
+    <div class="n"><b>E6 虫会与回访</b><small>12 章 + 日/周循环</small></div><div class="a">→</div>
+    <div class="n"><b>E3 微信上线</b><small>需 AppID / adUnitId</small></div>
+  </div>
+  <div class="note"><b>不变约束：</b>E2 工程骨架、平台门面、36 虫 + 18 道具素材、主包 ≤1.5 MB 与分包策略全程保留；v5 只替换 <code>src/core</code>、扩展 <code>src/ui</code>，新增均为 JS 逻辑，主包增量仅数十 KB。</div>
+</section>
+
+<section id="p4">
+  <h2><span class="num">4</span>五道阶段门禁（不通过不往下走）</h2>
+  <p class="lead">目的只有一个：不再用「后面堆系统」掩盖「前面不好玩」。</p>
+  <div class="gate"><div class="gt">G0 · 策划锁定 <span>本轮完成产出，待你确认路线</span></div>
+    <p>总规划 + John 定位 + Sally 交互规格；确认路线重排与 Q1–Q4 裁决后，INV-4 基准正式切换为 <code>ux-flow-spec-v5.md</code>。</p></div>
+  <div class="gate"><div class="gt">G1 · E4 可玩骨架 <span>最关键的「好不好玩」门禁</span></div>
+    <ul><li>双端脚本跑通首章 0–4 分钟、5 地点判定、存档迁移与 S2 评级</li><li><b>人工试玩确认「有手感、有目标、有结算」</b>；独立两遍审查 clean</li></ul></div>
+  <div class="gate"><div class="gt">G2 · E5 经营闭环 <span>「愿不愿意常回来」门禁</span></div>
+    <ul><li>18 件家具全绑定功能、9 组共鸣、露水与离线公式、4 互动、挑卵与配育断言通过</li><li>首 10 分钟体验脚本逐动作无断点；人工试玩确认院子愿意常回来</li></ul></div>
+  <div class="gate"><div class="gt">G3 · E6 内容完整 <span>「从开始到结束」门禁</span></div>
+    <ul><li>从第 1 章连续玩到第 12 章「夏末虫事展」；12 章 / 36 图鉴 / 6 变异 / 5 类委托 / 4 主题齐备</li><li>主包 ≤1.5 MB、0 WebP；独立两遍审查 clean</li></ul></div>
+  <div class="gate"><div class="gt">G4 · E3 真机上线 <span>需你提供 AppID 与 adUnitId</span></div>
+    <ul><li><code>wx.loadSubpackage</code> 加载美术分包；激励视频严格 <code>isEnded === true</code> + 幂等发奖</li><li>真机全链路回归，体验版通过审核</li></ul></div>
+</section>
+
+<section id="p5">
+  <h2><span class="num">5</span>工单树与下一棒</h2>
+  <p class="lead">Sofia 已把 E4/E5/E6 拆成 7 个 Refined Story 并写入 <code>tickets.toml</code>；<code>tickets.py status</code> 校验 9 条工单、依赖链无环、追溯 0 未覆盖。</p>
+  <h3>E4 · 采集手感与手账主线（G1）</h3>
+  <div class="story"><span class="sid next">4.1</span><div><b>重写 v5 核心规则、露珠瓶体力与存档迁移</b><small>src/core 重写 + yangchongji_v5 + v4 一次性迁移 + 包体断言 · 下一棒</small></div></div>
+  <div class="story"><span class="sid">4.2</span><div><b>实现五套独立采集判定与局末结算卡</b><small>五地点精准/普通/失误 + 品级公式 + S/A/B/C 评级</small></div></div>
+  <div class="story"><span class="sid">4.3</span><div><b>落地手账目标条、开场与 12 章主线</b><small>S0 / S5 + 12 章剧情目标奖励 + 首次 10 分钟脚本（含人工试玩）</small></div></div>
+  <h3>E5 · 虫院经营与配育（G2）</h3>
+  <div class="story"><span class="sid">5.1</span><div><b>实现 18 件家具摆放、相邻共鸣与露水离线结算</b><small>3×3 格 + 9 组共鸣 + 在线/离线公式</small></div></div>
+  <div class="story"><span class="sid">5.2</span><div><b>实现虫状态互动、虫语与挑卵配育</b><small>四互动 + 亲近满解锁虫语 + 31–36 地域变异</small></div></div>
+  <h3>E6 · 虫会委托图鉴与回访（G3）</h3>
+  <div class="story"><span class="sid">6.1</span><div><b>实现主题虫会与虫事板委托</b><small>公开对手 + 逐项亮分 + 同周防刷；常驻 3 单 5 类模板</small></div></div>
+  <div class="story"><span class="sid">6.2</span><div><b>实现线索图鉴、每日虫事历与夏末虫事展</b><small>线索一键设条件 + 印章连续奖励 + 第 12 章总结页（含人工试玩）</small></div></div>
+  <div class="note"><b>4.1 的解锁条件：</b>E2 的 2.1 当前状态为 <code>built</code>（已构建、待门禁验收）。G0 确认后把 2.1 推进至 <code>done</code>，4.1 即成为 <code>ready_to_start</code>，Amelia 可直接开工。</div>
+</section>
+
+<section id="p6">
+  <h2><span class="num">6</span>风险兜底</h2>
+  <table>
+    <thead><tr><th style="width:190px">风险</th><th style="width:210px">触发信号</th><th>兜底</th></tr></thead>
+    <tbody>
+      <tr><td>玩法再次「不好玩」</td><td>G1/G2 人工试玩未确认手感或目标感</td><td>门禁不放行，先调 4.2 判定窗口与 4.3 目标节奏，不往后堆系统</td></tr>
+      <tr><td>主包膨胀</td><td>字节断言 &gt;1.5 MB</td><td>v5 新增全是 JS，禁止新增图片；超则压缩 UI 代码</td></tr>
+      <tr><td>存档迁移失败</td><td>v4 老档读入异常</td><td>隔离异常、回退默认，提示「已重新开一本手账」，不清空目录</td></tr>
+      <tr><td>AppID / adUnitId 未就位</td><td>G4 阻塞</td><td>不阻塞 G1–G3，已提前列为用户待提供项</td></tr>
+      <tr><td>分包真机加载失败</td><td>真机白图或报错</td><td>E2 已实现占位绘制；E3 接 <code>wx.loadSubpackage</code> + 失败重试</td></tr>
+      <tr><td>激励视频发奖作弊</td><td><code>isEnded !== true</code> 或重复点击</td><td>单例 + 幂等 token + 严格 <code>isEnded === true</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="p7">
+  <h2><span class="num">7</span>立即执行清单</h2>
+  <div class="grid g2">
+    <div class="card"><b>① G0 评审（等你一句话）</b><div style="color:var(--sub);margin-top:6px">确认路线重排（v5 先行、E3 后置）与 Q1–Q4 裁决；有异议直接指出哪条改，没问题我就把 2.1 推进 done 解锁 4.1。</div></div>
+    <div class="card"><b>② 补推 GitHub</b><div style="color:var(--sub);margin-top:6px">上次 <code>8433ffd</code>（v5 策划）遇 SSL 中断，本轮连同总规划与工单一起推送。</div></div>
+    <div class="card"><b>③ Amelia 开工 4.1</b><div style="color:var(--sub);margin-top:6px">按 <code>ux-flow-spec-v5.md</code> §1.3 / §4.2 / §5 重写 <code>src/core</code>，加双端回归脚本断言。</div></div>
+    <div class="card"><b>④ 每过一道门禁就试玩</b><div style="color:var(--sub);margin-top:6px">不要等全部做完再验证「到底好不好玩」，G1 就先拿手感说话。</div></div>
+  </div>
+  <div class="note" style="margin-top:18px"><b>角色分工：</b>John（主策划：路线、裁决、门禁、验收信号）→ Sally（逐屏交互规格）→ Sofia（E4/E5/E6 工单与追溯）→ Amelia（按故事施工、验证与审查）→ Winston（仅在触及架构变更时介入，ADR-001 仍有效）。</div>
+</section>
+
+<footer>《养虫记》主策划总规划 · BMAD John × Sofia · 2026-12-28 · 配套：master-design-plan.md / ux-flow-spec-v5.md / tickets/epic-v5-*/</footer>
+</main>
+</div>
+<script>
+document.querySelectorAll('nav a').forEach(function(a){a.onclick=function(){document.querySelectorAll('nav a').forEach(function(x){x.classList.remove('on')});a.classList.add('on')}});
+</script>
+</body>
+</html>

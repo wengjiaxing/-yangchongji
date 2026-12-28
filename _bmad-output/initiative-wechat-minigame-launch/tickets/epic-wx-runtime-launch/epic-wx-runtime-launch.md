@@ -11,7 +11,7 @@ sources:
   - "_bmad-output/solution-design-wechat-minigame/solution-design-wechat-minigame.md"
   - "docs/decisions/adr-001-wx-canvas-runtime.md"
 companions: []
-after: ["epic-wx-project-shell"]
+after: ["epic-v5-progression-and-return"]
 refined: false
 risk: medium
 ---
